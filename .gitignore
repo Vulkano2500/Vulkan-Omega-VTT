@@ -1,0 +1,12 @@
+
+# Configuración privada y archivos generados
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+.vercel/
+entregas/
+*.log
+*.pem
+*.key
