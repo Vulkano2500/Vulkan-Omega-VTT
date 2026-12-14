@@ -1,0 +1,73 @@
+/* ============================================================
+   variables.css - Paleta de colores y tokens de diseno (custom
+   properties). Unico lugar donde se definen.
+   ============================================================ */
+
+:root{
+  /* Paleta base solicitada: #1a1a1a es el color principal de toda la
+     página (fondo). #B81514 es el acento: se usa para resaltar —
+     bordes de paneles, botones, el header, y texto que necesite
+     destacar. Elegido para hacer juego con los rojos del ícono de la
+     marca. El resto de los tonos de fondo son variaciones muy sutiles
+     de #1a1a1a, solo para distinguir capas (sidebar, cards,
+     superficies elevadas) sin dejar de leerse como "el mismo color". */
+  --darkest:#1A1A1A;      /* fondo principal */
+  --dark:#1E1E1E;         /* fondo secundario (sidebar/navbar/header) */
+  --dark-2:#242424;       /* cards y paneles */
+  --elevated:#2C2C2C;     /* superficies elevadas (HUD, tooltips) */
+  --light:#EDEDED;        /* texto principal */
+  --border:#3A3A3A;       /* bordes neutros (inputs, divisores menores) */
+  --btn:#B81514;          /* botón principal */
+  --accent-bright:#EE3A2E;/* hover / activo / texto de marca */
+  --accent:#B81514;       /* acento — bordes de paneles, header, resaltes */
+
+  /* Versiones "rgb crudo", para rgba(...) en glows/overlays */
+  --darkest-rgb:26,26,26;
+  --dark-rgb:30,30,30;
+  --dark-2-rgb:36,36,36;
+  --elevated-rgb:44,44,44;
+  --btn-rgb:184,21,20;
+  --accent-bright-rgb:238,58,46;
+  --accent-rgb:184,21,20;
+
+  /* Degradados pedidos explícitamente */
+  --gradient-bg:linear-gradient(180deg,#1A1A1A,#1E1E1E,#242424);
+  --gradient-primary:linear-gradient(180deg,#B81514,#EE3A2E);
+  --gradient-card:linear-gradient(135deg,#242424,#1E1E1E);
+
+  /* Derivados de la paleta, usados para profundidad y jerarquía.
+     --darkest es el fondo principal; --dark es sidebar/navbar;
+     --dark-2/--panel-2 son cards y paneles; --elevated es para
+     superficies flotantes (HUDs, tooltips) por encima de todo. */
+  --bg-deep:var(--darkest);
+  --bg:var(--dark);
+  --panel:var(--dark);
+  --panel-2:var(--dark-2);
+  --border-soft:var(--dark-2);
+  --text:var(--light);
+  --text-secondary:#C7C7C7;
+  --text-dim:#8C8C8C;      /* texto tenue */
+  --text-disabled:#5C5C5C; /* sin uso todavía: no hay estados disabled en el CSS actual */
+
+  /* Estados semánticos (sin cambios: son de estado, no de marca) */
+  --success:#3DBB72;
+  --warning:#F0AE3C;
+  --error:#D81F38;
+  --info:#5F83FF;
+
+  /* Easing compartido para que todas las animaciones se sientan
+     consistentes, suaves y fluidas. */
+  --ease:cubic-bezier(.4,0,.2,1);
+
+  /* Colores semánticos de fichas (funcionales, se mantienen distintos
+     entre sí y de la marca para poder diferenciarlas de un vistazo) */
+  --pc:#3EEDE7;
+  --npc:#B592F2;
+  --enemy:#FF5C7A;
+  --danger:var(--error);
+
+  --radius:8px;
+  --radius-sm:5px;
+  --shadow:0 8px 24px rgba(0,0,0,0.5);
+  --header-height:56px;   /* alto real del header (.app grid-template-rows) */
+}

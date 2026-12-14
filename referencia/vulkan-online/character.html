@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crear Personaje — Vulkan Virtual Tabletop</title>
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=New+Rocker&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/src/styles/variables.css">
+<link rel="stylesheet" href="/src/styles/global.css">
+<link rel="stylesheet" href="/src/styles/theme.css">
+<link rel="stylesheet" href="/src/styles/components.css">
+<link rel="stylesheet" href="/src/styles/character-sheet.css">
+<link rel="stylesheet" href="/src/styles/image-cropper.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+<body class="page-scroll character-page">
+
+<h1 class="app-title">Hoja de Personaje</h1>
+<p class="app-sub">Dungeons &amp; Dragons · 5ª Edición (2014)</p>
+
+<header class="char-header">
+  <button type="button" class="char-menu-btn" id="charMenuBtn" aria-label="Abrir menú" aria-expanded="false" aria-controls="charMenuPanel">
+    <span></span><span></span><span></span>
+  </button>
+</header>
+
+<div class="char-menu-backdrop" id="charMenuBackdrop"></div>
+<nav class="char-menu-panel" id="charMenuPanel" aria-hidden="true">
+  <div class="char-menu-panel-title">Opciones</div>
+  <a href="/index.html" class="char-menu-item" id="backToHomeBtn">Volver al inicio</a>
+  <button type="button" class="char-menu-item" id="btnSave">Guardar</button>
+  <button type="button" class="char-menu-item" id="btnExportCurrent">Exportar página actual (imagen)</button>
+  <button type="button" class="char-menu-item" id="btnExportAll">Exportar las 3 páginas (imágenes)</button>
+  <button type="button" class="char-menu-item primary" id="btnExportJson">Exportar para el tablero (.json)</button>
+  <label class="char-menu-item" for="importJsonInput">Importar .json
+    <input type="file" id="importJsonInput" accept="application/json">
+  </label>
+  <button type="button" class="char-menu-item danger" id="btnReset">Reiniciar hoja</button>
+</nav>
+
+<div class="page-nav">
+  <div class="page-nav-slot left"><button type="button" class="page-nav-btn" id="prevPageBtn">← Página anterior</button></div>
+  <div class="page-nav-slot right"><button type="button" class="page-nav-btn" id="nextPageBtn">Página siguiente →</button></div>
+</div>
+<div class="status" id="statusMsg">Cargando datos guardados…</div>
+
+<div class="pages">
+
+  <!-- ============ PAGE 1 ============ -->
+  <div class="sheet-page active" id="page1">
+    <div class="page-header">
+      <div class="crest">D&amp;D</div>
+      <div class="header-fields">
+        <div class="field big"><label>Nombre del Personaje</label><input data-field="char_name" placeholder="—"></div>
+        <div class="field"><label>Clase y Nivel</label><input data-field="class_level" placeholder="p.ej. Mago 3"></div>
+        <div class="field"><label>Trasfondo</label><input data-field="background"></div>
+        <div class="field"><label>Nombre del Jugador</label><input data-field="player_name"></div>
+        <div class="field"><label>Raza</label><input data-field="race"></div>
+        <div class="field"><label>Alineamiento</label><input data-field="alignment"></div>
+        <div class="field"><label>Puntos de Experiencia</label><input data-field="xp"></div>
+        <div class="field"><label>Nivel (para cálculos)</label><input type="number" min="1" max="20" value="1" data-field="level" id="levelInput"></div>
+      </div>
+    </div>
+
+    <div class="columns">
+      <!-- COLUMN A -->
+      <div>
+        <div class="inspiration-row">
+          <input type="checkbox" data-field="inspiration" id="inspirationBox">
+          <label for="inspirationBox" style="font-family:'New Rocker',cursive; font-size:10.5px; letter-spacing:1px; text-transform:uppercase; color:var(--text-dim);">Inspiración</label>
+          <div class="stat-box auto" style="width:auto; min-width:96px; margin-left:auto; padding:6px 10px;">
+            <label style="white-space:nowrap;">Bono Compet.</label>
+            <input id="profBonusDisplay" readonly value="+2">
+          </div>
+        </div>
+        <div id="abilitiesBox"></div>
+
+        <div class="box">
+          <div class="box-title">Tiradas de Salvación</div>
+          <div id="savesBox"></div>
+        </div>
+
+        <div class="box">
+          <div class="box-title">Habilidades</div>
+          <div id="skillsBox"></div>
+        </div>
+
+        <div class="box" style="text-align:center;">
+          <div class="box-title" style="border:none; margin-bottom:2px;">Sabiduría Pasiva (Percepción)</div>
+          <div style="font-family:'JetBrains Mono',monospace; font-size:24px; font-weight:700; color:var(--accent-bright);" id="passivePerception">10</div>
+        </div>
+
+        <div class="box">
+          <div class="box-title">Otras Competencias e Idiomas</div>
+          <textarea rows="4" data-field="other_prof_lang"></textarea>
+        </div>
+      </div>
+
+      <!-- COLUMN B -->
+      <div>
+        <div class="small-grid" style="margin-bottom:10px;">
+          <div class="stat-box"><label>Clase de Armadura</label><input type="text" data-field="ac"></div>
+          <div class="stat-box auto"><label>Iniciativa</label><input id="initiativeDisplay" readonly></div>
+          <div class="stat-box"><label>Velocidad</label><input type="text" data-field="speed" placeholder="9 m"></div>
+        </div>
+
+        <div class="box">
+          <div class="box-title">Puntos de Golpe</div>
+          <div class="small-grid">
+            <div class="stat-box"><label>PG Máximos</label><input type="text" data-field="hp_max"></div>
+            <div class="stat-box"><label>PG Actuales</label><input type="text" data-field="hp_current"></div>
+            <div class="stat-box"><label>PG Temporales</label><input type="text" data-field="hp_temp"></div>
+          </div>
+          <div class="small-grid" style="margin-top:8px;">
+            <div class="stat-box"><label>Dado de Golpe</label><input type="text" data-field="hit_dice" placeholder="p.ej. 3d8"></div>
+            <div class="stat-box" style="grid-column:span 2;">
+              <label>Salvaciones de Muerte</label>
+              <div class="death-row"><span>Éxitos</span>
+                <input type="checkbox" data-field="death_success_1"><input type="checkbox" data-field="death_success_2"><input type="checkbox" data-field="death_success_3">
+              </div>
+              <div class="death-row"><span>Fallos</span>
+                <input type="checkbox" data-field="death_fail_1"><input type="checkbox" data-field="death_fail_2"><input type="checkbox" data-field="death_fail_3">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="box">
+          <div class="box-title">Ataques y Conjuros</div>
+          <table class="atk-table">
+            <thead><tr><th style="width:40%;">Nombre</th><th style="width:22%;">Bonif. Ataque</th><th>Daño / Tipo</th></tr></thead>
+            <tbody id="atkTableBody"></tbody>
+          </table>
+          <label class="atk-notes-label">Notas (armas versátiles, munición, ventajas, etc.)</label>
+          <textarea rows="3" data-field="attacks_notes"></textarea>
+        </div>
+
+        <div class="box">
+          <div class="box-title">Dinero</div>
+          <div class="coin-grid">
+            <div class="stat-box coin-box"><label>PC</label><input type="text" data-field="coin_pc"></div>
+            <div class="stat-box coin-box"><label>PP</label><input type="text" data-field="coin_pp"></div>
+            <div class="stat-box coin-box"><label>PE</label><input type="text" data-field="coin_pe"></div>
+            <div class="stat-box coin-box"><label>PO</label><input type="text" data-field="coin_po"></div>
+            <div class="stat-box coin-box"><label>PPI</label><input type="text" data-field="coin_ppi"></div>
+          </div>
+        </div>
+
+        <div class="box">
+          <div class="box-title">Equipo</div>
+          <textarea rows="5" data-field="equipment"></textarea>
+        </div>
+      </div>
+
+      <!-- COLUMN C -->
+      <div>
+        <div class="box"><div class="box-title">Rasgos de Personalidad</div><textarea rows="3" data-field="personality_traits"></textarea></div>
+        <div class="box"><div class="box-title">Ideales</div><textarea rows="3" data-field="ideals"></textarea></div>
+        <div class="box"><div class="box-title">Vínculos</div><textarea rows="3" data-field="bonds"></textarea></div>
+        <div class="box"><div class="box-title">Defectos</div><textarea rows="3" data-field="flaws"></textarea></div>
+        <div class="box"><div class="box-title">Rasgos y Atributos (Clase / Raza)</div><textarea rows="9" data-field="features"></textarea></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ PAGE 2 ============ -->
+  <div class="sheet-page" id="page2">
+    <div class="page-header">
+      <div class="crest">D&amp;D</div>
+      <div class="header-fields" style="grid-template-columns:1fr;">
+        <div class="field big"><label>Nombre del Personaje</label><input data-field="char_name_2" placeholder="—"></div>
+      </div>
+    </div>
+
+    <div class="appearance-wrap">
+      <div>
+        <div class="portrait" id="portraitBox">
+          <span class="placeholder">Sube un retrato de tu personaje</span>
+          <img id="portraitImg">
+        </div>
+        <label class="upload-btn" for="imageInput">Subir imagen</label>
+        <input type="file" id="imageInput" accept="image/*" style="display:none;">
+        <input type="hidden" data-field="appearance_image" id="appearanceImageField">
+      </div>
+      <div>
+        <div class="box-title" style="text-align:left;">Apariencia del Personaje</div>
+        <div class="appearance-fields">
+          <div class="field"><label>Edad</label><input data-field="age"></div>
+          <div class="field"><label>Altura</label><input data-field="height"></div>
+          <div class="field"><label>Peso</label><input data-field="weight"></div>
+          <div class="field"><label>Ojos</label><input data-field="eyes"></div>
+          <div class="field"><label>Piel</label><input data-field="skin"></div>
+          <div class="field"><label>Cabello</label><input data-field="hair"></div>
+        </div>
+        <div class="box" style="margin-top:14px;">
+          <div class="box-title">Símbolo / Emblema</div>
+          <textarea rows="3" data-field="symbol" placeholder="Descripción del símbolo, deidad u orden a la que perteneces"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="box"><div class="box-title">Aliados y Organizaciones</div><textarea rows="6" data-field="allies_orgs"></textarea></div>
+      <div class="box"><div class="box-title">Tesoro</div><textarea rows="6" data-field="treasure"></textarea></div>
+    </div>
+
+    <div class="box"><div class="box-title">Historia del Personaje</div><textarea rows="8" data-field="backstory"></textarea></div>
+    <div class="box"><div class="box-title">Rasgos y Atributos Adicionales</div><textarea rows="5" data-field="additional_features"></textarea></div>
+  </div>
+
+  <!-- ============ PAGE 3 ============ -->
+  <div class="sheet-page" id="page3">
+    <div class="page-header">
+      <div class="crest">D&amp;D</div>
+      <div class="header-fields" style="grid-template-columns:1fr;">
+        <div class="field big"><label>Nombre del Personaje</label><input data-field="char_name_3" placeholder="—"></div>
+      </div>
+    </div>
+
+    <div class="spell-header">
+      <div class="field"><label>Clase Lanzadora de Conjuros</label><input data-field="spell_class"></div>
+      <div class="field">
+        <label>Característica de Lanzamiento</label>
+        <select data-field="spell_ability" id="spellAbilitySelect">
+          <option value="">—</option>
+          <option value="str">Fuerza</option>
+          <option value="dex">Destreza</option>
+          <option value="con">Constitución</option>
+          <option value="int">Inteligencia</option>
+          <option value="wis">Sabiduría</option>
+          <option value="cha">Carisma</option>
+        </select>
+      </div>
+      <div class="stat-box auto"><label>CD de Salvación</label><input id="spellDcDisplay" readonly></div>
+      <div class="stat-box auto"><label>Bonif. Ataque</label><input id="spellAtkDisplay" readonly></div>
+    </div>
+
+    <div class="box">
+      <div class="box-title">Trucos (Nivel 0)</div>
+      <textarea rows="4" data-field="cantrips" placeholder="Un truco por línea"></textarea>
+    </div>
+
+    <div id="spellLevelsBox"></div>
+  </div>
+
+</div>
+
+<p class="footer-note">Herramienta no oficial creada para uso personal, siguiendo las reglas del Manual del Jugador de D&amp;D 5ª Edición (2014). D&amp;D y los materiales originales son propiedad de Wizards of the Coast. La hoja se guarda en este navegador; usa "Exportar para el tablero" para llevar tu personaje a una partida.</p>
+
+<script type="module">
+  import { initCharacterSheet } from '/src/pages/character/character.js';
+  initCharacterSheet();
+</script>
+</body>
+</html>

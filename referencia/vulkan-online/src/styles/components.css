@@ -1,0 +1,1746 @@
+/* ============================================================
+   components.css - Componentes reutilizables (landing cards,
+   botones, inputs, listas, modales, tooltips, badges...).
+   Nota de migracion: extraido en bloque desde el styles.css
+   monolitico original; queda como siguiente tarea de refinamiento
+   dividir esto por componente individual (navbar/, cards/, modal/...)
+   sin tocar ninguna regla (mismos selectores, mismos valores).
+   ============================================================ */
+
+/* ================= PANTALLA INICIAL (LANDING) ================= */
+.landing{
+  position:fixed;inset:0;
+  display:flex;align-items:safe center;justify-content:flex-start;
+  background:var(--darkest);
+  padding:20px 20px 20px clamp(24px, 7vw, 96px);
+  overflow-y:auto;
+}
+/* Fondo en carrusel: dos capas apiladas (ver home.js) que se van
+   turnando en opacidad para lograr un fundido suave entre imágenes,
+   en vez de un salto brusco al cambiar. Ambas quedan por debajo del
+   overlay oscuro (::before, z-index:-1) y de todo el contenido. */
+.landing-bg-layer{
+  position:fixed;inset:0;z-index:-2;
+  background-size:cover;background-position:center;background-repeat:no-repeat;
+  opacity:0;
+  transition:opacity 0.6s var(--ease);
+}
+.landing-bg-layer.visible{opacity:1;}
+.landing::before{
+  /* position:fixed (no absolute) para que se comporte igual que el
+     background-image de .landing: ambos quedan anclados al viewport
+     y no se desplazan con el scroll interno del panel (overflow-y
+     auto), por lo que la capa oscura sigue cubriendo el 100% de la
+     pantalla sin importar cuánto se baje. */
+  content:'';position:fixed;inset:0;z-index:-1;
+  background:rgba(0,0,0,0.45);
+  pointer-events:none;
+}
+.landing-inner{
+  width:100%;max-width:420px;
+  display:flex;flex-direction:column;align-items:flex-start;gap:22px;
+}
+.landing-brand{
+  display:flex;align-items:center;justify-content:flex-start;gap:10px;
+  font-family:'New Rocker',cursive;font-size:28px;
+  color:var(--text);text-align:left;
+}
+.landing-brand .mark{
+  width:34px;height:34px;display:inline-block;flex:none;
+  background:url(../assets/icons/vulkan-icon.png) center/contain no-repeat;
+  filter:drop-shadow(0 0 10px rgba(var(--accent-rgb),0.55));
+}
+.landing-tagline{text-align:left;color:var(--text-secondary);font-size:13.5px;margin-top:-10px;}
+.landing-cards{
+  position:relative;
+  width:100%;
+}
+.landing-cards .landing-card[hidden]{
+  display:none;
+}
+.landing-card{
+  background:linear-gradient(var(--dark-2),var(--dark-2)) padding-box,
+             linear-gradient(120deg, transparent 25%, var(--btn), var(--accent-bright)) border-box;
+  border:2px solid transparent;
+  border-radius:var(--radius);
+  padding:24px 22px;
+  display:flex;flex-direction:column;gap:14px;
+  box-shadow:var(--shadow);
+  transition:transform .2s var(--ease), box-shadow .2s var(--ease);
+  animation:landingCardIn .35s var(--ease);
+}
+.landing-card:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(0,0,0,0.55), 0 0 0 1px rgba(var(--accent-rgb),0.25);}
+@keyframes landingCardIn{
+  from{opacity:0;transform:translateY(6px);}
+  to{opacity:1;transform:translateY(0);}
+}
+.landing-card h2{
+  font-size:13px;text-transform:uppercase;letter-spacing:0.14em;
+  color:var(--accent-bright);margin:0;font-weight:700;
+  display:flex;align-items:center;gap:7px;
+}
+.landing-card h2::before{content:'';width:6px;height:6px;background:var(--accent-bright);transform:rotate(45deg);display:inline-block;}
+.landing-card p.desc{color:var(--text-secondary);font-size:12.5px;margin:0;line-height:1.5;}
+
+/* Campos con etiqueta flotante: la etiqueta vive encima del input en
+   reposo (como un placeholder) y sube por fuera del borde en cuanto
+   el campo tiene foco o contenido válido. */
+.landing-field{
+  position:relative;
+  display:flex;flex-direction:column;
+}
+.landing-field input{
+  width:100%;box-sizing:border-box;
+  background:transparent;
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:12px 12px 11px;
+  font-size:14px;font-family:'Inter',sans-serif;
+  color:var(--text);
+  outline:none;
+  transition:border-color .2s var(--ease), box-shadow .2s var(--ease);
+}
+.landing-field input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(var(--accent-rgb),0.15);}
+.landing-field input.room-code{text-transform:uppercase;letter-spacing:3px;font-family:'JetBrains Mono',monospace;}
+.landing-field label{
+  position:absolute;top:0;left:0;
+  padding:12px 12px;
+  color:var(--text-dim);
+  font-size:14px;
+  pointer-events:none;
+  transition:.2s var(--ease);
+}
+.landing-field input:focus ~ label,
+.landing-field input:valid ~ label{
+  top:0;left:8px;
+  transform:translateY(-50%);
+  padding:0 5px;
+  background:var(--dark-2);
+  color:var(--text-secondary);
+  font-size:11px;
+  text-transform:uppercase;
+  letter-spacing:0.08em;
+}
+.landing-status{min-height:16px;font-size:12px;color:var(--text-secondary);text-align:left;width:100%;}
+.landing-status.err{color:var(--danger);}
+.landing-status.ok{color:var(--success);}
+.landing-footer-note{text-align:left;color:var(--text-dim);font-size:11.5px;line-height:1.6;}
+
+@media (max-width:640px){
+  .landing{justify-content:center;padding:20px;}
+  .landing-inner{max-width:420px;align-items:center;}
+  .landing-brand,.landing-tagline,.landing-status,.landing-footer-note{text-align:center;justify-content:center;}
+}
+
+/* ================= SWITCH GM / PLAYERS =================
+   Selector de modo del landing: alterna qué .landing-card se ve
+   (GM o jugador). Adaptado del concepto Uiverse "flip-switch" a la
+   paleta del proyecto (dark-2/accent) en vez de la glassmorphism
+   original. El flip de las tarjetas es puramente decorativo — quien
+   decide qué formulario se muestra es home.js, al escuchar el
+   'change' de estos mismos radios. */
+.flip-switch-container{
+  --card-width:96px;
+  --card-height:56px;
+  --switch-bg:var(--dark-2);
+  --switch-border-color:var(--border);
+  --text-color:var(--text);
+  --inactive-text-color:var(--text-dim);
+  --icon-shadow-color:rgba(0,0,0,0.4);
+  --card-bg:linear-gradient(135deg,var(--accent-bright),var(--btn));
+  --highlight-color:var(--accent-bright);
+
+  align-self:flex-start;
+}
+.flip-switch{
+  display:flex;
+  position:relative;
+  width:calc(var(--card-width) * 2);
+  height:var(--card-height);
+  background:var(--switch-bg);
+  border-radius:var(--radius);
+  border:1px solid var(--switch-border-color);
+  box-shadow:var(--shadow), inset 0 1px 2px rgba(255,255,255,0.04);
+  perspective:1000px;
+}
+.flip-switch input[type="radio"]{ display:none; }
+.flip-switch .switch-button{
+  flex:1;
+  display:flex;
+  flex-direction:row;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  cursor:pointer;
+  z-index:2;
+  color:var(--inactive-text-color);
+  transition:color .3s var(--ease);
+  -webkit-tap-highlight-color:transparent;
+  position:relative;
+}
+.flip-switch .switch-button:hover{ color:var(--text-color); }
+.flip-switch .switch-button:hover svg{
+  transform:translateY(-2px);
+  filter:drop-shadow(0 3px 5px var(--icon-shadow-color)) brightness(1.2);
+}
+.flip-switch .switch-button svg{
+  transition:all .3s cubic-bezier(.2,.8,.2,1);
+  filter:drop-shadow(0 2px 3px var(--icon-shadow-color));
+  width:18px;height:18px;
+}
+.flip-switch .switch-button span{
+  font-size:12.5px;
+  font-weight:700;
+  letter-spacing:0.06em;
+  text-transform:uppercase;
+}
+.flip-switch #landingModeGm:checked ~ [for="landingModeGm"],
+.flip-switch #landingModePlayer:checked ~ [for="landingModePlayer"]{
+  color:var(--text-color);
+  text-shadow:0 0 8px rgba(var(--accent-rgb),0.5);
+}
+.flip-switch #landingModeGm:checked ~ [for="landingModePlayer"],
+.flip-switch #landingModePlayer:checked ~ [for="landingModeGm"]{
+  color:var(--inactive-text-color);
+}
+.flip-switch .switch-card{
+  position:absolute;
+  top:0;left:0;
+  width:var(--card-width);
+  height:var(--card-height);
+  z-index:1;
+  transform-style:preserve-3d;
+}
+.flip-switch .card-face{
+  position:absolute;
+  width:100%;height:100%;
+  border-radius:var(--radius);
+  background:var(--card-bg);
+  border:1px solid rgba(255,255,255,0.12);
+  box-shadow:0 4px 16px rgba(0,0,0,0.3), inset 0 1px 2px rgba(255,255,255,0.15);
+  backface-visibility:hidden;
+  -webkit-backface-visibility:hidden;
+}
+.flip-switch .card-back{ transform:rotateY(180deg); }
+.flip-switch #landingModePlayer:checked ~ .switch-card{
+  animation:flipRight .5s cubic-bezier(.76,0,.24,1) forwards;
+}
+.flip-switch #landingModeGm:checked ~ .switch-card{
+  animation:flipLeft .5s cubic-bezier(.76,0,.24,1) forwards;
+}
+@keyframes flipRight{
+  0%{ transform:translateX(0%) rotateY(0deg); }
+  50%{ transform:translateX(50%) rotateY(90deg) scale(1.04); }
+  100%{ transform:translateX(100%) rotateY(180deg) scale(1); }
+}
+@keyframes flipLeft{
+  0%{ transform:translateX(100%) rotateY(180deg); }
+  50%{ transform:translateX(50%) rotateY(90deg) scale(1.04); }
+  100%{ transform:translateX(0%) rotateY(0deg) scale(1); }
+}
+.flip-switch #landingModeGm:checked ~ [for="landingModeGm"]::after,
+.flip-switch #landingModePlayer:checked ~ [for="landingModePlayer"]::after{
+  content:'';
+  position:absolute;
+  bottom:6px;
+  width:22px;height:2px;
+  background:var(--highlight-color);
+  border-radius:2px;
+  animation:switchGlow 1.5s infinite alternate;
+}
+@keyframes switchGlow{
+  from{ box-shadow:0 0 5px var(--highlight-color); }
+  to{ box-shadow:0 0 12px var(--highlight-color), 0 0 20px var(--highlight-color); }
+}
+
+/* ================= PANTALLA DE CARGA (loading.html) =================
+   Transición puramente visual entre el landing y el tablero (la
+   conexión real ocurre después, en board.js). Reutiliza el mismo
+   carrusel de fondo que el landing (.landing / .landing-bg-layer),
+   solo que aquí el velo oscuro sube a 85% de opacidad — el
+   protagonista es el ícono con llamas al centro, las ilustraciones de
+   fondo quedan apenas insinuadas. */
+.landing.loading-screen{
+  justify-content:center;align-items:center;
+  padding:20px;
+}
+.landing.loading-screen::before{
+  background:rgba(0,0,0,0.85);
+}
+.loading-content{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:16px;
+  text-align:center;
+}
+
+/* Llamas: tres manchas radiales superpuestas, desenfocadas y en
+   'screen' blend, cada una con su propio timing — la superposición de
+   los tres pulsos asincrónicos es lo que da la sensación de
+   parpadeo/movimiento del fuego, sin depender de ninguna imagen. */
+.loading-flame-wrap{
+  position:relative;
+  width:220px;height:220px;
+  display:flex;align-items:center;justify-content:center;
+}
+.loading-flame{
+  position:absolute;left:50%;top:56%;
+  transform:translate(-50%,-50%);
+  border-radius:50%;
+  pointer-events:none;
+  mix-blend-mode:screen;
+}
+.flame-a{
+  width:150px;height:180px;
+  filter:blur(16px);
+  background:radial-gradient(circle at 50% 72%, #fff2b0 0%, #ffb238 32%, #ff5b1f 60%, transparent 78%);
+  animation:flameFlickerA 1.6s ease-in-out infinite;
+}
+.flame-b{
+  width:105px;height:135px;
+  filter:blur(14px);
+  background:radial-gradient(circle at 50% 78%, #ffdd7a 0%, #ff8a1f 42%, var(--accent-bright) 72%, transparent 84%);
+  animation:flameFlickerB 2.1s ease-in-out infinite;
+}
+.flame-c{
+  width:190px;height:210px;
+  filter:blur(30px);
+  background:radial-gradient(circle at 50% 62%, rgba(255,178,56,0.55) 0%, rgba(var(--accent-bright-rgb),0.35) 50%, transparent 76%);
+  animation:flameFlickerC 2.7s ease-in-out infinite;
+}
+@keyframes flameFlickerA{
+  0%,100%{ transform:translate(-50%,-50%) scale(0.92) rotate(-1.5deg); opacity:.75; }
+  50%{ transform:translate(-53%,-58%) scale(1.08) rotate(1.5deg); opacity:1; }
+}
+@keyframes flameFlickerB{
+  0%,100%{ transform:translate(-50%,-50%) scale(1) rotate(2deg); opacity:.6; }
+  50%{ transform:translate(-47%,-56%) scale(0.9) rotate(-2deg); opacity:.9; }
+}
+@keyframes flameFlickerC{
+  0%,100%{ transform:translate(-50%,-50%) scale(1); opacity:.45; }
+  50%{ transform:translate(-50%,-54%) scale(1.1); opacity:.7; }
+}
+.loading-icon{
+  position:relative;z-index:2;
+  width:120px;height:120px;object-fit:contain;
+  filter:drop-shadow(0 0 20px rgba(255,150,40,0.55)) drop-shadow(0 4px 10px rgba(0,0,0,0.55));
+  animation:loadingIconPulse 2.4s ease-in-out infinite;
+}
+@keyframes loadingIconPulse{
+  0%,100%{ transform:scale(1); }
+  50%{ transform:scale(1.035); }
+}
+.loading-title{
+  font-family:'New Rocker',cursive;font-size:21px;color:var(--text);letter-spacing:0.02em;
+}
+.loading-text{
+  color:var(--text-secondary);font-size:13px;
+  display:flex;align-items:baseline;justify-content:center;gap:2px;
+}
+.loading-dots span{ animation:loadingDotBlink 1.2s infinite; opacity:0; }
+.loading-dots span:nth-child(1){ animation-delay:0s; }
+.loading-dots span:nth-child(2){ animation-delay:.2s; }
+.loading-dots span:nth-child(3){ animation-delay:.4s; }
+@keyframes loadingDotBlink{
+  0%,100%{ opacity:0; }
+  50%{ opacity:1; }
+}
+.loading-bar-track{
+  width:200px;height:4px;border-radius:3px;
+  background:var(--dark-2);border:1px solid var(--border);
+  overflow:hidden;
+}
+.loading-bar-fill{
+  height:100%;width:0%;
+  background:var(--gradient-primary);
+  border-radius:3px;
+  transition-property:width;
+  transition-timing-function:linear;
+}
+
+/* ================= APP SHELL =================
+   Ya no hay paneles laterales plegables: el tablero ocupa siempre
+   todo el ancho disponible. Las herramientas del GM viven en
+   ventanas flotantes independientes (ver más abajo, ".gm-window") y
+   el panel de sala/menú del GM se posicionan con position:fixed por
+   encima del tablero, así que no necesitan columnas propias en el
+   grid. */
+.app{
+  display:grid;
+  grid-template-columns:1fr;
+  grid-template-rows:56px 1fr;
+  grid-template-areas:
+    "header"
+    "main";
+  height:100vh;
+  height:100dvh;
+  width:100vw;
+}
+@media (max-width: 860px){
+  .header{ padding:0 10px; gap:8px; }
+  .header .brand{ font-size:14px; gap:5px; }
+  .header .brand .mark{ width:16px;height:16px; }
+  .header .sub{ display:none; }
+
+  .zoom-hud{ bottom:16px; right:10px; }
+  .mode-hud{ top:8px; padding:5px; gap:4px; }
+  .mode-hud button{ padding:6px 9px; font-size:11px; }
+}
+/* ================= VISTA INMERSIVA DE JUGADOR =================
+   Activa cuando .app tiene la clase "player-mode" (la agrega
+   applyRoleUI() en network.js si Store.myRole === 'player'). La
+   barra inferior (player-bar) es el punto de control del jugador
+   sobre su propia ficha; su acceso a "Dados" abre la misma ventana
+   flotante que usa el GM (ver playerBar.js y ".gm-window"), en vez
+   de un panel propio, para unificar la experiencia entre ambas
+   vistas. */
+.app.player-mode .mode-hud{ top:12px; }
+
+/* ---- Barra de personaje (jugador) ----
+   Composición HORIZONTAL: retrato a la IZQUIERDA, panel (nombre + PG
+   + acciones) a la DERECHA, alineados por su borde INFERIOR.
+   Antes el panel iba apilado debajo del retrato, pero al ser el orbe
+   más ancho que el retrato (ver .player-bar-hpbar) y superponerse
+   parcialmente (--pb-overlap) terminaban encimándose visualmente. Al
+   ponerlos lado a lado con align-items:flex-end, cada uno ocupa su
+   propio espacio sin invadir al otro — el retrato nunca tapa la
+   barra ni viceversa — y quedan alineados por abajo como pidió el
+   usuario. Al ser hermanos dentro de un mismo flex row (no elementos
+   con position:absolute), agrandar el retrato jamás hace que se
+   "encime" sobre el panel de PG: el panel simplemente se corre a la
+   derecha para darle lugar, gracias al gap (--pb-gap).
+   El orbe de PG se deriva de --pb-bar-h con calc() (ver
+   .player-bar-hpbar) y se achicó a la mitad de su tamaño anterior.
+   El retrato, en cambio, usa su PROPIO multiplicador fijo en
+   .player-bar-portrait (independiente de --pb-bar-h) para poder
+   agrandarlo o achicarlo sin afectar el tamaño del orbe.
+   Todo el conjunto flota como bloque independiente en la esquina
+   inferior izquierda del tablero — el widget de zoom (ver .zoom-hud)
+   vive en la esquina opuesta, así que nunca se superponen. */
+.player-bar{
+  --pb-bar-h:46px;   /* alto de referencia para escalar el orbe de PG (duplicado, era 23px) */
+  --pb-gap:20px;     /* separación horizontal entre retrato y panel */
+  position:fixed; left:26px; bottom:26px; z-index:48;
+  display:flex; flex-direction:row; align-items:flex-end; gap:var(--pb-gap);
+  max-width:calc(100vw - 24px);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.player-bar.hidden{ display:none; }
+
+/* Retrato: tamaño fijo (184px), el doble del que tenía tras la última
+   reducción (92px), pero manteniendo su posición actual (esquina
+   inferior izquierda, alineado por abajo con el panel — ver
+   align-items:flex-end del contenedor). max-width/max-height lo
+   limitan en pantallas bajas (ej. celular en horizontal) para que no
+   se salga por arriba de la pantalla; al compartir el mismo valor
+   mantiene el cuadrado aunque se achique por ese límite. */
+.player-bar-portrait{
+  width:184px; height:184px; flex:none;
+  max-width:calc(100vh - 90px); max-height:calc(100vh - 90px);
+  border-radius:16px; border:2px solid var(--accent);
+  background:var(--panel-2) center/cover no-repeat;
+  display:flex; align-items:center; justify-content:center;
+  font-size:40px; font-weight:700; color:var(--text-dim);
+  position:relative; z-index:1;
+  box-shadow:0 6px 16px rgba(0,0,0,0.45);
+}
+.player-bar-portrait.has-frame::after{
+  content:'';
+  position:absolute; inset:-16%;
+  background-image:var(--class-frame);
+  background-size:100% 100%; background-repeat:no-repeat;
+  pointer-events:none; z-index:2;
+}
+
+/* B) El panel: ahora a la derecha del retrato, con su propio fondo,
+   alineado por abajo con él (heredado del align-items:flex-end del
+   contenedor). El orbe ornamentado (ver player-bar-hpbar más abajo)
+   define el ancho del panel — se ajusta al contenido, no fuerza
+   ningún ancho fijo relacionado con el retrato.
+   Los botones de acción (ocultar/importar/eliminar) ya NO ocupan
+   espacio de forma permanente — ver .player-bar-actions más abajo,
+   oculta por defecto y revelada al tocar este panel — así que el
+   panel queda más delgado (solo nombre + orbe) la mayor parte del
+   tiempo. cursor:pointer y el :hover señalan que se puede tocar. */
+.player-bar-panel{
+  flex:none; min-width:0; box-sizing:border-box;
+  width:fit-content;
+  display:flex; flex-direction:column; align-items:stretch; gap:6px;
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:8px 10px;
+  box-shadow:0 6px 20px rgba(0,0,0,0.3);
+  position:relative; z-index:2;
+  cursor:pointer;
+  transition:border-color .2s var(--ease);
+}
+.player-bar-panel:hover{ border-color:rgba(var(--accent-rgb),0.45); }
+
+.player-bar-info{ min-width:0; display:flex; flex-direction:column; justify-content:center; gap:4px; }
+.player-bar-name{ font-weight:700; font-size:12px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; line-height:1.1; text-align:center; }
+
+/* Orbe/barra de PG ornamentado: arte real compuesto en 3 capas (ver
+   playerBar.js para la lógica de %). El aspect-ratio viene de las
+   imágenes fuente (1983×793 ≈ 2.5:1) — nunca se distorsiona porque
+   ambas capas comparten exactamente el mismo tamaño de caja. */
+.player-bar-hpbar{
+  position:relative; width:calc(var(--pb-bar-h) * 5.3); aspect-ratio:1983/793;
+  flex:none; align-self:flex-start;
+}
+.player-bar-hpbar-empty,
+.player-bar-hpbar-glow,
+.player-bar-hpbar-fill{
+  position:absolute; inset:0; width:100%; height:100%;
+  background-repeat:no-repeat; background-size:100% 100%;
+  pointer-events:none;
+}
+.player-bar-hpbar-empty{ background-image:url(/hp-orb/hp-orb-empty.png); }
+.player-bar-hpbar-glow{
+  background-image:url(/hp-orb/hp-orb-full.png);
+  opacity:0; transition:opacity .25s var(--ease);
+}
+.player-bar-hpbar-fill{
+  background-image:url(/hp-orb/hp-orb-full.png);
+  clip-path:inset(39.34% 100% 47.04% 24.66%); /* 0% de PG por defecto; playerBar.js actualiza el borde derecho */
+  filter:none; /* playerBar.js oscurece/desatura en la franja crítica (ver HP_CRITICAL_THRESHOLD) */
+  transition:clip-path .25s var(--ease), filter .3s var(--ease);
+}
+.player-bar-hpbar-text{
+  position:absolute; left:57.6%; top:46.2%; transform:translate(-50%,-50%);
+  font-family:'JetBrains Mono',monospace; font-weight:700; font-size:12px; color:#fff;
+  text-shadow:0 1px 3px rgba(0,0,0,0.9); white-space:nowrap; pointer-events:none;
+}
+
+/* Iconos compactos, tamaño uniforme, separación consistente y área
+   táctil suficiente (≥32px) — ocultar / importar / eliminar.
+   Centrados dentro del ancho del panel (definido por el orbe).
+   Ocultos por defecto: solo se revelan cuando se toca el panel (ver
+   listener en playerBar.js, que agrega/quita "expanded" en
+   .player-bar). max-height + opacity animan la revelada; el
+   pointer-events:none evita clicks "fantasma" mientras están ocultos. */
+.player-bar-actions{
+  display:flex; align-items:center; justify-content:center; gap:6px; flex:none;
+  max-height:0; opacity:0; overflow:hidden; pointer-events:none;
+  transition:max-height .22s var(--ease), opacity .18s var(--ease);
+}
+.player-bar.expanded .player-bar-actions{
+  max-height:48px; opacity:1; pointer-events:auto; margin-top:2px;
+}
+.player-bar-icon-btn{
+  width:32px; height:32px; flex:none; position:relative;
+  display:flex; align-items:center; justify-content:center;
+  background:var(--panel-2); border:1px solid var(--border); color:var(--text-secondary);
+  border-radius:50%; font-size:14px; line-height:1;
+  transition:border-color .2s var(--ease), color .2s var(--ease), background .2s var(--ease), transform .1s var(--ease);
+  touch-action:manipulation;
+}
+.player-bar-icon-btn:hover{ background:rgba(var(--accent-rgb),0.16); border-color:var(--accent); color:var(--accent-bright); }
+.player-bar-icon-btn:active{ transform:scale(0.92); }
+.player-bar-icon-btn.active{ background:rgba(var(--accent-rgb),0.22); border-color:var(--accent); color:var(--accent-bright); }
+.player-bar-icon-btn:disabled{ opacity:0.4; cursor:not-allowed; background:var(--panel-2); border-color:var(--border); color:var(--text-secondary); transform:none; }
+/* Eliminar ficha: acción destructiva — estilo diferenciado, y las
+   confirmaciones/protecciones existentes (ver playerBar.js) no cambian. */
+.player-bar-icon-btn.danger{ color:#ffb3c0; border-color:rgba(216,31,56,0.4); }
+.player-bar-icon-btn.danger:hover{ background:rgba(216,31,56,0.16); border-color:var(--danger); color:#ffd7de; }
+
+/* Responsive: en pantallas chicas se reduce la escala del conjunto.
+   El retrato ya no se deriva de --pb-bar-h (ver comentario en
+   .player-bar-portrait más arriba), así que su tamaño para mobile se
+   fija acá aparte, guardando la misma proporción (el doble del que
+   tenía antes en este breakpoint). La composición retrato-izquierda /
+   panel-derecha, alineados por abajo, se mantiene en todos los
+   tamaños. */
+@media (max-width:640px){
+  .player-bar{ --pb-bar-h:36px; --pb-gap:18px; left:22px; bottom:22px; }
+  .player-bar-portrait{ width:144px; height:144px; font-size:30px; }
+  .player-bar-panel{ gap:5px; padding:6px 8px; }
+  .player-bar-icon-btn{ width:28px; height:28px; font-size:12.5px; }
+  .player-bar-name{ font-size:11px; }
+}
+@media (max-width:400px){
+  .player-bar-hpbar{ width:calc(var(--pb-bar-h) * 4.6); }
+  .player-bar-hpbar-text{ font-size:11px; }
+  .player-bar-actions{ gap:4px; }
+}
+
+.header{
+  grid-area:header;
+  background:var(--panel);
+  border-bottom:1px solid var(--accent);
+  display:flex;align-items:center;padding:0 18px;gap:14px;
+  position:relative;z-index:58;
+}
+.header .brand{
+  font-size:19px;font-weight:700;color:var(--accent-bright);
+  font-family:'New Rocker',cursive;letter-spacing:0.02em;
+  display:flex;align-items:center;gap:8px;white-space:nowrap;
+}
+.header .brand .mark{
+  width:24px;height:24px;display:inline-block;flex:none;
+  background:url(../assets/icons/vulkan-icon.png) center/contain no-repeat;
+  filter:drop-shadow(0 0 6px rgba(var(--accent-rgb),0.55));
+}
+.header .sub{color:var(--text-secondary);font-size:11.5px;margin-left:auto;display:flex;gap:16px;align-items:center;}
+.header .sub kbd{background:var(--panel-2);border:1px solid var(--border);border-radius:3px;padding:1px 5px;font-size:10.5px;color:var(--text-dim);}
+
+/* Botón del menú del GM, dentro del propio header (no flota sobre
+   el tablero): siempre visible/clickeable, incluso con el menú
+   abierto (el header tiene z-index mayor que el panel del menú). */
+.header-gm-menu-btn{
+  flex:none; margin-left:14px;
+  display:flex; align-items:center; gap:6px;
+  background:var(--panel-2); border:1px solid var(--border); color:var(--text-secondary);
+  border-radius:var(--radius-sm); padding:7px 14px; font-size:12.5px; font-weight:600;
+  transition:border-color .2s var(--ease), color .2s var(--ease), background .2s var(--ease);
+}
+.header-gm-menu-btn:hover{ border-color:var(--accent); color:var(--accent-bright); }
+.header-gm-menu-btn.active{
+  background:rgba(var(--accent-rgb),0.16); border-color:var(--accent); color:var(--accent-bright);
+}
+.header-gm-menu-btn.hidden{ display:none !important; }
+@media (max-width:640px){
+  .header-gm-menu-btn{ padding:7px 10px; font-size:0; gap:0; }
+  .header-gm-menu-btn::before{ content:'☰'; font-size:16px; }
+}
+
+/* Botón del menú de jugador: reubicado dentro del header (antes
+   flotaba sobre el tablero, pudiendo superponerse a fichas/dibujos).
+   Mismo lenguaje visual que el botón del menú del GM de arriba, para
+   unificar ambas vistas dentro del header. */
+.header-player-menu-btn{
+  flex:none; margin-left:14px;
+  display:flex; align-items:center; gap:6px;
+  background:var(--panel-2); border:1px solid var(--border); color:var(--text-secondary);
+  border-radius:var(--radius-sm); padding:7px 14px; font-size:12.5px; font-weight:600;
+  transition:border-color .2s var(--ease), color .2s var(--ease), background .2s var(--ease);
+}
+.header-player-menu-btn:hover{ border-color:var(--accent); color:var(--accent-bright); }
+.header-player-menu-btn.active{
+  background:rgba(var(--accent-rgb),0.16); border-color:var(--accent); color:var(--accent-bright);
+}
+.header-player-menu-btn.hidden{ display:none !important; }
+@media (max-width:640px){
+  .header-player-menu-btn{ padding:7px 10px; font-size:0; gap:0; }
+  .header-player-menu-btn::before{ content:'≡'; font-size:16px; }
+}
+
+/* ================= VENTANAS FLOTANTES DEL GM =================
+   Sustituyen a los antiguos paneles laterales (ver gmWindows.js /
+   gmMenu.js). Cada una es independiente: se puede mover, minimizar
+   o cerrar sin afectar a las demás ni al tamaño del tablero. */
+.gm-window{
+  position:fixed;
+  width:300px; max-width:92vw;
+  max-height:calc(100vh - var(--header-height, 56px) - 28px);
+  display:flex; flex-direction:column;
+  background:var(--panel);
+  border:1px solid var(--accent);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+  opacity:0; transform:translateY(-6px) scale(0.98);
+  transition:opacity .18s var(--ease), transform .18s var(--ease);
+  pointer-events:none;
+}
+.gm-window.hidden{ display:none; }
+.gm-window.open{ opacity:1; transform:translateY(0) scale(1); pointer-events:auto; }
+.gm-window.minimized{ display:none; }
+.gm-window.dragging{ transition:none; }
+.gm-window-header{
+  display:flex; align-items:center; justify-content:space-between;
+  gap:8px; padding:10px 12px;
+  border-bottom:1px solid var(--accent);
+  cursor:grab; user-select:none; touch-action:none;
+  border-radius:var(--radius) var(--radius) 0 0;
+  background:var(--gradient-card);
+}
+.gm-window-header:active{ cursor:grabbing; }
+.gm-window-title{ font-weight:700; font-size:13.5px; color:var(--accent-bright); white-space:nowrap; }
+.gm-window-header-btns{ display:flex; gap:6px; flex:none; }
+.gm-window-btn{
+  width:24px; height:24px; flex:none;
+  display:flex; align-items:center; justify-content:center;
+  background:var(--panel-2); border:1px solid var(--border); border-radius:6px;
+  color:var(--text-secondary); font-size:13px; line-height:1;
+  transition:border-color .15s var(--ease), color .15s var(--ease), background .15s var(--ease);
+}
+.gm-window-btn:hover{ border-color:var(--accent); color:var(--accent-bright); }
+.gm-window-body{
+  padding:12px; overflow-y:auto; overflow-x:hidden;
+  display:flex; flex-direction:column; gap:14px; min-height:0;
+}
+.gm-window-body .section{ margin:0; }
+
+/* Columna vertical de botones circulares para ventanas minimizadas,
+   en el lado derecho del tablero — se llenan solas, en el orden en
+   que fueron minimizadas (ver updateDock() en gmWindows.js). */
+.gm-window-dock{
+  position:fixed; top:calc(var(--header-height, 56px) + 14px); right:14px;
+  z-index:50; display:flex; flex-direction:column; gap:10px;
+}
+.gm-window-min-btn{
+  width:44px; height:44px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  background:var(--gradient-card); border:1px solid var(--accent);
+  color:var(--accent-bright); font-size:19px;
+  box-shadow:var(--shadow);
+  transition:transform .15s var(--ease), border-color .15s var(--ease);
+}
+.gm-window-min-btn:hover{ transform:scale(1.08); border-color:var(--accent-bright); }
+
+@media (max-width:640px){
+  .gm-window{ width:min(340px,94vw); }
+  .gm-window-dock{ right:8px; gap:8px; }
+  .gm-window-min-btn{ width:40px; height:40px; font-size:17px; }
+}
+
+/* Columna equivalente para las herramientas minimizadas de la vista
+   de jugador (ver playerWindowDock.js): mismo comportamiento que
+   .gm-window-dock, en el mismo lado derecho del tablero (el widget
+   de info de sala vive en el lado izquierdo — ver .room-info-widget
+   más abajo — así que nunca se superponen). Se llena sola,
+   respetando el orden de apertura de las herramientas y sin
+   superposición entre íconos (gap uniforme). Por debajo del menú de
+   jugador y su backdrop en z-index (ver playerMenu.css /
+   .player-menu-backdrop), para que el menú abierto siempre quede
+   por encima de estos íconos, nunca al revés. */
+.player-window-dock{
+  position:fixed; top:calc(var(--header-height, 56px) + 12px); right:14px;
+  z-index:53; display:flex; flex-direction:column; gap:10px;
+}
+.player-window-min-btn{
+  width:46px; height:46px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(135deg, var(--accent), var(--accent-bright));
+  color:#fff; font-size:20px; line-height:1;
+  border:1px solid var(--border);
+  box-shadow:0 8px 24px rgba(0,0,0,0.5);
+  transition:transform .15s var(--ease), border-color .15s var(--ease);
+}
+.player-window-min-btn:hover{ transform:scale(1.08); border-color:var(--accent-bright); }
+
+@media (max-width:768px){
+  .player-window-dock{ right:8px; }
+}
+@media (max-width:480px){
+  .player-window-dock{ right:8px; top:calc(var(--header-height, 80px) + 52px); }
+}
+
+.section{
+  background:var(--gradient-card);border:1px solid var(--accent);
+  border-radius:var(--radius);padding:12px;
+}
+.section h2{
+  font-size:12px;text-transform:uppercase;letter-spacing:0.12em;color:var(--accent-bright);
+  margin:0 0 10px;font-weight:700;display:flex;align-items:center;gap:6px;
+}
+.section h2::before{content:'';width:5px;height:5px;background:var(--accent-bright);transform:rotate(45deg);display:inline-block;}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:8px;}
+.row:last-child{margin-bottom:0;}
+.row label{font-size:12px;color:var(--text-secondary);flex:1;}
+.row input[type=number],.row input[type=text]{
+  width:70px;background:var(--bg);border:1px solid var(--border);color:var(--text);
+  border-radius:4px;padding:5px 6px;font-size:12.5px;
+}
+.row input[type=text].wide{width:100%;}
+.row input[type=color]{width:40px;height:26px;padding:0;border:1px solid var(--border);border-radius:4px;background:none;}
+.row select{background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:5px 6px;font-size:12.5px;flex:1;}
+.hint{font-size:11px;color:var(--text-dim);line-height:1.5;margin-top:6px;}
+.filebtn{position:relative;overflow:hidden;}
+.filebtn input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;}
+/* El botón de elegir archivo, cuando comparte fila con otro botón
+   (p.ej. "Seleccionar imagen" + "✕" del panel Pantalla), ocupa el
+   espacio sobrante en vez de quedar del tamaño de su propio texto —
+   mismo criterio que el input .wide de al lado. */
+.row .filebtn{flex:1;}
+
+/* Textarea con la misma apariencia que los input[type=text]/[number]
+   de .row de acá arriba, para que cualquier área de texto del
+   tablero (no solo dentro de .row) combine con el resto de los
+   campos en vez de quedar con el estilo nativo del navegador. */
+.gm-window-body textarea,
+.player-menu textarea{
+  width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);
+  border-radius:4px;padding:6px 8px;font-size:12.5px;font-family:inherit;resize:vertical;
+}
+.gm-window-body textarea:focus,
+.player-menu textarea:focus,
+.row input[type=text]:focus,
+.row input[type=number]:focus{
+  outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(var(--accent-rgb),0.15);
+}
+
+/* ================= ACORDEÓN DE SECCIONES =================
+   Aplica tanto en escritorio como en móvil: cada .section puede
+   plegarse/desplegarse haciendo click en su encabezado (h2). El
+   contenido real vive en .section-body, insertado dinámicamente
+   por accordion.js — esto es puramente visual. */
+.section h2.acc-toggle{ cursor:pointer; user-select:none; }
+.section h2 .acc-arrow{
+  margin-left:auto;
+  font-size:11px;
+  color:var(--text-dim);
+  transition:transform .2s var(--ease);
+}
+.section.collapsed h2{ margin-bottom:0; }
+.section.collapsed .acc-arrow{ transform:rotate(-90deg); }
+.section .section-body{ overflow:hidden; }
+.section.collapsed .section-body{ display:none; }
+
+/* ================= BOTONES ("boton-elegante", adaptado) =================
+   Inspirado en el concepto Uiverse "boton-elegante": fondo oscuro sólido,
+   texto en mayúsculas con tracking, borde sutil y un barrido de brillo
+   (glow) que cruza el botón al pasar el cursor. */
+.btn{
+  position:relative;
+  background:var(--panel-2);
+  border:1px solid var(--border);
+  color:var(--text);
+  border-radius:var(--radius-sm);
+  padding:9px 14px;
+  font-size:12.5px;
+  font-weight:600;
+  letter-spacing:0.03em;
+  text-transform:uppercase;
+  transition:border-color .2s var(--ease), color .2s var(--ease), background .2s var(--ease), transform .12s var(--ease);
+}
+.btn:hover{border-color:var(--accent);color:var(--accent-bright);background:rgba(var(--accent-rgb),0.12);}
+.btn:active{transform:translateY(1px) scale(0.99);}
+.btn.primary{
+  background:var(--btn);
+  border:1px solid var(--btn);
+  color:var(--text);
+}
+.btn.primary:hover{filter:brightness(1.15);color:var(--text);}
+.btn.block{width:100%;}
+.btn.danger{border-color:var(--danger);color:#ffd7de;}
+.btn.danger:hover{background:rgba(255,92,122,0.16);}
+.btn.toggle.active{background:rgba(var(--accent-rgb),0.16);border-color:var(--accent);color:var(--accent-bright);}
+.btn.landing-btn{padding:11px 16px;font-size:13px;}
+/* Permite usar .btn en enlaces <a> además de <button>: sin el
+   subrayado ni el color de link por defecto, y en bloque (para que
+   .btn.block funcione igual que en los <button>). */
+a.btn{display:block;text-decoration:none;}
+
+/* ================= CHECKBOX (inspirado en Uiverse "CheckBox") ================= */
+.uiverse-checkbox{
+  display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;
+}
+.uiverse-checkbox input[type=checkbox]{
+  position:absolute;opacity:0;width:0;height:0;
+}
+.uiverse-checkbox .box{
+  width:20px;height:20px;flex-shrink:0;
+  border:2px solid var(--border);
+  border-radius:5px;
+  background:var(--bg);
+  display:flex;align-items:center;justify-content:center;
+  transition:border-color .2s var(--ease), background .2s var(--ease), box-shadow .2s var(--ease);
+}
+.uiverse-checkbox .box .tick{
+  width:10px;height:6px;
+  border-left:2px solid var(--dark);
+  border-bottom:2px solid var(--dark);
+  transform:rotate(-45deg) scale(0);
+  transition:transform .2s var(--ease);
+  margin-top:-2px;
+}
+.uiverse-checkbox input:checked + .box{
+  background:var(--gradient-primary);
+  border-color:var(--accent);
+  box-shadow:0 0 10px rgba(var(--accent-rgb),0.45);
+}
+.uiverse-checkbox input:checked + .box .tick{transform:rotate(-45deg) scale(1);}
+.uiverse-checkbox input:focus-visible + .box{outline:2px solid var(--accent-bright);outline-offset:2px;}
+.uiverse-checkbox .cb-label{font-size:12px;color:var(--text-secondary);}
+
+/* ================= RANGE SLIDER MODERNO (inspirado en PB-range-slider) ================= */
+input[type=range].pb-range{
+  --range-progress:0%;
+  -webkit-appearance:none;appearance:none;
+  width:100%;height:6px;border-radius:99px;
+  background:linear-gradient(to right, var(--accent) 0%, var(--accent) var(--range-progress), var(--panel) var(--range-progress), var(--panel) 100%);
+  border:1px solid var(--border-soft);
+  outline:none;cursor:pointer;
+}
+input[type=range].pb-range::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;
+  width:17px;height:17px;border-radius:50%;
+  background:var(--light);
+  border:3px solid var(--accent);
+  box-shadow:0 0 8px rgba(var(--accent-rgb),0.6);
+  cursor:pointer;
+  margin-top:-1px;
+  transition:transform .15s var(--ease);
+}
+input[type=range].pb-range::-webkit-slider-thumb:hover{transform:scale(1.15);}
+input[type=range].pb-range::-moz-range-thumb{
+  width:15px;height:15px;border-radius:50%;background:var(--light);
+  border:3px solid var(--accent);box-shadow:0 0 8px rgba(var(--accent-rgb),0.6);cursor:pointer;
+}
+input[type=range].pb-range::-moz-range-track{background:transparent;}
+
+/* ================= QUANTITY INPUT (+/-) ================= */
+.qty-group{display:flex;align-items:center;gap:0;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden;}
+.qty-btn{
+  width:26px;height:26px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--panel-2);color:var(--accent-bright);border:none;
+  font-size:15px;font-weight:700;line-height:1;
+  transition:background .2s var(--ease);
+}
+.qty-btn:hover{background:rgba(var(--accent-rgb),0.18);}
+.qty-btn:active{background:rgba(var(--accent-rgb),0.3);}
+
+/* Fila compuesta: número + slider + quantity, usada para todo control de tamaño */
+.size-control{display:flex;flex-direction:column;gap:6px;margin-bottom:8px;}
+.size-control .size-control-top{display:flex;align-items:center;gap:8px;}
+.size-control .size-control-top label{font-size:12px;color:var(--text-secondary);flex:1;}
+.size-control input[type=number]{width:64px;}
+
+/* ================= SWATCH DE TIPO DE FICHA ================= */
+.type-pick{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;}
+.type-pick .sw{
+  aspect-ratio:1;width:100%;border-radius:5px;border:2px solid transparent;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;
+  color:var(--dark);font-family:'New Rocker',cursive;
+}
+.type-pick .sw.pc{background:var(--pc);}
+.type-pick .sw.npc{background:var(--npc);}
+.type-pick .sw.enemy{background:var(--enemy);}
+.type-pick .sw.selected{border-color:var(--light);}
+
+/* ================= SELECTOR DE TIPO DE NIEBLA ================= */
+/* Aparece tanto en la ventana "Mapa" (al cargar/crear un mapa) como
+   en la ventana "Niebla de guerra"; ambos juegos de botones comparten
+   estado vía [data-fog-type] (ver fog.js). */
+.fog-type-pick{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0;}
+.fog-type-btn{
+  padding:8px 4px;border-radius:var(--radius-sm);border:1px solid var(--border);
+  background:var(--panel-2);color:var(--text-secondary);font-size:12px;font-weight:600;
+  cursor:pointer;text-align:center;line-height:1.3;
+}
+.fog-type-btn:hover{border-color:var(--accent);color:var(--accent-bright);}
+.fog-type-btn.active{background:rgba(var(--accent-rgb),0.18);border-color:var(--accent);color:var(--accent-bright);}
+
+/* ================= MAIN VIEWPORT ================= */
+.main{
+  grid-area:main;position:relative;overflow:hidden;
+  background:var(--darkest);
+  min-width:0;
+}
+#viewport{position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none;}
+#viewport.panning{cursor:grabbing;}
+#viewport.ruler-mode{cursor:crosshair;}
+#viewport.draw-mode{cursor:crosshair;}
+#viewport.fog-mode{cursor:crosshair;}
+#world{
+  position:absolute;top:0;left:0;transform-origin:0 0;
+  background:
+    repeating-linear-gradient(0deg, rgba(240,252,255,0.02) 0 1px, transparent 1px 40px),
+    repeating-linear-gradient(90deg, rgba(240,252,255,0.02) 0 1px, transparent 1px 40px),
+    var(--darkest);
+}
+#mapImg{position:absolute;top:0;left:0;display:block;pointer-events:none;user-select:none;-webkit-user-drag:none;}
+#gridOverlay{position:absolute;top:0;left:0;pointer-events:none;}
+#drawLayer{position:absolute;top:0;left:0;pointer-events:none;}
+#shapesLayer{position:absolute;top:0;left:0;pointer-events:none;}
+#fogLayer{position:absolute;top:0;left:0;pointer-events:none;display:none;}
+.shape-item{pointer-events:auto;}
+.shape-item.editable{cursor:move;}
+.shape-item .shape-handle{fill:var(--accent-bright);stroke:var(--darkest);stroke-width:1.5;cursor:pointer;pointer-events:auto;}
+.shape-item .shape-handle:hover{fill:#fff;}
+.shape-item .shape-delete-handle{cursor:pointer;pointer-events:auto;}
+.shape-item .shape-delete-handle circle{fill:var(--danger);stroke:var(--darkest);stroke-width:1.5;}
+.shape-item .shape-delete-handle text{fill:#fff;pointer-events:none;user-select:none;}
+.shape-preview{pointer-events:none;}
+.token{
+  position:absolute;border-radius:18%;border:3px solid var(--pc);
+  display:flex;align-items:center;justify-content:center;font-weight:700;
+  font-family:'New Rocker',cursive;color:#0a1015;text-shadow:0 1px 3px rgba(0,0,0,0.4);
+  background-size:cover;background-position:center;background-repeat:no-repeat;
+  user-select:none;touch-action:none;box-shadow:0 3px 8px rgba(0,0,0,0.5);
+  transition:box-shadow .15s var(--ease);
+}
+.token.locked{cursor:default;}
+.token.selected{box-shadow:0 0 0 3px var(--accent),0 3px 10px rgba(0,0,0,0.6);}
+.token:hover{filter:brightness(1.08);}
+.token-label{
+  position:absolute;font-family:'Inter',sans-serif;font-weight:700;font-size:12px;
+  padding:1px 6px;border-radius:3px;background:rgba(var(--elevated-rgb),0.82);white-space:nowrap;
+  transform:translateX(-50%);pointer-events:none;user-select:none;
+  text-shadow:0 1px 2px rgba(0,0,0,0.8);opacity:0;transition:opacity .15s var(--ease);
+}
+.token-label.visible{opacity:1;}
+.token-hpbar{
+  position:absolute; transform:translate(-50%,-100%);
+  display:flex; flex-direction:column; align-items:center; gap:2px;
+  pointer-events:none; user-select:none; z-index:6;
+  opacity:0; transition:opacity .15s var(--ease);
+}
+.token-hpbar.visible{opacity:1;}
+.token-hpbar.empty{display:none;}
+.token-hpbar-text{
+  font-family:'JetBrains Mono',monospace; font-weight:700; font-size:10px; color:var(--text);
+  background:rgba(var(--elevated-rgb),0.85); padding:0 5px; border-radius:3px; white-space:nowrap;
+  text-shadow:0 1px 2px rgba(0,0,0,0.8);
+}
+.token-hpbar-track{width:56px; height:5px; border-radius:3px; background:rgba(var(--elevated-rgb),0.85); border:1px solid var(--border); overflow:hidden;}
+.token-hpbar-fill{height:100%; width:0%; background:var(--gradient-primary); transition:width .2s var(--ease), background .2s var(--ease);}
+#rulerLine{position:absolute;top:0;left:0;pointer-events:none;}
+.obj-item{
+  position:absolute;background-size:contain;background-position:center;background-repeat:no-repeat;
+  user-select:none;touch-action:none;-webkit-user-drag:none;
+}
+.obj-item.gm-editable{cursor:grab;}
+.obj-item.selected{outline:2px dashed var(--accent);outline-offset:3px;}
+.obj-item.hidden-flag{opacity:0.4;outline:2px dashed var(--pc);outline-offset:3px;}
+.obj-item .obj-eye-badge{
+  position:absolute;top:-8px;right:-8px;background:var(--panel-2);border:1px solid var(--border);
+  border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;
+  font-size:11px;pointer-events:none;
+}
+.token.hidden-flag{opacity:0.45;outline:2px dashed var(--pc);outline-offset:3px;}
+.visibility-badge{display:inline-flex;align-items:center;gap:3px;font-size:10px;padding:1px 6px;border-radius:3px;font-weight:700;}
+.visibility-badge.hidden{background:rgba(62,237,231,0.16);color:var(--pc);}
+.visibility-badge.visible{background:rgba(240,252,255,0.08);color:var(--text-secondary);}
+#rulerLabel{
+  position:absolute;background:var(--elevated);border:1px solid var(--accent);color:var(--accent-bright);
+  padding:3px 8px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;
+  pointer-events:none;white-space:nowrap;transform:translate(-50%,-130%);box-shadow:var(--shadow);
+}
+
+/* ================= HUDs ================= */
+.zoom-hud{
+  position:absolute;bottom:16px;right:16px;display:flex;align-items:center;gap:6px;
+  background:rgba(var(--elevated-rgb),0.85);border:1px solid var(--border);border-radius:var(--radius);
+  padding:6px 8px;z-index:15;backdrop-filter:blur(4px);
+}
+.zoom-hud button{width:26px;height:26px;border-radius:4px;border:1px solid var(--border);background:var(--panel-2);color:var(--text);font-size:15px;line-height:1;}
+.zoom-hud button:hover{border-color:var(--accent);color:var(--accent-bright);}
+.zoom-hud .pct{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-dim);width:46px;text-align:center;}
+.mode-hud{
+  position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:6px;
+  background:rgba(var(--elevated-rgb),0.9);border:1px solid var(--border);border-radius:var(--radius);
+  padding:6px;z-index:15;backdrop-filter:blur(4px);
+}
+.mode-hud button{padding:6px 12px;border-radius:4px;border:1px solid var(--border);background:var(--panel-2);color:var(--text-secondary);font-size:12px;font-weight:600;}
+.mode-hud button.active{background:rgba(var(--accent-rgb),0.18);border-color:var(--accent);color:var(--accent-bright);}
+
+/* ================= HERRAMIENTAS DE FORMA (panel de dibujo) ================= */
+.draw-divider{height:1px;background:var(--border);margin:12px 0;}
+.shape-tools{display:flex;gap:6px;flex-wrap:wrap;}
+.shape-tool-btn{
+  width:38px;height:34px;border-radius:var(--radius-sm);border:1px solid var(--border);
+  background:var(--panel-2);color:var(--text-secondary);font-size:16px;line-height:1;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.shape-tool-btn:hover{border-color:var(--accent);}
+.shape-tool-btn.active{background:rgba(var(--accent-rgb),0.18);border-color:var(--accent);color:var(--accent-bright);}
+
+/* ================= DADOS ================= */
+/* Selector permanente (stepper -/+) — reemplaza el antiguo grid de
+   botones "click para añadir". Las reglas .dice-grid/.die-btn/
+   .dice-selection/.dice-chip de más abajo se conservan sin usar
+   por compatibilidad, no se eliminan. */
+.dice-skin-label{font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;}
+.dice-skin-picker{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:12px;}
+.dice-skin-swatch{
+  width:28px;height:28px;border-radius:50%;padding:0;cursor:pointer;
+  border:2px solid var(--border);
+  box-shadow:inset 0 1px 2px rgba(255,255,255,0.15), 0 2px 5px rgba(0,0,0,0.35);
+  transition:transform .15s var(--ease), border-color .15s var(--ease), box-shadow .15s var(--ease);
+}
+.dice-skin-swatch:hover{transform:translateY(-2px);}
+.dice-skin-swatch.active{
+  border-color:var(--accent-bright);
+  box-shadow:inset 0 1px 2px rgba(255,255,255,0.15), 0 0 0 3px rgba(var(--accent-bright-rgb),0.3), 0 0 10px rgba(var(--accent-bright-rgb),0.45);
+}
+/* Los degradados de cada botón reflejan el material real del skin en
+   Three.js (mismos tonos que SKINS en dice3d.js), para que se sepa
+   qué se está eligiendo antes de tirar. */
+.dice-skin-swatch[data-skin="escarlata"]{background:radial-gradient(circle at 35% 28%, #D21C36, #5D0810 78%);}
+.dice-skin-swatch[data-skin="obsidiana"]{background:radial-gradient(circle at 35% 28%, #423a5c, #0a0a10 78%);}
+.dice-skin-swatch[data-skin="esmeralda"]{background:radial-gradient(circle at 35% 28%, #17a35a, #082418 78%);}
+.dice-skin-swatch[data-skin="zafiro"]{background:radial-gradient(circle at 35% 28%, #2c72d6, #061527 78%);}
+.dice-skin-swatch[data-skin="marfil"]{background:radial-gradient(circle at 35% 28%, #f2e8ce, #b8860b 78%);}
+
+.dice-stepper-list{display:flex;flex-direction:column;gap:5px;margin-bottom:10px;}
+.die-row{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  background:var(--panel-2);border:1px solid var(--border);border-radius:6px;
+  padding:6px 8px;transition:border-color .2s var(--ease);
+}
+.die-row:has(.die-row-count[data-active="1"]){border-color:var(--accent);}
+.die-row-label{font-family:'New Rocker',cursive;font-weight:700;font-size:13px;color:var(--text);min-width:38px;}
+.die-stepper,.mod-stepper{display:flex;align-items:center;gap:0;}
+.die-step-btn{
+  width:26px;height:26px;border-radius:5px;border:1px solid var(--border);
+  background:var(--bg);color:var(--text-secondary);font-size:15px;line-height:1;
+  display:flex;align-items:center;justify-content:center;font-weight:700;
+  transition:border-color .15s var(--ease),color .15s var(--ease),background .15s var(--ease),transform .1s var(--ease);
+}
+.die-step-btn:hover{border-color:var(--accent);color:var(--accent-bright);background:rgba(var(--accent-rgb),0.12);}
+.die-step-btn:active{transform:scale(0.92);}
+.die-row-count{
+  min-width:26px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;
+  color:var(--text-dim);
+}
+.die-row-count[data-active="1"]{color:var(--accent-bright);}
+.mod-stepper{gap:6px;}
+.mod-stepper input{width:56px;text-align:center;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:5px 4px;font-family:'JetBrains Mono',monospace;}
+.dice-expression{
+  font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--text-secondary);
+  background:var(--bg);border:1px dashed var(--border);border-radius:var(--radius);
+  padding:8px 10px;margin-bottom:10px;min-height:16px;line-height:1.4;word-break:break-word;
+}
+.dice-tray{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:10px;min-height:64px;margin-bottom:8px;}
+.roll-result{font-family:'JetBrains Mono',monospace;text-align:center;}
+.roll-result .total{font-size:30px;font-weight:700;color:var(--accent-bright);line-height:1.1;}
+.roll-result .breakdown{font-size:11px;color:var(--text-dim);margin-top:4px;}
+.dice-log{max-height:150px;overflow-y:auto;display:flex;flex-direction:column-reverse;gap:4px;}
+.dice-log-entry{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);border-bottom:1px dashed var(--border-soft);padding-bottom:4px;}
+.dice-log-entry b{color:var(--accent-bright);}
+.dice-log-entry.crit b{color:var(--success);}
+.dice-log-entry.fumble b{color:var(--error);}
+
+/* ================= PANEL FLOTANTE DE DADOS 3D =================
+   Reskin estético inspirado en el panel de tiradas de Baldur's Gate
+   3 (marco ornamentado, medallón para el total, resultado desglosado
+   en "chips" en vez de texto plano). Los DATOS que llegan aquí son
+   los mismos de siempre (rolls/mod/sum/expr) — este bloque solo
+   cambia cómo se dibujan, por eso todo queda scopeado a
+   .dice3d-panel/#dice3d* y no toca .roll-result/.total/.breakdown
+   base, que sigue usando la bandeja de dados del panel lateral tal
+   cual estaba. */
+/* Fondo muy tenue, sin pointer-events: el tablero nunca queda
+   bloqueado ni congelado durante la animación. */
+.dice3d-backdrop{
+  position:fixed;inset:0;z-index:60;background:rgba(var(--darkest-rgb),0.55);
+  backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .25s var(--ease);
+}
+.dice3d-backdrop.show{opacity:1;pointer-events:auto;}
+.dice3d-panel{
+  position:fixed;z-index:61;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.94);
+  width:min(480px,92vw);max-height:min(640px,88vh);
+  background:var(--gradient-card);
+  border:2px solid var(--accent);border-radius:18px;
+  box-shadow:
+    0 24px 70px rgba(0,0,0,0.65),
+    0 0 0 1px rgba(var(--accent-bright-rgb),0.35) inset,
+    0 0 50px rgba(var(--accent-rgb),0.25);
+  display:flex;flex-direction:column;overflow:hidden;
+  opacity:0;pointer-events:none;transition:opacity .25s var(--ease),transform .25s var(--ease);
+}
+.dice3d-panel.show{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1);}
+.dice3d-panel.hidden{display:none;}
+.dice3d-panel-head{
+  position:relative;
+  padding:14px 44px 16px;
+  background:linear-gradient(180deg, rgba(var(--accent-rgb),0.22), transparent);
+  border-bottom:1px solid rgba(var(--accent-bright-rgb),0.4);
+  flex-shrink:0;text-align:center;
+}
+.dice3d-title{
+  display:block;font-family:'New Rocker',cursive;font-weight:700;
+  font-size:15px;color:var(--accent-bright);letter-spacing:0.08em;text-transform:uppercase;
+  text-shadow:0 0 14px rgba(var(--accent-bright-rgb),0.5);
+}
+.dice3d-title::after{
+  content:'';display:block;width:64px;height:2px;margin:8px auto 0;
+  background:linear-gradient(90deg,transparent,var(--accent-bright),transparent);
+}
+.dice3d-close{
+  position:absolute;right:10px;top:10px;
+  width:26px;height:26px;border-radius:6px;border:1px solid var(--border);background:var(--panel-2);
+  color:var(--text-secondary);font-size:13px;display:flex;align-items:center;justify-content:center;
+}
+.dice3d-close:hover{border-color:var(--accent);color:var(--accent-bright);}
+.dice3d-stage{
+  position:relative;flex:1;min-height:190px;
+  background:
+    radial-gradient(circle at 50% 32%, rgba(var(--accent-rgb),0.25), transparent 65%),
+    radial-gradient(ellipse at 50% 100%, rgba(0,0,0,0.55), transparent 60%);
+}
+.dice3d-stage::after{
+  content:'';position:absolute;left:50%;bottom:20%;transform:translateX(-50%);
+  width:65%;height:14px;border-radius:50%;
+  background:radial-gradient(ellipse, rgba(var(--accent-bright-rgb),0.4), transparent 72%);
+  filter:blur(5px);pointer-events:none;
+}
+.dice3d-stage canvas{display:block;width:100%;height:100%;touch-action:none;position:relative;z-index:1;}
+.dice3d-badges{position:absolute;inset:0;pointer-events:none;z-index:2;}
+.dice3d-die-badge{
+  position:absolute;transform:translate(-50%,-50%) scale(0.4);
+  width:30px;height:30px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;padding:0;
+  font-family:'JetBrains Mono',monospace;font-weight:700;font-size:13px;color:var(--text);
+  background:radial-gradient(circle at 35% 30%, var(--elevated), var(--dark-2) 75%);
+  border:1.5px solid var(--accent-bright);
+  opacity:0;transition:opacity .18s var(--ease),transform .28s cubic-bezier(.34,1.56,.64,1);
+  box-shadow:0 3px 10px rgba(0,0,0,0.5), 0 0 8px rgba(var(--accent-bright-rgb),0.35);
+}
+.dice3d-die-badge.show{opacity:1;transform:translate(-50%,-50%) scale(1);}
+.dice3d-die-badge.crit{border-color:var(--success);color:var(--success);box-shadow:0 3px 10px rgba(0,0,0,0.5), 0 0 14px rgba(61,187,114,0.6);}
+.dice3d-die-badge.fumble{border-color:var(--error);color:var(--error);box-shadow:0 3px 10px rgba(0,0,0,0.5), 0 0 14px rgba(216,31,56,0.6);}
+
+/* Anillo expansivo + destello de panel para 20/1 naturales — puro
+   adorno visual, se dispara desde revealBadge() en dice3d.js. */
+.dice3d-shockwave{
+  position:absolute;left:0;top:0;width:36px;height:36px;margin:-18px 0 0 -18px;
+  border-radius:50%;border:2px solid var(--success);pointer-events:none;
+  animation:dice3dShockwave 700ms ease-out forwards;
+}
+.dice3d-shockwave.fumble{border-color:var(--error);}
+@keyframes dice3dShockwave{
+  0%{transform:scale(0.3);opacity:0.9;}
+  100%{transform:scale(3.4);opacity:0;}
+}
+.dice3d-panel.crit-flash{animation:dice3dCritPulse 700ms ease-out;}
+.dice3d-panel.fumble-flash{animation:dice3dFumbleShake 500ms ease-out;}
+@keyframes dice3dCritPulse{
+  0%{box-shadow:0 24px 70px rgba(0,0,0,0.65), 0 0 0 1px rgba(var(--accent-bright-rgb),0.35) inset, 0 0 50px rgba(var(--accent-rgb),0.25);}
+  30%{box-shadow:0 24px 70px rgba(0,0,0,0.65), 0 0 0 2px rgba(61,187,114,0.75) inset, 0 0 90px rgba(61,187,114,0.65);}
+  100%{box-shadow:0 24px 70px rgba(0,0,0,0.65), 0 0 0 1px rgba(var(--accent-bright-rgb),0.35) inset, 0 0 50px rgba(var(--accent-rgb),0.25);}
+}
+@keyframes dice3dFumbleShake{
+  0%,100%{transform:translate(-50%,-50%) scale(1);}
+  20%{transform:translate(calc(-50% - 6px),-50%) scale(1);}
+  40%{transform:translate(calc(-50% + 6px),-50%) scale(1);}
+  60%{transform:translate(calc(-50% - 4px),-50%) scale(1);}
+  80%{transform:translate(calc(-50% + 4px),-50%) scale(1);}
+}
+.dice3d-footer{
+  flex-shrink:0;border-top:1px solid rgba(var(--accent-bright-rgb),0.3);
+  padding:16px 14px calc(16px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg, rgba(var(--darkest-rgb),0.35), rgba(var(--darkest-rgb),0.7));
+}
+.dice3d-expr{
+  font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);
+  text-align:center;margin-bottom:10px;min-height:14px;font-style:italic;letter-spacing:0.02em;
+}
+#dice3dResult{opacity:0;transition:opacity .3s var(--ease);}
+#dice3dResult.show{opacity:1;}
+/* Medallón del total — reemplaza el número plano por un sello redondo
+   con anillo metálico, mismo dato (sum) de siempre. */
+.dice3d-panel .roll-result{display:flex;flex-direction:column;align-items:center;gap:10px;}
+.dice3d-panel .roll-result .total{
+  width:74px;height:74px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:30px;font-weight:800;font-family:'JetBrains Mono',monospace;
+  background:radial-gradient(circle at 35% 30%, var(--elevated), var(--dark-2) 72%);
+  border:2px solid var(--accent-bright);color:var(--accent-bright);
+  box-shadow:
+    0 0 0 4px rgba(var(--darkest-rgb),0.6),
+    0 0 26px rgba(var(--accent-bright-rgb),0.45),
+    inset 0 2px 4px rgba(255,255,255,0.08);
+}
+#dice3dResult .total.crit{
+  border-color:var(--success);color:var(--success);
+  box-shadow:0 0 0 4px rgba(var(--darkest-rgb),0.6),0 0 30px rgba(61,187,114,0.6),inset 0 2px 4px rgba(255,255,255,0.08);
+}
+#dice3dResult .total.fumble{
+  border-color:var(--error);color:var(--error);
+  box-shadow:0 0 0 4px rgba(var(--darkest-rgb),0.6),0 0 30px rgba(216,31,56,0.6),inset 0 2px 4px rgba(255,255,255,0.08);
+}
+/* Desglose como chips — mismo texto que antes (d20:14, mod:+3), solo
+   que cada pieza queda en su propia píldora en vez de una sola línea
+   de texto monoespaciado. */
+#dice3dBreakdown{
+  display:flex;flex-wrap:wrap;justify-content:center;gap:6px;
+  font-size:11px;text-align:center;
+}
+.dice3d-chip{
+  font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;
+  padding:3px 10px;border-radius:20px;
+  background:var(--panel-2);border:1px solid var(--border);color:var(--text-secondary);
+}
+.dice3d-chip.die.crit{border-color:var(--success);color:var(--success);}
+.dice3d-chip.die.fumble{border-color:var(--error);color:var(--error);}
+.dice3d-chip.mod{border-color:rgba(var(--accent-bright-rgb),0.4);color:var(--accent-bright);}
+
+@media (max-width:640px){
+  .dice3d-panel{width:94vw;max-height:80vh;border-radius:14px;}
+  .dice3d-stage{min-height:150px;}
+  .dice3d-title{font-size:13px;}
+  .dice3d-panel .roll-result .total{width:64px;height:64px;font-size:26px;}
+}
+
+/* ---- Reglas heredadas del selector anterior (sin uso desde el
+   rediseño, se conservan por compatibilidad). ---- */
+.dice-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;}
+.die-btn{
+  aspect-ratio:1;background:var(--panel-2);border:1px solid var(--border);border-radius:6px;
+  color:var(--text);font-family:'New Rocker',cursive;font-weight:700;font-size:13px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;
+}
+.die-btn:hover{border-color:var(--accent);color:var(--accent-bright);}
+.die-btn .count{position:absolute;top:3px;right:5px;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--accent-bright);min-width:11px;}
+.dice-selection{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;min-height:20px;}
+.dice-chip{background:var(--panel-2);border:1px solid var(--border);border-radius:3px;padding:2px 6px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);}
+
+/* ================= LISTA DE FICHAS/OBJETOS ================= */
+.token-list{display:flex;flex-direction:column;gap:5px;max-height:180px;overflow-y:auto;}
+.token-list-item{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:4px;border:1px solid transparent;font-size:12px;cursor:pointer;}
+.token-list-item:hover{background:var(--panel-2);}
+.token-list-item.active{border-color:var(--accent);background:rgba(var(--accent-rgb),0.12);}
+.token-list-item .dot{width:12px;height:12px;border-radius:50%;flex-shrink:0;border:2px solid;}
+.token-list-item .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.token-list-item .del{color:var(--text-dim);font-size:14px;padding:0 3px;}
+.token-list-item .del:hover{color:var(--danger);}
+.empty-msg{color:var(--text-dim);font-size:11.5px;font-style:italic;padding:6px 2px;}
+
+/* ---- Panel "Pantalla" (ver screen.js) ---- */
+
+/* Vista previa en la ventana del GM (lo que eligió pero todavía no mostró). */
+.screen-preview{
+  margin:8px 0;border:1px solid var(--border);border-radius:var(--radius-sm);
+  background:var(--panel-2);min-height:110px;max-height:190px;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;
+}
+.screen-preview img{max-width:100%;max-height:190px;object-fit:contain;display:block;}
+.screen-preview.is-empty{color:var(--text-dim);font-size:11.5px;font-style:italic;}
+
+/* Panel que ve la sala. Va por encima del tablero pero por debajo de
+   los diálogos modales, para no tapar un confirm de guardado. */
+.screen-overlay{
+  position:fixed;inset:0;z-index:60;
+  background:rgba(0,0,0,0.82);backdrop-filter:blur(3px);
+  display:flex;align-items:center;justify-content:center;padding:24px;
+}
+.screen-overlay.hidden{display:none;}
+.screen-overlay-inner{
+  position:relative;max-width:min(1100px,92vw);max-height:90vh;
+  display:flex;flex-direction:column;align-items:center;gap:12px;
+  overflow-y:auto;
+}
+.screen-overlay-img{
+  max-width:100%;max-height:68vh;object-fit:contain;display:block;
+  border-radius:var(--radius-sm);border:1px solid var(--border);
+  box-shadow:0 10px 40px rgba(0,0,0,0.6);
+}
+.screen-overlay-img.hidden{display:none;}
+.screen-overlay-title{
+  font-size:26px;font-weight:700;color:var(--accent-bright);text-align:center;
+  letter-spacing:0.02em;text-shadow:0 2px 12px rgba(0,0,0,0.7);
+}
+.screen-overlay-title.hidden{display:none;}
+.screen-overlay-text{
+  font-size:14.5px;color:var(--text);text-align:center;max-width:70ch;
+  line-height:1.6;white-space:pre-wrap;
+}
+.screen-overlay-text.hidden{display:none;}
+.screen-overlay-close{
+  position:absolute;top:0;right:0;z-index:2;
+  width:36px;height:36px;border-radius:50%;
+  background:rgba(0,0,0,0.65);border:1px solid var(--border);
+  color:var(--text);font-size:16px;line-height:1;cursor:pointer;
+}
+.screen-overlay-close:hover{background:var(--danger);border-color:var(--danger);}
+
+@media (max-width:640px){
+  .screen-overlay{padding:14px;}
+  .screen-overlay-title{font-size:20px;}
+  .screen-overlay-img{max-height:56vh;}
+}
+
+/* ---- Reproductor de música (ventana del GM, ver music.js) ---- */
+.music-now-playing{font-size:12.5px;color:var(--text-secondary);margin-bottom:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.music-transport{justify-content:center;}
+.music-diag-btn{width:100%;margin-top:6px;padding:6px 0;font-size:11.5px;}
+.music-transport .btn{flex:none;padding:8px 16px;font-size:15px;}
+.music-queue-list{display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto;}
+.music-queue-item{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:4px;border:1px solid transparent;font-size:12px;cursor:pointer;}
+.music-queue-item:hover{background:var(--panel-2);}
+.music-queue-item.active{border-color:var(--accent);background:rgba(var(--accent-rgb),0.12);color:var(--accent-bright);}
+.music-queue-item .music-queue-index{flex:none;width:18px;text-align:center;color:var(--text-dim);font-size:11px;}
+.music-queue-item .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.music-queue-item .music-queue-btns{display:flex;gap:2px;flex:none;}
+.music-queue-item .mq-btn{color:var(--text-dim);font-size:12px;padding:2px 4px;line-height:1;background:none;border:none;cursor:pointer;}
+.music-queue-item .mq-btn:hover{color:var(--accent-bright);}
+.music-queue-item .mq-btn.del:hover{color:var(--danger);}
+
+/* Player de YouTube: solo importa el audio, nunca se ve. Se lo
+   mantiene fuera de la vista moviéndolo lejos, NO encogiéndolo a 0:
+   un iframe de tamaño degenerado (o con display:none) a veces no
+   llega a inicializarse y nunca dispara onReady. */
+#musicPlayerWrap{position:fixed;left:-10000px;top:-10000px;width:320px;height:180px;overflow:hidden;pointer-events:none;}
+
+/* Botón "activar sonido": lo puede necesitar cualquier rol si el
+   navegador bloqueó el autoplay con audio de esta pestaña. Aparece
+   flotando, discreto, y solo cuando hace falta. */
+.music-unmute-btn{
+  position:fixed;left:50%;bottom:18px;transform:translateX(-50%);
+  z-index:50;background:var(--btn);border:1px solid var(--accent);color:var(--text);
+  border-radius:var(--radius-sm);padding:10px 18px;font-size:13px;font-weight:700;
+  letter-spacing:0.03em;box-shadow:0 4px 18px rgba(0,0,0,0.4);cursor:pointer;
+}
+.music-unmute-btn:hover{filter:brightness(1.15);}
+.music-unmute-btn.hidden{display:none;}
+
+/* ================= INSPECTOR ================= */
+#inspector.hidden{display:none;}
+#objectInspector.hidden{display:none;}
+#myCharacterSection .row,#characterViewer .row{margin-bottom:6px;}
+#myCharacterSection .row label,#characterViewer .row label{flex:1;color:var(--text-secondary);}
+#myCharacterSection .row b,#characterViewer .row b{color:var(--text);font-weight:600;}
+.close-x{margin-left:auto;background:none;border:none;color:var(--text-dim);font-size:16px;padding:0 4px;}
+.close-x:hover{color:var(--accent-bright);}
+.mp-player{display:flex;align-items:center;gap:6px;padding:3px 6px;background:var(--panel-2);border-radius:4px;}
+.mp-player .role-badge{font-size:9px;font-weight:700;padding:1px 5px;border-radius:3px;text-transform:uppercase;letter-spacing:0.04em;}
+.mp-player .role-badge.gm{background:rgba(var(--accent-rgb),0.2);color:var(--accent-bright);}
+.mp-player .role-badge.player{background:rgba(181,146,242,0.2);color:var(--npc);}
+.locked-note{font-size:11px;color:var(--text-dim);font-style:italic;display:flex;align-items:center;gap:4px;padding:4px 0;}
+#mpRoomLabel{
+  font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:700;color:var(--accent-bright);
+  letter-spacing:2px;text-align:center;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:6px;
+}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+::-webkit-scrollbar-thumb:hover{background:var(--btn);}
+/* ================= ROOM INFO WIDGET ================= */
+.room-info-widget{
+  position:fixed;top:calc(var(--header-height, 56px) + 14px);left:14px;background:var(--panel);
+  border:1px solid var(--accent);border-radius:var(--radius);
+  box-shadow:0 2px 8px rgba(0,0,0,0.3);z-index:46;
+  max-width:250px;max-height:calc(100vh - var(--header-height, 56px) - 28px);
+  font-size:12px;overflow:hidden;display:flex;flex-direction:column;
+}
+.room-info-widget.hidden{ display:none; }
+.room-info-widget.collapsed .room-info-content{ display:none; }
+.room-info-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:8px 10px;background:rgba(var(--accent-rgb),0.1);
+  border-bottom:1px solid var(--border);
+}
+.room-info-title{
+  font-weight:700;color:var(--accent-bright);font-size:12px;
+}
+.room-info-close{
+  background:none;border:none;color:var(--text-dim);cursor:pointer;
+  padding:0;font-size:14px;
+}
+.room-info-close:hover{ color:var(--accent-bright); }
+.room-info-content{
+  padding:10px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;
+}
+.room-info-code-row{ display:flex; align-items:center; gap:6px; }
+.room-info-code{
+  flex:1; font-family:'JetBrains Mono',monospace; font-weight:700; font-size:15px;
+  letter-spacing:2px; text-align:center; color:var(--accent-bright);
+  background:var(--bg); border:1px solid var(--border); border-radius:4px; padding:5px;
+}
+.room-info-code-row .btn.small{ flex:none; padding:6px 9px; }
+.room-info-gm,.room-info-role,.room-info-players,.room-info-status{
+  display:flex;align-items:flex-start;gap:6px;
+}
+.room-info-gm .label,.room-info-role .label,.room-info-players .label,.room-info-status .label{
+  font-weight:600;color:var(--text-dim);flex:none;
+}
+.room-info-gm .value,.room-info-role .value{
+  color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;
+}
+.room-info-join-link{
+  font-size:11px; color:var(--accent-bright); text-decoration:none;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.room-info-join-link:hover{ text-decoration:underline; }
+.room-info-join-link.hidden{ display:none; }
+.players-list{
+  display:flex;flex-direction:column;gap:3px;flex:1;max-width:170px;
+}
+.player-item{
+  display:flex;align-items:center;gap:4px;padding:2px 0;color:var(--text-secondary);
+}
+.player-item.gm{
+  color:var(--accent-bright);font-weight:600;
+}
+.player-status-dot{
+  width:6px;height:6px;border-radius:50%;background:var(--success);flex:none;
+}
+.player-item.offline .player-status-dot{
+  background:var(--text-dim);
+}
+.room-info-status{
+  align-items:center;
+}
+.status-dot{
+  width:8px;height:8px;border-radius:50%;background:var(--success);flex:none;
+  animation:pulse 2s ease-in-out infinite;
+}
+.room-info-status.offline .status-dot{
+  background:var(--error);animation:none;
+}
+@keyframes pulse{
+  0%,100%{ opacity:1; }
+  50%{ opacity:0.5; }
+}
+
+/* ================= CHARACTER DETAIL PANEL =================
+   Hoja de personaje con proporción A4 (210×297mm), centrada sobre
+   el tablero como un documento flotante — ya no una ventana de
+   pantalla completa ni una bandeja de ancho completo anclada abajo.
+   El propio box-shadow con spread gigante (0 0 0 9999px) actúa como
+   fondo de atenuación de toda la pantalla, sin necesitar un elemento
+   backdrop aparte ni tocar el HTML/JS existente (mismo #characterPanel
+   de siempre; ver characterSheet.js, que solo alterna la clase
+   "hidden").
+   El ancho se limita al menor entre 92vw y el que corresponde a un
+   alto de 88vh manteniendo la proporción A4 (min(...)), así la hoja
+   nunca se deforma ni se sale de la pantalla en ningún tamaño;
+   aspect-ratio calcula el alto automáticamente a partir de ese ancho.
+   Si el contenido no entra en ese alto, el propio panel scrollea
+   (overflow-y:auto) — nunca se comprime el contenido para "hacerlo
+   entrar". */
+.character-panel{
+  position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:min(92vw, calc(88vh * 0.7071));
+  min-width:280px;
+  aspect-ratio:210/297;
+  max-height:88vh;
+  background:var(--panel);border:1px solid var(--accent);
+  border-radius:12px;
+  overflow-y:auto;-webkit-overflow-scrolling:touch;z-index:49;
+  box-shadow:0 20px 60px rgba(0,0,0,0.55), 0 0 0 9999px rgba(0,0,0,0.55);
+  animation:sheetIn .22s var(--ease);
+}
+.character-panel.hidden{ display:none; }
+@keyframes sheetIn{
+  from{ opacity:0;transform:translate(-50%,-50%) scale(0.96); }
+  to{ opacity:1;transform:translate(-50%,-50%) scale(1); }
+}
+@media (max-width:640px){
+  .character-panel{ width:min(94vw, calc(90vh * 0.7071)); max-height:90vh; }
+}
+.character-panel-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 16px;background:rgba(var(--accent-rgb),0.1);
+  border-bottom:1px solid var(--border);position:sticky;top:0;
+  border-radius:12px 12px 0 0;
+}
+.character-panel-header h2{
+  margin:0;font-size:16px;color:var(--accent-bright);
+}
+.close-btn{
+  background:none;border:none;color:var(--text-dim);cursor:pointer;
+  padding:4px 8px;font-size:18px;
+}
+.close-btn:hover{ color:var(--accent-bright); }
+
+/* ---- Botones Guardar / Exportar de la ficha (ver characterSheet.js) ----
+   Ambos solo son visibles cuando la ficha es editable. "Guardar"
+   sincroniza los cambios en la partida en curso; mientras no hay
+   cambios pendientes se ve como un botón neutro, y en cuanto el
+   jugador o el GM modifican algo pasa a estado "dirty" (resaltado)
+   para dejar claro que hay cambios sin guardar. "Exportar" es una
+   acción aparte: genera el .json de la ficha cuando el jugador lo
+   pida (no en cada Guardar), así puede seguir ajustando la ficha
+   durante la partida y exportar solo cuando le convenga. */
+.char-panel-header-actions{ display:flex; align-items:center; gap:10px; flex:none; }
+.char-save-status{
+  font-size:11px; color:var(--text-dim); white-space:nowrap;
+  opacity:0; transition:opacity .2s var(--ease);
+}
+.char-save-status.show{ opacity:1; }
+.char-save-status.ok{ color:#7CFFB2; }
+.char-save-btn{ padding:6px 14px; font-size:12px; }
+.char-save-btn.hidden{ display:none; }
+.char-save-btn.char-save-btn-dirty{
+  box-shadow:0 0 0 3px rgba(var(--accent-rgb),0.28);
+  animation:charSavePulse 1.6s ease-in-out infinite;
+}
+@keyframes charSavePulse{
+  0%,100%{ box-shadow:0 0 0 0 rgba(var(--accent-rgb),0.35); }
+  50%{ box-shadow:0 0 0 5px rgba(var(--accent-rgb),0); }
+}
+.character-panel-content{
+  padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;
+}
+.char-stat-block{
+  background:var(--panel-2);border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:12px;
+}
+.char-stat-label{
+  font-size:11px;color:var(--text-dim);text-transform:uppercase;font-weight:600;
+  letter-spacing:0.05em;margin-bottom:4px;
+}
+.char-stat-value{
+  font-size:18px;color:var(--accent-bright);font-weight:700;
+  font-family:'JetBrains Mono',monospace;
+}
+.char-info-row{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:8px 0;border-bottom:1px solid var(--border);
+}
+.char-info-row:last-child{ border-bottom:none; }
+.char-info-label{
+  color:var(--text-dim);font-size:12px;
+}
+.char-info-value{
+  color:var(--text);font-weight:600;
+}
+
+.btn.small{
+  padding:6px 10px;font-size:11px;
+}
+
+/* ================= FICHA COMPLETA — hoja de personaje editable
+   dentro del character-panel (ver characterSheet.js) ================= */
+.char-sheet-section{
+  grid-column:1/-1;background:var(--panel-2);border:1px solid var(--border);
+  border-radius:var(--radius-sm);padding:14px;
+}
+.char-sheet-title{
+  font-size:12px;color:var(--text-dim);text-transform:uppercase;font-weight:700;
+  letter-spacing:0.05em;margin-bottom:10px;display:flex;align-items:center;gap:8px;
+}
+.char-sheet-subtitle{
+  font-size:11px;color:var(--accent-bright);text-transform:none;font-weight:600;
+  letter-spacing:normal;
+}
+.char-sheet-header-block{ display:flex;align-items:center;gap:12px; }
+.char-portrait-sm{
+  width:64px;height:64px;object-fit:cover;border-radius:var(--radius-sm);
+  border:1px solid var(--border);flex:0 0 auto;
+}
+.char-sheet-summary{ color:var(--text);font-weight:600;font-size:14px; }
+.char-readonly-note{ color:var(--warning);font-size:12px;text-align:center; }
+
+.char-field-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;
+}
+.char-field{ display:flex;flex-direction:column;gap:4px; }
+.char-field label{ font-size:11px;color:var(--text-dim); }
+.char-field input, .char-field select{
+  background:var(--panel);border:1px solid var(--border);border-radius:6px;
+  color:var(--text);padding:6px 8px;font-size:13px;width:100%;
+}
+.char-field input:disabled, .char-field select:disabled{ opacity:0.65; }
+
+.char-textarea-grid{ display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px; }
+.char-textarea-field{ display:flex;flex-direction:column;gap:4px;margin-bottom:10px; }
+.char-textarea-field:last-child{ margin-bottom:0; }
+.char-textarea-field label{ font-size:11px;color:var(--text-dim); }
+.char-textarea-field textarea{
+  background:var(--panel);border:1px solid var(--border);border-radius:6px;
+  color:var(--text);padding:8px;font-size:13px;resize:vertical;width:100%;
+  font-family:inherit;
+}
+.char-textarea-field textarea:disabled{ opacity:0.65; }
+
+/* -- Puntos de golpe -- */
+.char-hp-bar-outer{
+  height:14px;border-radius:7px;background:var(--panel);border:1px solid var(--border);
+  overflow:hidden;margin-bottom:10px;
+}
+.char-hp-bar-fill{ height:100%;transition:width .2s var(--ease); }
+.char-hp-inputs{ display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px; }
+.char-hp-btns{ display:flex;gap:8px;margin-bottom:10px; }
+.char-hp-btns .btn{ flex:1;padding:6px 0;font-size:13px; }
+.char-death-saves{
+  display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:12px;color:var(--text-dim);
+}
+.char-death-saves label{ display:flex;align-items:center;gap:4px; }
+
+/* -- Características / salvaciones -- */
+.char-abilities-grid{ display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px; }
+.char-ability-box{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:8px;text-align:center;
+}
+.char-ability-name{ font-size:10px;color:var(--text-dim);text-transform:uppercase;margin-bottom:4px; }
+.char-ability-mod{ font-size:15px;color:var(--accent-bright);font-weight:700;margin-top:4px;font-family:'JetBrains Mono',monospace; }
+.char-ability-score{ text-align:center; }
+.char-saves-grid{ display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px 14px; }
+.char-save-row{ display:flex;align-items:center;gap:8px;font-size:13px; }
+.char-save-val{ color:var(--accent-bright);font-weight:700;width:32px;font-family:'JetBrains Mono',monospace; }
+.char-save-lbl{ color:var(--text); }
+.char-scores-toggle{ margin-top:10px;width:100%;padding:6px 0;font-size:12px; }
+
+/* -- Habilidades --
+   Las competentes se marcan DOS veces a la vez (checkbox tildado +
+   texto resaltado) a propósito: el color solo no alcanza para quien
+   tiene daltonismo o mira en una pantalla con poco contraste. */
+.char-skills-grid{ display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:5px 14px; }
+.char-skill-row{ display:flex;align-items:center;gap:8px;font-size:13px;padding:2px 4px;border-radius:5px; }
+.char-skill-row.is-prof{ background:rgba(var(--accent-rgb),0.10); }
+.char-skill-val{ color:var(--accent-bright);font-weight:700;width:32px;text-align:right;font-family:'JetBrains Mono',monospace;flex:none; }
+.char-skill-lbl{ color:var(--text);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.char-skill-row.is-prof .char-skill-lbl{ color:var(--accent-bright);font-weight:700; }
+.char-skill-abbr{ color:var(--text-dim);font-size:10px;text-transform:uppercase;flex:none; }
+.char-skills-legend{ margin-top:8px;font-size:11px;color:var(--text-dim);font-style:italic; }
+
+/* -- Monedas -- */
+.char-coin-grid{ display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;margin:10px 0; }
+.char-coin-field input{ text-align:center; }
+
+/* -- Ataques -- */
+.char-attacks-table{ width:100%;border-collapse:collapse;margin-bottom:10px; }
+.char-attacks-table th{
+  font-size:11px;color:var(--text-dim);text-transform:uppercase;text-align:left;
+  padding:4px 6px;border-bottom:1px solid var(--border);
+}
+.char-attacks-table td{ padding:3px 6px; }
+.char-attacks-table input{
+  width:100%;background:var(--panel);border:1px solid var(--border);border-radius:6px;
+  color:var(--text);padding:5px 6px;font-size:12px;
+}
+.char-attacks-table input:disabled{ opacity:0.65; }
+
+/* -- Conjuros -- */
+.char-spell-levels{ display:flex;flex-direction:column;gap:10px; }
+.char-spell-level-block{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px;
+}
+.char-spell-level-head{ display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap; }
+.char-spell-lvl-badge{
+  width:22px;height:22px;border-radius:50%;background:var(--gradient-primary);
+  color:#0a0a0a;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;
+}
+.char-spell-level-head label{ font-size:11px;color:var(--text-dim); }
+.char-spell-level-head input{
+  width:56px;background:var(--panel-2);border:1px solid var(--border);border-radius:6px;
+  color:var(--text);padding:4px 6px;font-size:12px;
+}
+.char-spell-level-block textarea{
+  width:100%;background:var(--panel-2);border:1px solid var(--border);border-radius:6px;
+  color:var(--text);padding:6px 8px;font-size:12px;resize:vertical;font-family:inherit;
+}
+
+@media (max-width:600px){
+  .char-hp-inputs{ grid-template-columns:1fr 1fr; }
+  .char-abilities-grid{ grid-template-columns:repeat(3,1fr); }
+}
+
+/* ================= MODAL DE CREACIÓN DE FICHA =================
+   Mismo lenguaje visual que .dice3d-backdrop/.dice3d-panel (fondo
+   atenuado + panel centrado con borde de acento), reutilizado para
+   cualquier modal simple de la app — ver tokenCreateModal.js. */
+.modal-backdrop{
+  position:fixed;inset:0;z-index:70;background:rgba(var(--darkest-rgb),0.6);
+  backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .2s var(--ease);
+}
+.modal-backdrop.show{opacity:1;pointer-events:auto;}
+.modal-panel{
+  position:fixed;z-index:71;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.96);
+  width:min(420px,92vw);max-height:88vh;display:flex;flex-direction:column;
+  background:var(--gradient-card);border:2px solid var(--accent);border-radius:16px;
+  box-shadow:0 24px 70px rgba(0,0,0,0.65),0 0 0 1px rgba(var(--accent-bright-rgb),0.35) inset;
+  opacity:0;pointer-events:none;transition:opacity .2s var(--ease),transform .2s var(--ease);
+}
+.modal-panel.show{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1);}
+.modal-panel-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 16px;border-bottom:1px solid var(--border);flex-shrink:0;
+}
+.modal-panel-head h2{ margin:0;font-size:16px;color:var(--accent-bright); }
+.modal-panel-body{ padding:14px 16px;overflow-y:auto; }
+.modal-panel-body .row{ margin-bottom:12px; }
+.modal-panel-body .hint{ margin-top:0; }
+.modal-panel-actions{
+  display:flex;gap:10px;padding:14px 16px;border-top:1px solid var(--border);flex-shrink:0;
+}
+.modal-panel-actions .btn{ flex:1; }
+@media (max-width:600px){
+  .modal-panel{ width:94vw;max-height:90vh; }
+}

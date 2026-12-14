@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mesa — Vulkan Virtual Tabletop</title>
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=New+Rocker&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/src/styles/variables.css">
+<link rel="stylesheet" href="/src/styles/global.css">
+<link rel="stylesheet" href="/src/styles/theme.css">
+<link rel="stylesheet" href="/src/styles/components.css">
+<link rel="stylesheet" href="/src/styles/playerMenu.css">
+<link rel="stylesheet" href="/src/styles/playerDrawTool.css">
+<link rel="stylesheet" href="/src/styles/animations.css">
+</head>
+<body>
+
+<div class="app" id="tabletopScreen">
+  <!-- Banner de estado de conexión (reconectando a la sala, error...).
+       Reemplaza el status del dashboard, que no existe en esta página. -->
+  <div id="boardStatus" class="landing-status hidden" style="position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:50;max-width:90vw;"></div>
+  <a href="/index.html" id="boardStatusHome" class="hidden" style="position:fixed;top:38px;left:50%;transform:translateX(-50%);z-index:50;font-size:12px;color:var(--accent-bright);">← Volver al inicio</a>
+
+  <!-- ============================================================
+       PANEL FLOTANTE DE DADOS 3D
+       Se abre sobre el tablero al lanzar una tirada, sin congelar
+       la interfaz (la animación corre en requestAnimationFrame).
+       El fondo se atenúa levemente y permite cerrar tocando fuera;
+       además se cierra solo automáticamente tras revelar el
+       resultado. Renderizado con Three.js (ver dice3d.js).
+       ============================================================ -->
+  <div class="dice3d-backdrop" id="dice3dBackdrop"></div>
+  <div class="dice3d-panel hidden" id="dice3dPanel" role="dialog" aria-label="Tirada de dados">
+    <div class="dice3d-panel-head">
+      <span class="dice3d-title" id="dice3dTitle">🎲 Tirada en curso…</span>
+      <button type="button" class="dice3d-close" id="dice3dClose" aria-label="Cerrar panel de dados">✕</button>
+    </div>
+    <div class="dice3d-stage" id="dice3dStage">
+      <canvas id="dice3dCanvas"></canvas>
+      <div class="dice3d-badges" id="dice3dBadges"></div>
+    </div>
+    <div class="dice3d-footer">
+      <div class="dice3d-expr" id="dice3dExpr"></div>
+      <div class="roll-result" id="dice3dResult">
+        <div class="total" id="dice3dTotal"></div>
+        <div class="breakdown" id="dice3dBreakdown"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       MODAL DE CREACIÓN DE FICHA
+       Se abre siempre antes de colocar cualquier ficha nueva en el
+       mapa (ver tokenCreateModal.js): imagen, tipo, PG iniciales
+       (solo Personaje/Enemigo) y visibilidad inicial. Nada se añade
+       al tablero ni se sincroniza con los demás hasta confirmar aquí.
+       ============================================================ -->
+  <div class="modal-backdrop" id="tokenCreateBackdrop"></div>
+  <div class="modal-panel" id="tokenCreateModal" role="dialog" aria-label="Configurar nueva ficha">
+    <div class="modal-panel-head">
+      <h2>Nueva ficha</h2>
+      <button type="button" class="close-btn" id="tokenCreateClose" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal-panel-body">
+      <div class="row">
+        <label>Nombre</label>
+        <input type="text" id="tcName" class="wide" placeholder="Nueva ficha" style="width:100%">
+      </div>
+      <div class="row">
+        <label style="flex:0">Tipo</label>
+        <div class="type-pick" id="tcTypePick">
+          <div class="sw pc selected" data-type="pc" title="Personaje">P</div>
+          <div class="sw npc" data-type="npc" title="NPC">N</div>
+          <div class="sw enemy" data-type="enemy" title="Enemigo">E</div>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn block filebtn" style="flex:1">🖼️ Imagen de la ficha
+          <input type="file" id="tcImage" accept="image/*">
+        </button>
+      </div>
+      <div class="row" id="tcImagePreviewRow" style="display:none;">
+        <img id="tcImagePreview" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:var(--radius-sm);border:1px solid var(--border);">
+        <button class="btn small" id="tcImageClear" type="button">Quitar imagen</button>
+      </div>
+      <div class="row">
+        <label>Color de ficha</label>
+        <input type="color" id="tcColor" value="#3EEDE7">
+      </div>
+      <div class="row" id="tcHpRow">
+        <label>Puntos de Golpe</label>
+        <input type="number" id="tcHp" min="0" step="1" placeholder="p. ej. 20" style="width:100%">
+      </div>
+      <div class="row">
+        <label>Visibilidad</label>
+        <button type="button" class="btn toggle" id="tcVisibilityBtn" style="flex:1">👁️ Visible para jugadores</button>
+      </div>
+      <div class="hint" id="tcHint"></div>
+    </div>
+    <div class="modal-panel-actions">
+      <button type="button" class="btn block" id="tcCancelBtn">Cancelar</button>
+      <button type="button" class="btn primary block" id="tcConfirmBtn">+ Añadir al tablero</button>
+    </div>
+  </div>
+
+  <div class="header">
+    <div class="brand"><span class="mark"></span>Vulkan Virtual Tabletop</div>
+    <div class="sub">
+      <span><kbd>Rueda</kbd> zoom</span>
+      <span><kbd>Arrastrar</kbd> mover mesa</span>
+      <span><kbd>Click</kbd> arrastrar fichas</span>
+    </div>
+    <!-- Botón del menú del GM: vive dentro del header (no flotando
+         sobre el tablero) para no estorbar la vista del mapa. Abre el
+         mismo panel/menú de siempre (ver gmMenu.js / playerMenu.css). -->
+    <button type="button" class="header-gm-menu-btn hidden" id="gmMenuToggle" title="Abrir menú del GM" aria-label="Abrir menú de herramientas del GM">☰ Menú</button>
+    <!-- Botón del menú de jugador: reubicado dentro del header (antes
+         flotaba sobre el tablero, pudiendo taparlo). Mismo botón/lógica
+         de siempre (ver playerMenu.js), solo cambia dónde vive en el
+         documento y su estilo, que ahora reutiliza el mismo lenguaje
+         visual que el botón del menú del GM. -->
+    <button type="button" class="header-player-menu-btn hidden" id="playerMenuToggle" title="Abrir menú" aria-label="Abrir menú de opciones">≡ Menú</button>
+  </div>
+
+  <!-- ============================================================
+       PANEL FIJO DE INFORMACIÓN MULTIJUGADOR (esquina superior
+       izquierda, debajo del header). Siempre visible tanto para el
+       GM como para los jugadores — mismo panel, mismo componente,
+       para unificar la experiencia entre ambas vistas (requisito 2).
+       Sustituye a la antigua sección "Multijugador" del panel
+       izquierdo del GM (mpRoomLabel/mpRoleLabel/mpCopyLink se
+       reutilizan aquí, sin tocar su lógica en network.js).
+       ============================================================ -->
+  <div class="room-info-widget" id="roomInfoWidget">
+    <div class="room-info-header">
+      <span class="room-info-title">Sala</span>
+      <button type="button" class="room-info-close" id="roomInfoToggle" aria-label="Cerrar información de sala">−</button>
+    </div>
+    <div class="room-info-content">
+      <div class="room-info-code-row">
+        <div class="room-info-code" id="mpRoomLabel">------</div>
+        <button type="button" class="btn small" id="roomInfoCopyCode" title="Copiar código de sala">📋</button>
+      </div>
+      <div class="room-info-gm">
+        <span class="label">GM:</span>
+        <span class="value" id="roomInfoGmName">—</span>
+      </div>
+      <div class="room-info-role">
+        <span class="label">Tu rol:</span>
+        <b class="value" id="mpRoleLabel">—</b>
+      </div>
+      <div class="room-info-players">
+        <span class="label">Jugadores:</span>
+        <div class="players-list" id="roomInfoPlayersList"></div>
+      </div>
+      <div class="room-info-status">
+        <span class="label">Estado:</span>
+        <span class="status-dot" id="roomInfoStatusDot"></span>
+        <span class="value" id="roomInfoStatus">Conectando…</span>
+      </div>
+      <button type="button" class="btn block" id="mpCopyLink" style="margin-top:4px">🔗 Compartir enlace de invitación</button>
+      <a href="#" target="_blank" rel="noopener" class="room-info-join-link" id="roomInfoJoinLink">Enlace para unirse como jugador →</a>
+      <button type="button" class="btn danger small" id="roomInfoLeaveBtn" style="margin-top:4px;width:100%;">Salir de la sala</button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       MENÚ PRINCIPAL DEL GM (esquina superior derecha, debajo del
+       header) — sustituye por completo a los antiguos paneles
+       laterales plegables. Punto de acceso central a todas las
+       herramientas del tablero (ver gmMenu.js / gmWindows.js).
+       Mismo lenguaje visual y mismas clases que el menú de jugador
+       (playerMenu.css), reutilizadas aquí para unificar ambas vistas.
+       ============================================================ -->
+  <div class="player-menu-backdrop hidden" id="gmMenuBackdrop"></div>
+  <div class="player-menu hidden" id="gmMenu">
+    <div class="player-menu-header">Herramientas del GM</div>
+    <div class="player-menu-list">
+      <button type="button" class="player-menu-item" id="gmMenuMapa" data-icon="🗺️" title="Imagen del mapa y cuadrícula">Mapa</button>
+      <button type="button" class="player-menu-item" id="gmMenuDados" data-icon="🎲" title="Tirar dados">Dados</button>
+      <button type="button" class="player-menu-item" id="gmMenuDibujar" data-icon="✏️" title="Dibujo libre y formas tácticas">Dibujar</button>
+      <button type="button" class="player-menu-item" id="gmMenuFichas" data-icon="🧑" title="Gestionar fichas del tablero">Fichas</button>
+      <button type="button" class="player-menu-item" id="gmMenuObjetos" data-icon="📦" title="Gestionar objetos del tablero">Objetos</button>
+      <button type="button" class="player-menu-item" id="gmMenuNiebla" data-icon="🌫️" title="Elegir qué partes del mapa ven los jugadores">Niebla</button>
+      <button type="button" class="player-menu-item" id="gmMenuMusica" data-icon="🎵" title="Reproductor de música (YouTube), cola y volumen">Música</button>
+      <button type="button" class="player-menu-item" id="gmMenuPantalla" data-icon="🖼️" title="Mostrar una imagen a todos los jugadores">Pantalla</button>
+      <div class="player-menu-divider"></div>
+      <button type="button" class="player-menu-item" id="gmMenuExport" data-icon="💾" title="Exportar la mesa actual como .json">Exportar mapa</button>
+      <button type="button" class="player-menu-item" id="gmMenuImport" data-icon="📂" title="Importar una mesa desde un .json">Importar mapa</button>
+    </div>
+  </div>
+
+  <!-- Controles reales de exportar/importar (ver importExport.js). Se
+       activan por programa desde el menú del GM; no necesitan forma
+       propia porque su acción es inmediata (descarga / selector de
+       archivo), igual que "Exportar partida"/"Importar partida" en
+       el menú de jugador. -->
+  <button type="button" id="exportBtn" style="display:none" aria-hidden="true"></button>
+  <input type="file" id="importInput" accept="application/json" style="display:none" aria-hidden="true">
+
+  <!-- ============================================================
+       VENTANAS FLOTANTES DE HERRAMIENTAS DEL GM
+       Cada una se abre desde el menú, no cambia el tamaño del
+       tablero, se superpone sobre él, y puede minimizarse o cerrarse
+       de forma independiente (ver gmWindows.js). El contenido interno
+       reutiliza tal cual los mismos ids/lógica de siempre (map.js,
+       draw.js, shapes.js, tokens.js, objects.js, dice.js) — solo
+       cambia dónde vive ese markup dentro del documento.
+       ============================================================ -->
+
+  <!-- ---- Ventana: Mapa (imagen del mapa + cuadrícula) ---- -->
+  <div class="gm-window hidden" id="winMapa" data-gmwin="mapa">
+    <div class="gm-window-header" id="winMapaHeader">
+      <span class="gm-window-title">🗺️ Mapa</span>
+      <div class="gm-window-header-btns">
+        <button type="button" class="gm-window-btn" data-action="minimize" aria-label="Minimizar">−</button>
+        <button type="button" class="gm-window-btn" data-action="close" aria-label="Cerrar">✕</button>
+      </div>
+    </div>
+    <div class="gm-window-body">
+      <div class="section" id="mapaSection">
+        <h2>Imagen del mapa</h2>
+        <button class="btn block filebtn">📁 Cargar imagen del mapa
+          <input type="file" id="mapInput" accept="image/*">
+        </button>
+        <div class="row" style="margin-top:10px">
+          <label>Ancho (px)</label>
+          <input type="number" id="mapWidthInput" min="50" step="1">
+        </div>
+        <div class="row">
+          <label>Alto (px)</label>
+          <input type="number" id="mapHeightInput" min="50" step="1">
+        </div>
+        <div class="row">
+          <label>Mantener proporción</label>
+          <label class="uiverse-checkbox">
+            <input type="checkbox" id="lockAspect" checked>
+            <span class="box"><span class="tick"></span></span>
+          </label>
+        </div>
+        <button class="btn block" id="resetMapSize">↺ Restablecer proporción original</button>
+        <div class="hint">Ajusta ancho/alto para que tu mapa encaje bien con la cuadrícula.</div>
+
+        <div class="draw-divider"></div>
+        <label>Tipo de niebla</label>
+        <div class="fog-type-pick">
+          <button type="button" class="fog-type-btn" data-fog-type="none">Sin niebla</button>
+          <button type="button" class="fog-type-btn" data-fog-type="hidden">🌑 Oculta</button>
+          <button type="button" class="fog-type-btn" data-fog-type="ambient">🌫️ Ambiente</button>
+        </div>
+        <div class="hint" data-fog-type-hint></div>
+      </div>
+
+      <div class="section" id="gridSection">
+        <h2>Cuadrícula</h2>
+        <div class="row">
+          <label>Mostrar</label>
+          <button class="btn toggle active" id="gridToggle" style="width:70px">Sí</button>
+        </div>
+        <div class="size-control">
+          <div class="size-control-top">
+            <label>Tamaño (px)</label>
+            <input type="number" id="gridSize" value="70" min="10" max="400" step="1">
+            <div class="qty-group">
+              <button type="button" class="qty-btn" id="gridSizeMinus">−</button>
+              <button type="button" class="qty-btn" id="gridSizePlus">+</button>
+            </div>
+          </div>
+          <input type="range" class="pb-range" id="gridSizeRange" min="10" max="400" step="1" value="70">
+        </div>
+        <div class="row">
+          <label>Metros/casilla</label>
+          <input type="number" id="metersPerSquare" value="1.52" min="0.1" step="0.01">
+        </div>
+        <div class="row">
+          <label>Color</label>
+          <input type="color" id="gridColor" value="#3EEDE7">
+        </div>
+        <div class="hint">Ajusta "Tamaño (px)" hasta que cada casilla coincida con las de tu mapa.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ---- Ventana: Niebla de guerra (fog of war) — GM únicamente.
+       El GM pinta con un pincel circular qué zonas del mapa pueden
+       ver los jugadores (ver fog.js). ---- -->
+  <div class="gm-window hidden" id="winNiebla" data-gmwin="niebla">
+    <div class="gm-window-header" id="winNieblaHeader">
+      <span class="gm-window-title">🌫️ Niebla de guerra</span>
+      <div class="gm-window-header-btns">
+        <button type="button" class="gm-window-btn" data-action="minimize" aria-label="Minimizar">−</button>
+        <button type="button" class="gm-window-btn" data-action="close" aria-label="Cerrar">✕</button>
+      </div>
+    </div>
+    <div class="gm-window-body">
+      <div class="section" id="fogSection">
+        <h2>Niebla de guerra</h2>
+        <div class="fog-type-pick">
+          <button type="button" class="fog-type-btn" data-fog-type="none">Sin niebla</button>
+          <button type="button" class="fog-type-btn" data-fog-type="hidden">🌑 Oculta</button>
+          <button type="button" class="fog-type-btn" data-fog-type="ambient">🌫️ Ambiente</button>
+        </div>
+        <div class="hint" data-fog-type-hint></div>
+
+        <div data-fog-hidden-only>
+          <div class="draw-divider"></div>
+          <label>Pincel</label>
+          <div class="row shape-tools">
+            <button class="shape-tool-btn" id="fogToolReveal" title="Revelar (pintar para mostrar)">🔦</button>
+            <button class="shape-tool-btn" id="fogToolHide" title="Ocultar (pintar para volver a tapar)">🌑</button>
+          </div>
+          <div class="size-control">
+            <div class="size-control-top">
+              <label>Tamaño (px)</label>
+              <input type="number" id="fogBrushSizeInput" value="90" min="15" max="500" step="5">
+              <div class="qty-group">
+                <button type="button" class="qty-btn" id="fogBrushSizeMinus">−</button>
+                <button type="button" class="qty-btn" id="fogBrushSizePlus">+</button>
+              </div>
+            </div>
+            <input type="range" class="pb-range" id="fogBrushSizeRange" min="15" max="500" step="5" value="90">
+          </div>
+          <div class="hint">Elegí "🔦 Revelar" u "🌑 Ocultar" y arrastrá sobre el mapa para pintar. Podés combinar ambos para dar forma exacta a lo que ven los jugadores (por ejemplo, revelar un cuarto y volver a tapar un rincón).</div>
+
+          <div class="draw-divider"></div>
+          <div class="size-control">
+            <div class="size-control-top">
+              <label>Opacidad (%)</label>
+              <input type="number" id="fogOpacityInput" value="100" min="0" max="100" step="5">
+              <div class="qty-group">
+                <button type="button" class="qty-btn" id="fogOpacityMinus">−</button>
+                <button type="button" class="qty-btn" id="fogOpacityPlus">+</button>
+              </div>
+            </div>
+            <input type="range" class="pb-range" id="fogOpacityRange" min="0" max="100" step="5" value="100">
+          </div>
+          <div class="hint">Qué tan opaca se ve la niebla oculta para los jugadores. Bajala si necesitás que se note más el mapa por debajo (por ejemplo, para dar una pista visual) sin dejar de marcar la zona como no descubierta.</div>
+
+          <div class="row">
+            <button class="btn block" id="fogRevealAll">👁️ Revelar todo el mapa</button>
+          </div>
+          <div class="row">
+            <button class="btn danger block" id="fogCoverAll">🌑 Volver a tapar todo</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ---- Ventana: Pantalla (presentación del GM a la sala) ----
+       El GM elige una imagen + título y con "Mostrar" aparece en el
+       tablero de todos los conectados (ver screen.js). -->
+  <div class="gm-window hidden" id="winPantalla" data-gmwin="pantalla">
+    <div class="gm-window-header" id="winPantallaHeader">
+      <span class="gm-window-title">🖼️ Pantalla</span>
+      <div class="gm-window-header-btns">
+        <button type="button" class="gm-window-btn" data-action="minimize" aria-label="Minimizar">−</button>
+        <button type="button" class="gm-window-btn" data-action="close" aria-label="Cerrar">✕</button>
+      </div>
+    </div>
+    <div class="gm-window-body">
+      <div class="section">
+        <h2>Mostrar a los jugadores</h2>
+        <div class="hint">Subí una imagen (el retrato de un PNJ, la ilustración de un lugar) y aparecerá en el tablero de todos los que estén en la sala.</div>
+
+        <label>Imagen</label>
+        <div class="row">
+          <button type="button" class="btn filebtn" id="screenImagePickBtn">📁 Seleccionar imagen
+            <input type="file" id="screenImageInput" accept="image/*">
+          </button>
+          <button type="button" class="btn" id="screenClearBtn" title="Quitar la imagen elegida">✕</button>
+        </div>
+        <div class="screen-preview is-empty" id="screenPreview">Sin imagen seleccionada</div>
+
+        <div class="row">
+          <label>Título</label>
+          <input type="text" id="screenTitleInput" class="wide" placeholder="Ej: Taberna del Dragón Ebrio" autocomplete="off" maxlength="200">
+        </div>
+
+        <label>Texto (opcional)</label>
+        <textarea id="screenTextInput" rows="3" placeholder="Una descripción breve, un rumor, lo que quieras que lean." maxlength="2000"></textarea>
+
+        <div class="draw-divider"></div>
+        <div class="row">
+          <button type="button" class="btn primary" id="screenShowBtn">Mostrar</button>
+          <button type="button" class="btn danger hidden" id="screenHideBtn">Ocultar para todos</button>
+        </div>
+        <div class="hint" id="screenStatus"></div>
+        <div class="hint">Los jugadores pueden cerrar el panel en su propio tablero; si lo cerrás vos acá, deja de verse para todos.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ---- Ventana: Música (reproductor de YouTube del GM) ----
+       El GM arma una cola con enlaces de YouTube; el volumen, la
+       pista actual y el estado play/pausa se retransmiten a todos
+       los conectados (ver music.js / server.js), que reproducen su
+       propio player oculto en paralelo. -->
+  <div class="gm-window hidden" id="winMusica" data-gmwin="musica">
+    <div class="gm-window-header" id="winMusicaHeader">
+      <span class="gm-window-title">🎵 Música</span>
+      <div class="gm-window-header-btns">
+        <button type="button" class="gm-window-btn" data-action="minimize" aria-label="Minimizar">−</button>
+        <button type="button" class="gm-window-btn" data-action="close" aria-label="Cerrar">✕</button>
+      </div>
+    </div>
+    <div class="gm-window-body">
+      <div class="section" id="musicSection">
+        <h2>Reproductor de música</h2>
+        <div class="hint">Pegá un enlace de YouTube (video normal, Shorts o youtu.be) para sumarlo a la cola. Suena para todos los que están en la sala, no solo para vos.</div>
+        <div class="row">
+          <input type="text" id="musicUrlInput" class="wide" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off">
+          <button type="button" class="btn" id="musicAddBtn">Agregar</button>
+        </div>
+        <div class="hint" id="musicStatus"></div>
+        <button type="button" class="btn music-diag-btn" id="musicDiagBtn" title="Comprobar si el reproductor de YouTube pudo cargarse">🔍 Probar reproductor</button>
+
+        <div class="draw-divider"></div>
+
+        <div class="music-now-playing" id="musicNowPlaying">Sin reproducción</div>
+        <div class="row music-transport">
+          <button type="button" class="btn" id="musicPrevBtn" title="Pista anterior">⏮️</button>
+          <button type="button" class="btn primary" id="musicPlayPauseBtn" title="Reproducir/Pausar">▶️</button>
+          <button type="button" class="btn" id="musicNextBtn" title="Siguiente pista">⏭️</button>
+        </div>
+
+        <div class="draw-divider"></div>
+        <div class="size-control">
+          <div class="size-control-top">
+            <label>Volumen (%)</label>
+            <input type="number" id="musicVolumeInput" value="70" min="0" max="100" step="5">
+            <div class="qty-group">
+              <button type="button" class="qty-btn" id="musicVolumeMinus">−</button>
+              <button type="button" class="qty-btn" id="musicVolumePlus">+</button>
+            </div>
+          </div>
+          <input type="range" class="pb-range" id="musicVolumeRange" min="0" max="100" step="5" value="70">
+        </div>
+        <div class="hint">El volumen lo controlás vos como GM y se aplica igual para todos los que están escuchando en la sala.</div>
+
+        <div class="draw-divider"></div>
+        <label>Cola de reproducción</label>
+        <div class="music-queue-list" id="musicQueueList"></div>
+        <div class="hint">Tocá una pista de la cola para saltar directo a ella. Usá ▲▼ para reordenar y ✕ para quitarla.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ---- Ventana: Dados (compartida en su presentación visual con
+       el acceso rápido de la barra de personaje del jugador —
+       playerBar.js abre esta misma ventana con gmWindows.js) ---- -->
+  <div class="gm-window hidden" id="winDados" data-gmwin="dados">
+    <div class="gm-window-header" id="winDadosHeader">
+      <span class="gm-window-title">🎲 Dados</span>
+      <div class="gm-window-header-btns">
+        <button type="button" class="gm-window-btn" data-action="minimize" aria-label="Minimizar">−</button>
+        <button type="button" class="gm-window-btn" data-action="close" aria-label="Cerrar">✕</button>
+      </div>
+    </div>
+    <div class="gm-window-body">
+      <div class="dice-skin-label">Skin de dados</div>
+      <div class="dice-skin-picker" id="diceSkinPicker">
+        <button type="button" class="dice-skin-swatch active" data-skin="escarlata" title="Escarlata" aria-label="Skin Escarlata"></button>
+        <button type="button" class="dice-skin-swatch" data-skin="obsidiana" title="Obsidiana" aria-label="Skin Obsidiana"></button>
+        <button type="button" class="dice-skin-swatch" data-skin="esmeralda" title="Esmeralda" aria-label="Skin Esmeralda"></button>
+        <button type="button" class="dice-skin-swatch" data-skin="zafiro" title="Zafiro" aria-label="Skin Zafiro"></button>
+        <button type="button" class="dice-skin-swatch" data-skin="marfil" title="Marfil" aria-label="Skin Marfil"></button>
+      </div>
+
+      <div class="dice-stepper-list" id="diceStepperList">
+        <div class="die-row" data-die="4">
+          <span class="die-row-label">d4</span>
+          <div class="die-stepper">
+            <button type="button" class="die-step-btn" data-die="4" data-dir="-1" aria-label="Quitar d4">−</button>
+            <span class="die-row-count" data-die-count="4">0</span>
+            <button type="button" class="die-step-btn" data-die="4" data-dir="1" aria-label="Añadir d4">+</button>
+          </div>
+        </div>
+        <div class="die-row" data-die="6">
+          <span class="die-row-label">d6</span>
+          <div class="die-stepper">
+            <button type="button" class="die-step-btn" data-die="6" data-dir="-1" aria-label="Quitar d6">−</button>
+            <span class="die-row-count" data-die-count="6">0</span>
+            <button type="button" class="die-step-btn" data-die="6" data-dir="1" aria-label="Añadir d6">+</button>
+          </div>
+        </div>
+        <div class="die-row" data-die="8">
+          <span class="die-row-label">d8</span>
+          <div class="die-stepper">
+            <button type="button" class="die-step-btn" data-die="8" data-dir="-1" aria-label="Quitar d8">−</button>
+            <span class="die-row-count" data-die-count="8">0</span>
+            <button type="button" class="die-step-btn" data-die="8" data-dir="1" aria-label="Añadir d8">+</button>
+          </div>
+        </div>
+        <div class="die-row" data-die="10">
+          <span class="die-row-label">d10</span>
+          <div class="die-stepper">
+            <button type="button" class="die-step-btn" data-die="10" data-dir="-1" aria-label="Quitar d10">−</button>
+            <span class="die-row-count" data-die-count="10">0</span>
+            <button type="button" class="die-step-btn" data-die="10" data-dir="1" aria-label="Añadir d10">+</button>
+          </div>
+        </div>
+        <div class="die-row" data-die="12">
+          <span class="die-row-label">d12</span>
+          <div class="die-stepper">
+            <button type="button" class="die-step-btn" data-die="12" data-dir="-1" aria-label="Quitar d12">−</button>
+            <span class="die-row-count" data-die-count="12">0</span>
+            <button type="button" class="die-step-btn" data-die="12" data-dir="1" aria-label="Añadir d12">+</button>
+          </div>
+        </div>
+        <div class="die-row" data-die="20">
+          <span class="die-row-label">d20</span>
+          <div class="die-stepper">
+            <button type="button" class="die-step-btn" data-die="20" data-dir="-1" aria-label="Quitar d20">−</button>
+            <span class="die-row-count" data-die-count="20">0</span>
+            <button type="button" class="die-step-btn" data-die="20" data-dir="1" aria-label="Añadir d20">+</button>
+          </div>
+        </div>
+        <div class="die-row" data-die="100">
+          <span class="die-row-label">d100</span>
+          <div class="die-stepper">
+            <button type="button" class="die-step-btn" data-die="100" data-dir="-1" aria-label="Quitar d100">−</button>
+            <span class="die-row-count" data-die-count="100">0</span>
+            <button type="button" class="die-step-btn" data-die="100" data-dir="1" aria-label="Añadir d100">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <label>Modificador</label>
+        <div class="mod-stepper">
+          <button type="button" class="die-step-btn" id="modifierMinus" aria-label="Restar al modificador">−</button>
+          <input type="number" id="modifier" value="0">
+          <button type="button" class="die-step-btn" id="modifierPlus" aria-label="Sumar al modificador">+</button>
+        </div>
+      </div>
+
+      <div class="dice-expression" id="diceExpression">Elige tus dados…</div>
+
+      <button class="btn primary block" id="rollBtn">🎲 Lanzar</button>
+      <button class="btn block" id="clearDiceBtn" style="margin-top:6px">Limpiar selección</button>
+      <div class="dice-tray" id="diceTray">
+        <div class="roll-result" style="color:var(--text-dim);font-size:12px;">Elige dados y lanza.</div>
+      </div>
+      <div class="dice-log" id="diceLog"></div>
+    </div>
+  </div>
+
+  <!-- ---- Ventana: Dibujar (dibujo libre + formas tácticas) ---- -->
+  <div class="gm-window hidden" id="winDibujar" data-gmwin="dibujar">
+    <div class="gm-window-header" id="winDibujarHeader">
+      <span class="gm-window-title">✏️ Dibujar</span>
+      <div class="gm-window-header-btns">
+        <button type="button" class="gm-window-btn" data-action="minimize" aria-label="Minimizar">−</button>
+        <button type="button" class="gm-window-btn" data-action="close" aria-label="Cerrar">✕</button>
+      </div>
+    </div>
+    <div class="gm-window-body">
+      <div class="section" id="drawSection">
+        <h2>Dibujo</h2>
+        <div class="row">
+          <label>Color de línea</label>
+          <input type="color" id="drawColor" value="#3EEDE7">
+        </div>
+        <div class="row">
+          <label>Grosor (px)</label>
+          <input type="number" id="drawWidth" value="4" min="1" max="30" step="1">
+        </div>
+        <div class="row"><button class="btn block" id="undoDraw">↺ Deshacer última línea</button></div>
+        <div class="row"><button class="btn danger block" id="clearDraw">🗑 Borrar todas las líneas</button></div>
+        <div class="hint">Activa el modo "✏️ Dibujar" arriba del mapa y arrastra para trazar líneas libres sobre él.</div>
+
+        <div class="draw-divider"></div>
+        <label>Formas tácticas (áreas de efecto)</label>
+        <div class="row shape-tools">
+          <button class="shape-tool-btn" id="shapeToolFreehand" title="Trazo libre">✏️</button>
+          <button class="shape-tool-btn" id="shapeToolCircle" title="Círculo">⚪</button>
+          <button class="shape-tool-btn" id="shapeToolSquare" title="Cuadrado">⬛</button>
+          <button class="shape-tool-btn" id="shapeToolRectangle" title="Rectángulo">▭</button>
+          <button class="shape-tool-btn" id="shapeToolTriangle" title="Triángulo">🔺</button>
+        </div>
+        <div class="hint">Elegí una forma y arrastrá sobre el mapa para crearla: el radio, lado o ancho/largo se calculan solos según la escala de la casilla. Tocá una forma ya creada para moverla o arrastrar sus tiradores (handles); usá el panel de abajo para medidas exactas.</div>
+      </div>
+
+      <div class="section hidden" id="shapeInspector">
+        <h2><span id="shapeInspTitle">Forma</span> <button class="close-x" id="shapeInspClose">✕</button></h2>
+        <div class="row" id="shapeInspDim1Row">
+          <label id="shapeInspDim1Label">Dimensión (m)</label>
+          <input type="number" id="shapeInspDim1" min="0.1" step="0.1">
+        </div>
+        <div class="row" id="shapeInspDim2Row">
+          <label id="shapeInspDim2Label">Dimensión (m)</label>
+          <input type="number" id="shapeInspDim2" min="0.1" step="0.1">
+        </div>
+        <div class="row"><button class="btn danger block" id="shapeInspDelete">🗑 Eliminar forma</button></div>
+      </div>
+
+      <div class="section" id="shapesListSection">
+        <h2>Formas en el mapa</h2>
+        <div id="shapesList" class="token-list">
+          <div class="empty-msg">Aún no hay formas.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ---- Ventana: Fichas (lista unificada + edición, requisito 6) ---- -->
+  <div class="gm-window hidden" id="winFichas" data-gmwin="fichas">
+    <div class="gm-window-header" id="winFichasHeader">
+      <span class="gm-window-title">🧑 Fichas</span>
+      <div class="gm-window-header-btns">
+        <button type="button" class="gm-window-btn" data-action="minimize" aria-label="Minimizar">−</button>
+        <button type="button" class="gm-window-btn" data-action="close" aria-label="Cerrar">✕</button>
+      </div>
+    </div>
+    <div class="gm-window-body">
+      <div class="row"><button class="btn primary block" id="addTokenBtn">+ Añadir ficha</button></div>
+      <div class="hint">Se abre una ventana para elegir imagen, tipo, puntos de golpe (Personaje/Enemigo) y visibilidad antes de colocarla en el mapa.</div>
+
+      <div class="section" style="margin-top:10px">
+        <h2>Fichas en mesa</h2>
+        <div class="token-list" id="tokenList">
+          <div class="empty-msg">Aún no hay fichas.</div>
+        </div>
+      </div>
+
+      <!-- Panel de edición: se muestra automáticamente al seleccionar
+           una ficha desde la lista o desde el tablero (ver
+           openInspector() en tokens.js), dentro de esta misma ventana. -->
+      <div class="section hidden" id="inspector">
+        <h2>Ficha seleccionada <button class="close-x" id="closeInspector">✕</button></h2>
+        <div class="row">
+          <label>Nombre</label>
+          <input type="text" id="insName" class="wide" style="width:100%">
+        </div>
+        <div class="row">
+          <label style="flex:0">Tipo</label>
+          <div class="type-pick" id="insTypePick">
+            <div class="sw pc" data-type="pc">P</div>
+            <div class="sw npc" data-type="npc">N</div>
+            <div class="sw enemy" data-type="enemy">E</div>
+          </div>
+        </div>
+        <div class="row" id="insClassRow" style="display:none;">
+          <label>Clase</label>
+          <select id="insClass" class="wide" style="width:100%">
+            <option value="">Sin clase</option>
+            <option value="guerrero">Guerrero</option>
+            <option value="brujo">Brujo</option>
+            <option value="barbaro">Bárbaro</option>
+            <option value="paladin">Paladín</option>
+            <option value="bardo">Bardo</option>
+            <option value="druida">Druida</option>
+            <option value="explorador">Explorador</option>
+            <option value="mago">Mago</option>
+          </select>
+        </div>
+        <div class="row">
+          <label>Color</label>
+          <input type="color" id="insColor">
+        </div>
+        <div class="size-control">
+          <div class="size-control-top">
+            <label>Tamaño (px)</label>
+            <input type="number" id="insSizePx" min="5" step="1">
+            <div class="qty-group">
+              <button type="button" class="qty-btn" id="insSizeMinus">−</button>
+              <button type="button" class="qty-btn" id="insSizePlus">+</button>
+            </div>
+          </div>
+          <input type="range" class="pb-range" id="insSize" min="5" max="4000" step="1" value="70">
+        </div>
+        <div class="row" id="insSheetRow" style="display:none;">
+          <button class="btn block" id="insViewSheetBtn" style="flex:1">📋 Ver ficha de personaje</button>
+        </div>
+        <div class="row" id="insEnemyHpRow" style="display:none;">
+          <label>PG (actual / máx.)</label>
+          <div style="display:flex;gap:6px;flex:1">
+            <input type="number" id="insEnemyHpCurrent" min="0" step="1" style="width:100%">
+            <input type="number" id="insEnemyHpMax" min="0" step="1" style="width:100%">
+          </div>
+        </div>
+        <div class="row" id="insVisibilityRow" style="display:none;">
+          <label>Visibilidad</label>
+          <button class="btn toggle" id="insVisibilityBtn" style="flex:1">👁️ Visible</button>
+        </div>
+        <div class="row">
+          <button class="btn block filebtn" style="flex:1">🖼️ Imagen
+            <input type="file" id="insImage" accept="image/*">
+          </button>
+        </div>
+        <div class="row"><button class="btn block" id="insClearImage">Quitar imagen</button></div>
+        <button class="btn danger block" id="insDelete" style="margin-top:6px">🗑 Eliminar ficha</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ---- Ventana: Objetos (lista unificada + edición, requisito 7) ---- -->
+  <div class="gm-window hidden" id="winObjetos" data-gmwin="objetos">
+    <div class="gm-window-header" id="winObjetosHeader">
+      <span class="gm-window-title">📦 Objetos</span>
+      <div class="gm-window-header-btns">
+        <button type="button" class="gm-window-btn" data-action="minimize" aria-label="Minimizar">−</button>
+        <button type="button" class="gm-window-btn" data-action="close" aria-label="Cerrar">✕</button>
+      </div>
+    </div>
+    <div class="gm-window-body">
+      <div class="section" id="objectsSection">
+        <h2>Nuevo objeto</h2>
+        <div class="row">
+          <label>Nombre</label>
+          <input type="text" id="objectName" class="wide" placeholder="Nuevo objeto" style="width:100%">
+        </div>
+        <button class="btn block filebtn" style="margin-top:6px">🖼️ Elegir imagen (PNG)
+          <input type="file" id="objectInput" accept="image/png,image/webp,image/gif">
+        </button>
+        <div class="hint" id="objectImageStatus">Ninguna imagen elegida todavía.</div>
+        <button class="btn primary block" id="addObjectBtn" style="margin-top:10px" disabled>+ Añadir objeto</button>
+        <div class="hint">Usa imágenes con fondo transparente para que se integren bien con el mapa (cofres, muebles, trampas, etc). Solo el GM puede agregar, mover, redimensionar u ocultar objetos.</div>
+      </div>
+
+      <div class="section" id="objectsListSection">
+        <h2>Objetos en mesa</h2>
+        <div class="token-list" id="objectList">
+          <div class="empty-msg">Aún no hay objetos.</div>
+        </div>
+      </div>
+
+      <div class="section hidden" id="objectInspector">
+        <h2>Objeto seleccionado <button class="close-x" id="closeObjectInspector">✕</button></h2>
+        <div class="row">
+          <label>Nombre</label>
+          <input type="text" id="objName" class="wide" style="width:100%">
+        </div>
+        <div class="size-control">
+          <div class="size-control-top">
+            <label>Ancho (px)</label>
+            <input type="number" id="objWidth" min="5" step="1">
+            <div class="qty-group">
+              <button type="button" class="qty-btn" id="objWidthMinus">−</button>
+              <button type="button" class="qty-btn" id="objWidthPlus">+</button>
+            </div>
+          </div>
+          <input type="range" class="pb-range" id="objWidthRange" min="5" max="4000" step="1" value="100">
+        </div>
+        <div class="size-control">
+          <div class="size-control-top">
+            <label>Alto (px)</label>
+            <input type="number" id="objHeight" min="5" step="1">
+            <div class="qty-group">
+              <button type="button" class="qty-btn" id="objHeightMinus">−</button>
+              <button type="button" class="qty-btn" id="objHeightPlus">+</button>
+            </div>
+          </div>
+          <input type="range" class="pb-range" id="objHeightRange" min="5" max="4000" step="1" value="100">
+        </div>
+        <div class="row">
+          <label>Mantener proporción</label>
+          <label class="uiverse-checkbox">
+            <input type="checkbox" id="objLockAspect" checked>
+            <span class="box"><span class="tick"></span></span>
+          </label>
+        </div>
+        <div class="row">
+          <label>Visibilidad</label>
+          <button class="btn toggle" id="objVisibilityBtn" style="flex:1">👁️ Visible</button>
+        </div>
+        <button class="btn danger block" id="objDelete" style="margin-top:6px">🗑 Eliminar objeto</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel "Pantalla": lo que el GM muestra a la sala (ver
+       screen.js). Existe para CUALQUIER rol — es justamente lo que
+       ven los jugadores. El botón de cerrar hace cosas distintas
+       según quién lo pulse: el jugador lo cierra solo en su tablero,
+       el GM lo cierra para todos. -->
+  <div class="screen-overlay hidden" id="screenOverlay">
+    <div class="screen-overlay-inner">
+      <button type="button" class="screen-overlay-close" id="screenOverlayClose" aria-label="Cerrar">✕</button>
+      <img class="screen-overlay-img hidden" id="screenOverlayImg" alt="">
+      <div class="screen-overlay-title hidden" id="screenOverlayTitle"></div>
+      <div class="screen-overlay-text hidden" id="screenOverlayText"></div>
+    </div>
+  </div>
+
+  <!-- Player de YouTube del reproductor de música (music.js). Se
+       renderiza fuera de pantalla a propósito: solo importa el audio,
+       nunca se ve el video. Existe para CUALQUIER rol (GM y
+       jugadores) porque todos deben escuchar la misma música, aunque
+       solo el GM tiene los controles (ventana "Música" de arriba). -->
+  <div id="musicPlayerWrap" aria-hidden="true">
+    <div id="musicPlayerContainer"></div>
+  </div>
+
+  <!-- Botón de "activar sonido": los navegadores bloquean el autoplay
+       con audio si la pestaña no tuvo una interacción directa del
+       usuario todavía. Permanece oculto salvo que se detecte ese
+       bloqueo (ver armUnmuteFallback en music.js), y le puede aparecer
+       tanto al GM como a cualquier jugador. -->
+  <button type="button" class="music-unmute-btn hidden" id="musicUnmuteBtn">🔈 Activar música</button>
+
+  <!-- Columna de botones circulares flotantes para ventanas minimizadas
+       (requisito 8): se organizan solas en orden de minimizado. -->
+  <div class="gm-window-dock" id="gmWindowDock"></div>
+
+  <!-- Columna equivalente para las herramientas minimizadas de la
+       vista de jugador (lado izquierdo, ver playerWindowDock.js /
+       playerDrawTool.js). Arquitectura modular: cualquier herramienta
+       nueva del menú de jugador que se pueda minimizar se agrega sola
+       acá, sin tocar este contenedor. -->
+  <div class="player-window-dock" id="playerWindowDock"></div>
+
+  <!-- MAIN VIEWPORT -->
+  <div class="main">
+    <div class="mode-hud">
+      <button class="active" id="modeMove" data-mode="move">✋ Mover</button>
+      <button id="modeRuler" data-mode="ruler">📏 Regla</button>
+      <button id="modeDraw" data-mode="draw">✏️ Dibujar</button>
+    </div>
+    <div id="viewport">
+      <div id="world">
+        <img id="mapImg" src="" style="display:none">
+        <svg id="gridOverlay" width="0" height="0"></svg>
+        <div id="objectLayer"></div>
+        <svg id="drawLayer" width="0" height="0"></svg>
+        <svg id="shapesLayer" width="0" height="0"></svg>
+        <div id="tokenLayer"></div>
+        <svg id="fogLayer" width="0" height="0"></svg>
+        <svg id="rulerLine" width="100%" height="100%" style="width:100%;height:100%;"></svg>
+      </div>
+      <div id="rulerLabel" style="display:none;"></div>
+    </div>
+    <div class="zoom-hud">
+      <button id="zoomOut">−</button>
+      <div class="pct" id="zoomPct">100%</div>
+      <button id="zoomIn">+</button>
+      <button id="zoomReset" title="Restablecer" style="width:auto;padding:0 8px;font-size:11px;">reset</button>
+    </div>
+  </div>
+
+
+  <!-- ============================================================
+       BARRA DE PERSONAJE (vista de jugador)
+       Sustituye a los paneles laterales cuando Store.myRole === 'player'
+       (ver applyRoleUI() en network.js, que agrega la clase
+       "player-mode" a .app). Muestra la ficha propia del jugador
+       (imagen + PG) y da acceso rápido a dados / ocultar / eliminar.
+       Los datos de personaje (imagen, PG) se importan desde un .json
+       exportado en otra herramienta — ver playerBar.js, formato aún
+       provisional/flexible a la espera de la especificación final.
+       ============================================================ -->
+  <div class="player-bar hidden" id="playerBar">
+    <div class="player-bar-portrait" id="playerBarPortrait" title="Doble click para ver detalles"></div>
+    <div class="player-bar-panel" id="playerBarPanel" title="Tocá la barra para ver ocultar / importar / eliminar">
+      <div class="player-bar-info">
+        <div class="player-bar-name" id="playerBarName">Sin personaje</div>
+        <!-- Orbe/barra ornamentada: dos imágenes reales (llena/vacía,
+             ver public/hp-orb/) compuestas en 3 capas — fondo vacío
+             fijo, un "glow" con opacidad = %HP (el brillo del orbe),
+             y una capa recortada con clip-path que revela la franja
+             de gema roja de forma proporcional y con borde nítido.
+             Los porcentajes de recorte se calculan en playerBar.js a
+             partir de la caja medida sobre la imagen fuente. -->
+        <div class="player-bar-hpbar" id="playerBarHpBar">
+          <div class="player-bar-hpbar-empty"></div>
+          <div class="player-bar-hpbar-glow" id="playerBarHpGlow"></div>
+          <div class="player-bar-hpbar-fill" id="playerBarHpFill"></div>
+          <div class="player-bar-hpbar-text" id="playerBarHpText">—</div>
+        </div>
+      </div>
+      <!-- Ocultas por defecto (ver .player-bar-actions en components.css):
+           solo se revelan cuando se toca la barra (.player-bar.expanded),
+           para no competir visualmente con el retrato/orbe. El botón de
+           dados se movió al menú plegable del header (ver playerMenu en
+           board.html, opción "Dados" junto a "Dibujo"). -->
+      <div class="player-bar-actions" id="playerBarActions">
+        <button type="button" class="player-bar-icon-btn" id="playerBarHideBtn" title="Ocultar/mostrar mi ficha" aria-label="Ocultar o mostrar mi ficha">👁️</button>
+        <button type="button" class="player-bar-icon-btn player-bar-import filebtn" id="playerBarImportWrap" title="Importar personaje" aria-label="Importar personaje">
+          📂
+          <input type="file" id="playerCharacterInput" accept="application/json">
+        </button>
+        <button type="button" class="player-bar-icon-btn danger" id="playerBarDeleteBtn" title="Eliminar mi ficha" aria-label="Eliminar mi ficha del tablero">🗑</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       MENÚ LATERAL PLEGABLE (vista de jugador)
+       Se abre debajo del header en la vista de jugador, permitiendo
+       acceso rápido a: Agregar NPC, Abrir ficha, Herramienta de dibujo,
+       Exportar partida e Importar partida. El menú es totalmente
+       modular y responsivo.
+       ============================================================ -->
+  <div class="player-menu-backdrop hidden" id="playerMenuBackdrop"></div>
+  <div class="player-menu hidden" id="playerMenu">
+    <div class="player-menu-header">Menú de Juego</div>
+    <div class="player-menu-list">
+      <button type="button" class="player-menu-item" id="playerMenuAddNpc" data-icon="👹" title="Crear y colocar una nueva ficha NPC">Agregar NPC</button>
+      <button type="button" class="player-menu-item" id="playerMenuOpenCharacter" data-icon="📋" title="Ver la ficha completa de tu personaje">Abrir ficha</button>
+      <div class="player-menu-divider"></div>
+      <button type="button" class="player-menu-item" id="playerMenuDice" data-icon="🎲" title="Abrir el panel de dados">Dados</button>
+      <button type="button" class="player-menu-item" id="playerMenuDrawing" data-icon="🎨" title="Herramienta de dibujo libre">Dibujo</button>
+      <div class="player-menu-divider"></div>
+      <button type="button" class="player-menu-item" id="playerMenuExport" data-icon="💾" title="Exportar estado actual de la partida">Exportar partida</button>
+      <button type="button" class="player-menu-item" id="playerMenuImport" data-icon="📥" title="Restaurar tu personaje desde una partida exportada">Importar partida
+        <input type="file" id="playerMenuImportInput" accept="application/json" style="display:none">
+      </button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       PANEL FLOTANTE: HERRAMIENTA DE DIBUJO (vista de jugador)
+       Se abre desde el menú lateral ("🎨 Dibujo"). Activa el modo
+       dibujo sobre el mapa (mismo lienzo/lógica que usa el GM en
+       viewport.js) con controles propios de color/grosor y un
+       deshacer/borrar acotado a los propios trazos del jugador.
+       ============================================================ -->
+  <div class="player-draw-tool hidden" id="playerDrawTool">
+    <div class="player-draw-tool-header" id="playerDrawToolHeader">
+      <span>🎨 Herramienta de dibujo</span>
+      <div class="player-draw-tool-header-btns">
+        <button type="button" class="close-x" id="playerDrawToolMinimize" aria-label="Minimizar herramienta de dibujo" title="Minimizar">─</button>
+        <button type="button" class="close-x" id="playerDrawToolClose" aria-label="Cerrar herramienta de dibujo">✕</button>
+      </div>
+    </div>
+    <div class="player-draw-tool-body">
+      <div class="row"><button type="button" class="btn block" id="playerDrawModeToggle">✏️ Dibujando (tocá para pausar)</button></div>
+      <div class="row shape-tools">
+        <button class="shape-tool-btn" id="playerShapeToolFreehand" title="Trazo libre">✏️</button>
+        <button class="shape-tool-btn" id="playerShapeToolCircle" title="Círculo">⚪</button>
+        <button class="shape-tool-btn" id="playerShapeToolSquare" title="Cuadrado">⬛</button>
+        <button class="shape-tool-btn" id="playerShapeToolRectangle" title="Rectángulo">▭</button>
+        <button class="shape-tool-btn" id="playerShapeToolTriangle" title="Triángulo">🔺</button>
+      </div>
+      <div class="row">
+        <label>Color</label>
+        <input type="color" id="playerDrawColor" value="#3EEDE7">
+      </div>
+      <div class="row">
+        <label>Grosor (px)</label>
+        <input type="number" id="playerDrawWidth" value="4" min="1" max="30" step="1">
+      </div>
+      <div class="row"><button type="button" class="btn block" id="playerDrawUndo">↺ Deshacer mi último trazo</button></div>
+      <div class="row"><button type="button" class="btn danger block" id="playerDrawClear">🗑 Borrar todos mis trazos</button></div>
+      <div class="hint">Arrastrá sobre el mapa para dibujar o crear una forma. Tocá una forma propia para moverla o ajustarla; el ✕ que aparece sobre ella la elimina. Solo podés editar tus propios trazos y formas, nunca los de otros.</div>
+    </div>
+  </div>
+  <!-- ============================================================
+       PANEL INFERIOR DE DETALLES DE FICHA (vista de jugador)
+       Se despliega cuando se hace doble click en la imagen del personaje
+       ============================================================ -->
+  <div class="character-panel hidden" id="characterPanel">
+    <div class="character-panel-header">
+      <h2 id="charPanelName">Personaje</h2>
+      <div class="char-panel-header-actions">
+        <span class="char-save-status" id="charPanelSaveStatus"></span>
+        <button type="button" class="btn char-save-btn hidden" id="charPanelExport" title="Descarga el .json actualizado de esta ficha para el tablero">Exportar</button>
+        <button type="button" class="btn primary char-save-btn hidden" id="charPanelSave">Guardar</button>
+        <button type="button" class="close-btn" id="charPanelClose" aria-label="Cerrar panel">✕</button>
+      </div>
+    </div>
+    <div class="character-panel-content" id="charPanelContent">
+      <!-- Contenido dinámico -->
+    </div>
+  </div>
+
+</div>
+
+<!-- Three.js se usa únicamente para la animación 3D del panel de
+     dados (ver components/dice/dice3d.js). Se carga vía CDN como
+     módulo ES para no tocar el flujo de build/servidor actual. -->
+<!-- API de YouTube para el reproductor de música del GM (music.js),
+     cargada como <script> estático a propósito: los bloqueadores de
+     anuncios/privacidad (uBlock, Brave Shields, etc.) suelen dejar
+     pasar un <script> de YouTube escrito directo en el HTML, pero
+     bloquean con más frecuencia scripts equivalentes inyectados por
+     JavaScript en tiempo de ejecución.
+     Los onload/onerror dejan constancia de QUÉ falló exactamente: si
+     el archivo ni siquiera se descargó (bloqueo de red/extensión) o
+     si se descargó pero la API nunca terminó de inicializarse. Sin
+     esta distinción, ambos casos se ven igual desde el módulo y solo
+     se puede adivinar. -->
+<script>window.__ytScriptLoaded = false; window.__ytScriptBlocked = false;</script>
+<script src="https://www.youtube.com/iframe_api"
+        onload="window.__ytScriptLoaded = true"
+        onerror="window.__ytScriptBlocked = true"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.1/build/three.module.js"
+  }
+}
+</script>
+<script type="module">
+  import { initBoard } from '/src/pages/board/board.js';
+  initBoard();
+</script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+/* ============================================================
+   global.css - Reset y reglas base compartidas por TODA la app.
+   ============================================================ */
+
+/* ============================================================
+   styles.css — Vulkan Virtual Tabletop
+
+   BACKGROUND
+   #1A1A1A fondo principal · #1E1E1E fondo secundario (sidebar/navbar)
+   #242424 cards y paneles · #2C2C2C superficies elevadas
+   PRIMARY
+   #B81514 botón principal / acento (bordes de paneles, header) · #EE3A2E hover/activo
+   BORDER   #3A3A3A
+   TEXT     #EDEDED principal · #C7C7C7 secundario · #8C8C8C tenue · #5C5C5C deshabilitado
+   STATES   #3DBB72 success · #F0AE3C warning · #D81F38 error · #5F83FF info
+
+   GRADIENTES:
+   Background #1A1A1A → #1E1E1E → #242424 (fondo general del app/viewport)
+   Primary    #B81514 → #EE3A2E            (botón primario, checkbox marcado)
+   Card       #242424 → #1E1E1E            (landing-card, .section)
+   ============================================================ */
+
+*{box-sizing:border-box;}
+html{margin:0;padding:0;height:100%;}
+body{
+  margin:0;padding:0;height:100%;
+  background:var(--gradient-bg);
+  color:var(--text);
+  font-family:'Inter',sans-serif;
+  overflow:hidden;
+  overscroll-behavior:none;
+}
+body.no-select, body.no-select *{
+  user-select:none !important;
+  -webkit-user-select:none !important;
+}
+/* El body original vive fijo (overflow:hidden) porque el tablero es
+   un lienzo de una sola pantalla. Las páginas nuevas que no son el
+   tablero (login/register/dashboard/perfil/...) usan esta clase para
+   permitir scroll normal del documento sin tocar el comportamiento
+   por defecto que sigue usando board.html. Antes esto solo liberaba
+   el <body>, pero el <html> seguía con overflow:hidden fijo y
+   bloqueaba el scroll igual — por eso ya no se fija overflow en el
+   <html>, solo en el <body>. */
+body.page-scroll{ overflow:auto; height:auto; min-height:100%; }
+button{font-family:'Inter',sans-serif;cursor:pointer;}
+input,select{font-family:'Inter',sans-serif;}
+.hidden{display:none !important;}
+

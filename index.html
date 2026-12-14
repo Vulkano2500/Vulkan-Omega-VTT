@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <title>Vulkan · El comienzo de tu historia</title>
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="stylesheet" href="/src/styles/variables.css">
+  <link rel="stylesheet" href="/src/styles/access.css">
+  <script type="module" src="/src/access.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+  <header class="brand-bar">
+    <a href="/" class="brand" aria-label="Vulkan, inicio"><img src="/vulkan-icon.png" alt="" width="44" height="44"><span>VULKAN<small>VIRTUAL TABLETOP</small></span></a>
+    <span class="private-label">Nuestro lugar de encuentro</span>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="access-layout" id="access-view">
+      <section class="intro" aria-labelledby="intro-title">
+        <p class="eyebrow">Una mesa. Mil historias.</p>
+        <h1 id="intro-title">Toda aventura <br>comienza con <br><em>una chispa.</em></h1>
+        <p class="intro-copy">Un refugio para tus personajes y las historias que construimos juntos.</p>
+        <div class="ember-rule" aria-hidden="true"></div>
+        <p class="small">Tu grupo. Tu mundo. Vulkan.</p>
+      </section>
+      <section class="glass access-card" aria-labelledby="form-title">
+        <p class="eyebrow" id="form-eyebrow">Bienvenido de vuelta</p>
+        <h2 id="form-title">Entra en Vulkan</h2>
+        <p class="muted" id="form-description">La próxima historia te espera.</p>
+        <form id="access-form">
+          <div id="username-field" class="field">
+            <label for="username">Usuario</label>
+            <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" pattern="[a-zA-Z0-9_]{3,32}" required aria-describedby="username-hint">
+            <small id="username-hint">3–32 letras sin tildes, números o guiones bajos.</small>
+          </div>
+          <div class="field">
+            <label for="password">Contraseña</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required aria-describedby="password-hint">
+            <small id="password-hint" hidden>Entre 12 y 128 caracteres. Puedes usar una frase.</small>
+          </div>
+          <div class="field" id="confirmation-field" hidden>
+            <label for="confirmation">Repite la contraseña</label>
+            <input id="confirmation" name="confirmation" type="password" autocomplete="new-password" maxlength="256">
+          </div>
+          <label class="check"><input type="checkbox" id="show-password"> Mostrar contraseña</label>
+          <button class="primary full" id="submit-access" type="submit" disabled>Conectando…</button>
+        </form>
+        <p id="access-message" role="status" aria-live="polite" class="message"></p>
+        <button id="back-login" class="text-button" hidden>Volver al acceso</button>
+        <details id="help-access"><summary>¿Necesitas acceso o una nueva contraseña?</summary><p>Pide al administrador un enlace privado. No necesitas correo. El enlace dura una hora y se utiliza una sola vez.</p></details>
+        <button id="retry" class="secondary full" hidden>Reintentar conexión</button>
+      </section>
+    </div>
+
+    <section id="account-view" class="account-layout" hidden aria-labelledby="account-title">
+      <div class="section-heading"><div><p class="eyebrow">Tu cuenta</p><h1 id="account-title">Bienvenido a Vulkan</h1></div><button id="logout" class="secondary">Cerrar sesión</button></div>
+      <div class="glass welcome"><div><p class="eyebrow">El fuego sigue encendido</p><h2 id="welcome-user"></h2><p>Tu acceso está listo. Las campañas y los personajes llegarán en la siguiente etapa.</p></div><span class="status-pill" id="role-label"></span></div>
+      <p id="account-message" role="status" aria-live="polite" class="message"></p>
+      <section id="admin-panel" hidden aria-labelledby="admin-title">
+        <div class="section-heading"><div><p class="eyebrow">Administración</p><h2 id="admin-title">Invita a tu grupo</h2></div><button id="refresh-admin" class="secondary">Actualizar</button></div>
+        <div class="admin-grid">
+          <section class="glass admin-card"><h3>Un lugar junto al fuego</h3><p class="muted">Crea un enlace para cada amigo y envíaselo en privado.</p>
+            <form id="invite-form"><label for="invite-label">¿Para quién es?</label><input id="invite-label" name="label" maxlength="80" placeholder="Nombre o referencia" required><button class="primary full">Crear invitación · 1 hora</button></form>
+          </section>
+          <section class="glass admin-card"><h3>Recuperar una cuenta</h3><p class="muted">Confirma primero la identidad de tu amigo fuera de Vulkan.</p>
+            <form id="recover-form"><label for="recover-user">Cuenta</label><select id="recover-user" required></select><label class="check"><input id="identity-confirmed" type="checkbox" required> He confirmado su identidad.</label><button class="secondary full">Crear enlace de recuperación</button></form>
+          </section>
+        </div>
+        <section id="created-link" class="glass link-result" hidden aria-labelledby="link-title"><h3 id="link-title">Enlace preparado</h3><p id="link-expiry"></p><label for="link-output">Cópialo y envíalo en privado. Solo se muestra ahora.</label><div class="copy-row"><input id="link-output" readonly><button id="copy-link" class="secondary">Copiar</button></div><button id="hide-link" class="text-button">Ocultar enlace</button></section>
+        <section class="glass links-panel" aria-labelledby="links-title"><h3 id="links-title">Enlaces recientes</h3><p class="muted">Abrir un enlace no lo consume. Puedes cancelar los que siguen disponibles.</p><ul id="links-list" class="links-list"></ul><p id="links-empty">Todavía no hay invitaciones.</p></section>
+      </section>
+    </section>
+  </main>
+  <footer>Vulkan Omega <span aria-hidden="true">·</span> Etapa 1 — Sentando bases</footer>
+  <dialog id="idle-dialog" aria-labelledby="idle-title" aria-describedby="idle-description">
+    <p class="eyebrow">¿Sigues por aquí?</p><h2 id="idle-title">Tu sesión está por terminar</h2><p id="idle-description">Llevas un tiempo sin interactuar. Continúa para mantener tu acceso.</p><p id="idle-countdown" class="countdown"></p><p id="idle-message" role="status"></p><div class="dialog-actions"><button id="idle-logout" class="secondary">Cerrar sesión</button><button id="keep-alive" class="primary" autofocus>Continuar conectado</button></div>
+  </dialog>
+</body>
+</html>

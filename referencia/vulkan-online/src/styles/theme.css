@@ -1,0 +1,21 @@
+/* ============================================================
+   theme.css — Capa de tema (tipografías, jerarquía visual).
+   Los colores en sí viven en variables.css; aquí solo se decide
+   cómo se usan (qué fuente, qué peso) para mantener theme.css
+   como el único lugar a tocar si algún día se cambia de fuente o
+   se añade un tema alternativo (ej. modo claro).
+
+   Las fuentes (New Rocker/Inter/JetBrains Mono) se siguen cargando
+   por CDN de Google Fonts desde el <head> de cada página (index.html,
+   board.html). Autohospedarlas en src/assets/fonts/ queda como
+   mejora futura de rendimiento, no requerida por esta migración.
+
+   New Rocker es una fuente decorativa (estilo "rock/metal"): se usa
+   solo para títulos y texto de marca (h1/h2/h3/.display), nunca para
+   texto corrido, botones ni inputs — ahí se sigue usando Inter, más
+   legible en tamaños pequeños.
+   ============================================================ */
+
+h1, h2, h3, .display { font-family: 'New Rocker', cursive; letter-spacing: 0.02em; }
+body, button, input, select { font-family: 'Inter', sans-serif; }
+.mono, .dice-log-entry, code { font-family: 'JetBrains Mono', monospace; }

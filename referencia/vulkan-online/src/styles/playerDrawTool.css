@@ -1,0 +1,135 @@
+/* ============================================================
+   playerDrawTool.css — Panel flotante de dibujo (vista de jugador)
+
+   Reutiliza las clases base .row/.btn/.hint (components.css) para
+   los controles internos; acá solo se define el contenedor
+   flotante, el header y la animación de apertura, en la misma
+   línea visual que playerMenu.css.
+   ============================================================ */
+
+.player-draw-tool {
+  position: fixed;
+  top: calc(var(--header-height, 80px) + 12px);
+  right: 14px;
+  /* Lado derecho del tablero (igual que la columna de herramientas
+     del GM): la info de sala vive en el lado izquierdo (ver
+     .room-info-widget en components.css), así que este panel nunca
+     se le superpone. Por encima de la barra inferior del jugador
+     (z-index 48, ver .player-bar en components.css) para no quedar
+     tapada por ella, pero por debajo del menú de jugador (z-index 56)
+     y su backdrop (z-index 54), para que el menú abierto siempre
+     quede encima (nunca al revés). */
+  z-index: 53;
+
+  width: 220px;
+
+  background: linear-gradient(135deg, var(--dark-2), var(--elevated));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5),
+              0 0 1px rgba(var(--accent-rgb), 0.3);
+
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-8px) scale(0.95);
+  transition: opacity 0.2s var(--ease), visibility 0.2s var(--ease), transform 0.2s var(--ease);
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.player-draw-tool.open {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.player-draw-tool.minimized {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-8px) scale(0.95);
+}
+
+.player-draw-tool.dragging {
+  transition: none;
+  cursor: grabbing;
+}
+
+.player-draw-tool.hidden {
+  display: none !important;
+}
+
+.player-draw-tool-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(var(--accent-rgb), 0.08);
+
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-bright);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.player-draw-tool-header-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* El ícono circular que reemplaza a la ventana al minimizarla ahora
+   vive en la columna genérica de herramientas minimizadas del
+   jugador — ver .player-window-dock / .player-window-min-btn en
+   components.css y playerWindowDock.js. */
+
+.player-draw-tool-body {
+  padding: 12px;
+}
+
+.player-draw-tool-body .row {
+  margin-bottom: 10px;
+}
+
+.player-draw-tool-body .row:last-of-type {
+  margin-bottom: 0;
+}
+
+.player-draw-tool-body .hint {
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--text-dim);
+  line-height: 1.4;
+}
+
+#playerDrawModeToggle.active {
+  border-color: var(--accent-bright);
+  color: var(--accent-bright);
+  background: rgba(var(--accent-rgb), 0.12);
+}
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+
+@media (max-width: 768px) {
+  .player-draw-tool {
+    right: 8px;
+    width: 200px;
+  }
+}
+
+@media (max-width: 480px) {
+  .player-draw-tool {
+    left: 4px;
+    right: 4px;
+    top: calc(var(--header-height, 80px) + 52px);
+    width: auto;
+  }
+}

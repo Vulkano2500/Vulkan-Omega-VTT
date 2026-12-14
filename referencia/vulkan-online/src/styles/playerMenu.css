@@ -1,0 +1,161 @@
+/* ============================================================
+   playerMenu.css — Menú lateral plegable (vista de jugador)
+
+   El botón que abre este menú (#playerMenuToggle) vive dentro del
+   header (ver .header-player-menu-btn en components.css), igual que
+   el del GM, para no flotar sobre el tablero. Este archivo define
+   la capa visual del panel lateral en sí (#playerMenu) y su
+   backdrop.
+
+   Mismo lenguaje visual que el resto de paneles flotantes de la
+   vista de jugador (ver playerDrawTool.css, room-info-widget en
+   components.css): fondo --panel/--dark-2, borde --accent, radius
+   var(--radius), sombra var(--shadow).
+   ============================================================ */
+
+/* ---- Backdrop (cierra el menú al tocar fuera, principalmente móvil) ---- */
+.player-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 54;
+
+  background: rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .25s var(--ease), visibility .25s var(--ease);
+}
+
+.player-menu-backdrop.visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.player-menu-backdrop.hidden {
+  display: none !important;
+}
+
+/* ---- Panel lateral plegable ---- */
+.player-menu {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 56;
+
+  width: 260px;
+  max-width: 82vw;
+
+  display: flex;
+  flex-direction: column;
+
+  background: linear-gradient(180deg, var(--dark), var(--dark-2));
+  border-left: 1px solid var(--accent);
+  box-shadow: var(--shadow);
+
+  transform: translateX(100%);
+  transition: transform .3s var(--ease);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.player-menu.open {
+  transform: translateX(0);
+}
+
+.player-menu.hidden {
+  display: none !important;
+}
+
+.player-menu-header {
+  /* padding-top deja el título debajo del header real (el botón que
+     abre este menú vive ahora dentro del header, ver
+     .header-player-menu-btn en components.css, así que ya no hace
+     falta reservar hueco aparte para un botón flotante). */
+  padding: 18px 16px 12px 16px;
+  padding-top: calc(var(--header-height, 56px) + 12px);
+
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  color: var(--accent-bright);
+  border-bottom: 1px solid var(--border);
+}
+
+.player-menu-list {
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 4px;
+}
+
+.player-menu-divider {
+  height: 1px;
+  margin: 6px 8px;
+  background: var(--border);
+}
+
+/* ---- Ítem de menú ----
+   El ícono se define vía data-icon en el HTML y se inyecta con
+   ::before, para no depender de markup adicional por opción y
+   facilitar agregar nuevas herramientas en el futuro. */
+.player-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  width: 100%;
+  padding: 10px 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+
+  transition: background .2s var(--ease), border-color .2s var(--ease), color .2s var(--ease);
+}
+
+.player-menu-item::before {
+  content: attr(data-icon);
+  font-size: 16px;
+  line-height: 1;
+  flex: none;
+}
+
+.player-menu-item:hover {
+  background: rgba(var(--accent-rgb), 0.12);
+  border-color: var(--accent);
+  color: var(--accent-bright);
+}
+
+.player-menu-item.disabled,
+.player-menu-item:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* El botón "Importar partida" contiene un <input type="file"> oculto;
+   evitamos que el layout del botón se vea afectado por su input hijo. */
+.player-menu-item input[type="file"] {
+  display: none;
+}
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width: 768px) {
+  .player-menu {
+    width: 240px;
+  }
+}
+
+@media (max-width: 480px) {
+  .player-menu {
+    width: 82vw;
+  }
+}

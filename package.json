@@ -1,0 +1,27 @@
+{
+  "name": "vulkan-omega",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Vulkan — etapa 1: cuentas y acceso sin correo",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "server": "node --env-file=.env server.js",
+    "build": "vite build",
+    "start": "node --env-file=.env server.js",
+    "test": "node --test tests/*.test.js",
+    "test:integration": "node --env-file=.env.test --test tests/access.integration.js",
+    "admin:create": "node --env-file=.env scripts/admin.js create",
+    "admin:recover": "node --env-file=.env scripts/admin.js recover",
+    "auth:cleanup": "node --env-file=.env scripts/cleanup.js"
+  },
+  "dependencies": {
+    "connect-pg-simple": "10.0.0",
+    "express": "5.3.0",
+    "express-session": "1.19.0",
+    "passport": "0.7.0",
+    "passport-local": "1.0.0",
+    "pg": "8.23.1"
+  },
+  "devDependencies": { "vite": "8.4.2" }
+}

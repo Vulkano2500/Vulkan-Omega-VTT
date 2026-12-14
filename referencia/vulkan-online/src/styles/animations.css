@@ -1,0 +1,19 @@
+/* ============================================================
+   animations.css — Keyframes y transiciones compartidas.
+   El styles.css original no definía @keyframes propios (las
+   transiciones estaban inline por selector, ver components.css);
+   este archivo queda listo para alojar cualquier animación nueva
+   (toasts, spinners, modales) sin volver a tocar components.css.
+   ============================================================ */
+
+@keyframes vulkan-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes vulkan-spin {
+  to { transform: rotate(360deg); }
+}
+
+.fade-in { animation: vulkan-fade-in 0.15s ease-out; }
+.spinner { animation: vulkan-spin 0.8s linear infinite; }
