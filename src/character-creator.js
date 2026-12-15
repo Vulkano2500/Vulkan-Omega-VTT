@@ -12,11 +12,11 @@ export function createCharacterWizard(parent,{ user,onCreate }) {
   const initial = defaults(fields,user.username); const controls = new Map(); const calculated = new Map();
   let current = 0; let visited = 0; let busy = false;
   const form = element('form',undefined,'character-creator'); form.noValidate = true; parent.append(form);
-  const progress = element('ol',undefined,'creator-progress'); progress.setAttribute('aria-label','Pasos para crear tu personaje'); form.append(progress);
+  const progress = element('nav',undefined,'creator-progress'); progress.setAttribute('aria-label','Pasos para crear tu personaje'); form.append(progress);
   const pages = CREATOR_STEPS.map((name,index) => {
     const page = element('section',undefined,`creator-page creator-page-${index+1}`); page.dataset.step = index; page.hidden = index !== 0;
     const title = element('h3',`${index < 3 ? 'Hoja '+(index+1) : 'Revisión final'} · ${name}`,'creator-page-title'); title.tabIndex = -1; page.append(title); form.append(page);
-    const item = element('li'); const target = element('button',undefined,'creator-step'); target.type='button';
+    const item = element('div',undefined,'creator-step-item'); const target = element('button',undefined,'creator-step'); target.type='button';
     target.append(element('span',String(index+1),'step-number'),element('span',name)); target.addEventListener('click',()=>go(index)); item.append(target); progress.append(item);
     return page;
   });
@@ -62,9 +62,11 @@ export function createCharacterWizard(parent,{ user,onCreate }) {
 
   // Hoja 1: cabecera, atributos/competencias a la izquierda, combate/equipo
   // en el centro, personalidad/rasgos a la derecha, como la referencia.
-  const firstHeader=group(pages[0],'paper-header'); const nameBox=box(firstHeader,'VULKAN · Personaje','paper-name'); field(nameBox,'char_name','Nombre del personaje');
-  const identity=group(firstHeader,'paper-header-fields'); const classLevel=group(identity,'paper-class-level'); field(classLevel,'class_level','Clase y especialización'); field(classLevel,'level','Nivel');
-  for (const key of ['background','player_name','race','alignment','xp']) field(identity,key);
+  const firstHeader=box(pages[0],'VULKAN · Identidad','paper-identity-header');
+  const primary=group(firstHeader,'paper-primary-identity');
+  field(primary,'char_name','Nombre del personaje'); field(primary,'race','Raza'); field(primary,'class_level','Clase y especialización'); field(primary,'level','Nivel');
+  const secondary=group(firstHeader,'paper-secondary-identity');
+  for (const key of ['background','player_name','alignment','xp']) field(secondary,key);
   const firstBody=group(pages[0],'paper-first-body'); const left=group(firstBody,'paper-left'); const rail=group(left,'ability-rail');
   for (const key of PAPER_GROUPS.abilities) {
     const input=field(rail,key); const wrapper=input.closest('.sheet-field'); wrapper.classList.add('ability-field');

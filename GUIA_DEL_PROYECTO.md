@@ -3,8 +3,8 @@
 ## Estado de la entrega
 
 **15 de diciembre de 2026 · Etapa 1 validada por el usuario. Funcionalidad de la
-etapa 2 validada por el usuario en local y Vercel. Entrega 0.2.2
-«Creador de tres hojas y revisión final», pendiente de sus pruebas.**
+etapa 2 validada por el usuario en local y Vercel. Corrección 0.2.3
+«Restaurar estilos y alinear el creador», pendiente de sus pruebas.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -22,9 +22,9 @@ compiló, ejecutó pruebas, aplicó SQL ni modificó GitHub, Vercel o Supabase.
 Las instrucciones son para que tú las ejecutes. No se inicia la etapa 3.
 
 Las especificaciones aprobadas siguen siendo los seis documentos v2.3 incluidos.
-La versión 0.2.2 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.2.3 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para esta entrega lee «0.2.2: aplicar el creador de tres hojas», al final. No repitas el SQL.**
+**Para esta corrección lee «0.2.3: restaurar estilos y alinear el creador», al final. No repitas el SQL.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -349,6 +349,7 @@ commit real. No sustituyas un `.env` local con ejemplos de una entrega.
 | 0.2.0 — Etapa 2 | 2026-12-14 | Etapa 1 validada, cuentas y rol vulkan_app existentes | `feat: Campañas y personajes persistentes` | Mesas, membresías por aceptación, archivo/reactivación, transferencia de GM, fichas, notas privadas, biblioteca, revisiones, versiones y reintentos | Funcionalidad validada por el usuario el 2026-12-15; presentación corregida en 0.2.1 |
 | 0.2.1 — Interfaz de escritorio | 2026-12-15 | 0.2.0 y SQL 002 ya aplicado | `fix: Navegación de escritorio y ficha por pestañas` | Header con navegación y menú de usuario, búsqueda autorizada, diseño ancho con panel lateral, ficha por pestañas y competencias compactas | Pendiente de las pruebas del usuario |
 | 0.2.2 — Creador de tres hojas | 2026-12-15 | 0.2.0 o 0.2.1 y SQL 002 ya aplicado | `feat: Creador de tres hojas con revisión final` | Creación guiada, distribución de la referencia, atributos con modificador grande y óvalo, ataques y conjuros por nivel, creación final con notas privadas | Pendiente de las pruebas del usuario; incluye la interfaz 0.2.1 |
+| 0.2.3 — Corregir carga y layout | 2026-12-15 | Código 0.2.2 instalado | `fix: Restaurar estilos y alinear el creador` | Recupera CSS ausentes, estilos como dependencias de Vite, cuatro pasos horizontales sin lista duplicada, cabecera con nombre/raza/clase/nivel alineados | Pendiente del usuario; revisión estática y ZIP preparados |
 
 **Commits reales:** el usuario gestiona GitHub; sus hashes no se han consultado ni
 se inventan en esta guía. Registra aquí el hash real después de confirmar cada entrega.
@@ -885,3 +886,101 @@ Los tests nuevos comprueban asignación completa de campos, preparación por fil
 20 → +5, valores anteriores y validación de nuevos datos. La revisión del código
 fue estática. No se ejecutó la aplicación ni se verificó visualmente en navegador
 durante esta entrega: esas comprobaciones siguen a cargo del usuario.
+
+## 0.2.3: restaurar estilos y alinear el creador
+
+Las capturas recibidas mostraban la lista nativa numerada además de los números
+de los botones, campos de ancho completo apilados, título de accesibilidad visible
+y ausencia de los recuadros de atributos. La lectura de la carpeta del proyecto
+confirmó que `index.html` referenciaba `src/styles/desktop.css` y
+`src/styles/creator.css`, pero esos archivos no estaban presentes. No se atribuye
+la causa de esa ausencia a una acción concreta: el ZIP anterior contenía las rutas,
+pero la copia observada del proyecto carecía de ambos CSS.
+
+Esta entrega restaura esos archivos en su carpeta correcta y cambia la entrada
+de estilos a importaciones estáticas desde `src/access.js`, en este orden:
+variables, acceso, workspace, desktop y creador. Se retiran los enlaces CSS
+duplicados del HTML. Las importaciones pasan a formar parte del grafo de módulos
+de Vite, evitando depender de URLs de estilos ausentes que dejen el formulario
+sin su distribución. No se añade una biblioteca ni un cargador manual de estilos.
+Referencia: [importación de CSS con Vite](https://vite.dev/guide/features.html#css).
+
+La estructura corregida es:
+
+- Header de escritorio con navegación y controles de usuario en línea; se aplica de nuevo el ancho completo y se oculta visualmente el título destinado a lectores de pantalla.
+- Cuatro pasos de tamaño uniforme en una fila de escritorio. Se cambia la lista ordenada por navegación, con una sola numeración visible dentro de los botones. En móvil se reorganizan en dos columnas.
+- Cabecera de hoja 1: **Nombre del personaje | Raza | Clase y especialización | Nivel** en una misma fila. Trasfondo, jugador, alineamiento y experiencia en la siguiente fila, con cuatro columnas. En móvil se adapta sin mantener campos demasiado estrechos.
+- Cuerpo de hoja 1: atributos verticales y competencias a la izquierda, combate/equipo en el centro y personalidad/rasgos a la derecha, según las referencias del usuario.
+- Hoja 2: apariencia/historia en el bloque izquierdo y aliados/símbolo, rasgos adicionales y tesoro en el derecho.
+- Hoja 3: niveles 0–2, 3–5 y 6–9 en sus tres columnas.
+- Los atributos recuperan recuadro alto, modificador grande y en negrita y óvalo inferior para el valor base.
+
+Se conserva el flujo de tres hojas y resumen, los borradores al retroceder,
+validaciones y creación al final. No cambian servidor, tablas, permisos ni datos.
+
+## 0.2.3: aplicar y comprobar la copia
+
+Base necesaria: el código 0.2.2 ya instalado. Este ZIP contiene nueve archivos:
+
+```text
+index.html
+src/access.js
+src/character-creator.js
+src/styles/desktop.css
+src/styles/creator.css
+tests/style-assets.test.js
+package.json
+package-lock.json
+GUIA_DEL_PROYECTO.md
+```
+
+1. Guarda tu commit actual.
+2. Superpón `Vulkan_Omega_0.2.3_Correccion_layout.zip` sobre la raíz donde está package.json, conservando las carpetas. No copies los CSS a la raíz ni a `src/`: deben quedar en `src/styles/`.
+3. No ejecutes SQL ni cambies variables de Supabase/Vercel. No hay dependencias nuevas ni archivos que retirar del proyecto.
+4. Antes de compilar, comprueba en tu terminal:
+
+```text
+ls -l src/styles/desktop.css src/styles/creator.css
+```
+
+Ambos deben aparecer con contenido. Si falta alguno, la extracción está incompleta;
+no subas solo el HTML o JavaScript para intentar continuar.
+
+5. Ejecuta tú:
+
+```text
+npm test
+npm run build
+```
+
+La nueva prueba `tests/style-assets.test.js` verifica presencia, contenido e
+importación de los cinco CSS obligatorios. No arranca un servidor ni sustituye
+la revisión visual. Las importaciones también hacen que el módulo del cliente
+dependa de esos archivos durante la compilación. El asistente no ejecutó esas
+pruebas ni compiló durante esta entrega.
+
+6. Reinicia Vite y vuelve a abrir el creador. En Vercel espera a Ready después del push y recarga la dirección estable para recibir la versión nueva.
+
+Commit sugerido, desde la raíz y compatible con Fish:
+
+```text
+git add index.html src/access.js src/character-creator.js src/styles/desktop.css src/styles/creator.css tests/style-assets.test.js package.json package-lock.json GUIA_DEL_PROYECTO.md
+git diff --cached --stat
+git commit -m "fix: Restaurar estilos y alinear el creador"
+git push origin main
+```
+
+## 0.2.3: aceptación visual a cargo del usuario
+
+Comprueba en escritorio (por ejemplo 1366 px):
+
+1. No aparece «Tu espacio en Vulkan» como un encabezado grande ni hay una segunda numeración fuera de los botones.
+2. Los cuatro pasos están alineados horizontalmente y tienen la misma altura.
+3. Nombre, raza, clase y nivel comparten fila; nivel usa un campo corto.
+4. El cuerpo muestra las tres columnas de la hoja 1 y los seis atributos verticales, con 20 en el óvalo y +5 grande en el recuadro al escribir ese valor.
+5. Las hojas 2 y 3 mantienen las posiciones descritas y se puede avanzar, retroceder y crear tras el resumen sin pérdida de datos.
+6. Header y menú de usuario no se superponen; en móvil se reorganizan y el documento no requiere desplazamiento horizontal.
+
+La distribución está escrita y las rutas de los archivos del ZIP se inspeccionaron.
+No se afirma una comprobación visual en navegador ni una compilación realizada
+por el asistente. El resultado de tus pruebas se anotará al recibirlo.

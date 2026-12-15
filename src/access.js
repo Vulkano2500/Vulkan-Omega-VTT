@@ -1,3 +1,8 @@
+import './styles/variables.css';
+import './styles/access.css';
+import './styles/workspace.css';
+import './styles/desktop.css';
+import './styles/creator.css';
 import { createWorkspace } from './game.js';
 const $ = id => document.getElementById(id);
 const fragment = new URLSearchParams(location.hash.slice(1));
