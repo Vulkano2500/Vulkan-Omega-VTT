@@ -1,6 +1,6 @@
 {
   "name": "vulkan-omega",
-  "version": "0.2.4",
+  "version": "0.3.0",
   "private": true,
   "description": "Vulkan — campañas, personajes y acceso privado",
   "engines": {
@@ -16,7 +16,8 @@
     "test:game": "node --env-file=.env.test --test tests/game.integration.js",
     "admin:create": "node --env-file=.env scripts/admin.js create",
     "admin:recover": "node --env-file=.env scripts/admin.js recover",
-    "auth:cleanup": "node --env-file=.env scripts/cleanup.js"
+    "auth:cleanup": "node --env-file=.env scripts/cleanup.js",
+    "test:encounters": "node --env-file=.env.test --test tests/encounters.integration.js"
   },
   "dependencies": {
     "connect-pg-simple": "10.0.0",

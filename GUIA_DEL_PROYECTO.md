@@ -2,9 +2,8 @@
 
 ## Estado de la entrega
 
-**15 de diciembre de 2026 · Etapas 1 y 2 funcionales validadas por el usuario.
-Distribución 0.2.3 aprobada visualmente por el usuario. Entrega 0.2.4
-«Ataques ampliables y retratos recortados», pendiente de sus pruebas.**
+**15 de diciembre de 2026 · Etapas 1 y 2 y entrega 0.2.4 validadas por el usuario.
+Etapa 3 / versión 0.3.0 «Encuentros, pausa y reconexión», escrita y pendiente de sus pruebas.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -17,16 +16,16 @@ El usuario confirmó las pruebas de la etapa 2, el commit y el funcionamiento en
 Vercel. Solicitó corregir su presentación antes de continuar: escritorio demasiado
 centrado, bienvenida sobredimensionada, ausencia de navegación superior y ficha
 con demasiado desplazamiento. La distribución 0.2.3 recibió su aprobación visual;
-los nuevos controles de 0.2.4 quedan pendientes de validación.
+los controles de 0.2.4 fueron después validados por el usuario, que confirmó que todo funciona.
 El asistente solo leyó fuentes, editó archivos y preparó el ZIP: no instaló paquetes,
 compiló, ejecutó pruebas, aplicó SQL ni modificó GitHub, Vercel o Supabase.
-Las instrucciones son para que tú las ejecutes. No se inicia la etapa 3.
+Las instrucciones son para que tú las ejecutes. Ahora se entrega la etapa 3 para validación.
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
-Esta guía registra el adelanto del retrato solicitado ahora; este ZIP no vuelve a incluirlos.
-La versión 0.2.4 identifica el código; no reemplaza la versión documental 2.3.
+Esta guía conserva el adelanto del retrato de 0.2.4 y documenta ahora la etapa 3; este ZIP no vuelve a incluir esos seis documentos.
+La versión 0.3.0 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para esta entrega lee «0.2.4: ataques ampliables y retratos recortados», al final. Esta vez SÍ hay SQL nuevo, bucket privado, variables nuevas y una dependencia. No repitas 001 ni 002.**
+**Para aplicar esta entrega lee «0.3.0: etapa 3 — encuentros, pausa y reconexión», al final. Aplica únicamente el SQL nuevo 004. No necesitas otros buckets, claves ni dependencias nuevas.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -1154,3 +1153,210 @@ git push origin main
   [claves secretas solo en servidor](https://supabase.com/docs/guides/getting-started/api-keys),
   [Sharp 0.35.6](https://sharp.pixelplumbing.com/changelog/v0.35.6/)
   e [instalación de Sharp](https://sharp.pixelplumbing.com/install/).
+
+
+## 0.3.0: etapa 3 — encuentros, pausa y reconexión
+
+### Validación anterior y alcance
+
+El usuario confirmó que **0.2.4 funciona correctamente** después de configurar SQL,
+Storage, URL y clave de servidor. Se registra como validada **por el usuario**,
+incluyendo los ataques ampliables y los retratos recortados. El asistente no ejecutó
+esas pruebas. Las instrucciones y pendientes históricos anteriores se conservan como
+registro de cada entrega; el estado vigente es el de esta sección y la cabecera.
+
+Se mantienen las mejoras de interfaz aprobadas: navegación de escritorio y menú de
+usuario, distribución ancha, creador de tres hojas y resumen, atributos con modificador
+grande y valor en óvalo, filas compactas, ataques ampliables y retratos con recorte.
+No se reemplazan estos componentes por otra interfaz. Se añaden controles de encuentro
+con la misma paleta de fuego, superficies oscuras y bordes cálidos. Ponytail y Make
+Interfaces Feel Better guían los cambios sobre el JavaScript y CSS existentes.
+
+Esta etapa implementa encuentros y presencia. La sala narrativa completa, sus fondos y
+presentaciones, chat, dados y tablero continúan en las etapas 4 y 5. No se presentan
+como funciones ya construidas. Las notas privadas actuales sí siguen disponibles.
+
+### Comportamiento entregado
+
+- Cada campaña dispone de **Encuentro de campaña**. El GM inicia con título opcional;
+  el servidor asigna número consecutivo y fecha/hora. Solo hay uno abierto por campaña.
+- Máximo de **tres encuentros abiertos en toda la instalación**. La reserva es atómica,
+  con bloqueo transaccional e índices únicos adicionales. Una cuarta campaña puede
+  seguir consultándose y preparándose, pero no iniciar otro encuentro.
+- Pausar, salir, cerrar el navegador o vencer el acceso **conserva la plaza**. Finalizar
+  la libera y conserva personajes, notas, retratos y datos de campaña. El guardado sigue
+  siendo continuo; Finalizar no actúa como botón de guardar ficha.
+- El GM puede pausar inmediatamente. Reanudar requiere una acción explícita del GM,
+  conectado al encuentro desde esa pestaña. Volver o recargar no reanuda una pausa.
+- «Entrar al encuentro» incorpora la conexión de esta pestaña. Una barra compacta permite
+  volver a la campaña o salir mientras consultas personajes. Salir del encuentro no
+  cierra la cuenta ni abandona la campaña. Cada pestaña puede estar en un encuentro;
+  para participar en varias campañas usa pestañas distintas.
+- La presencia agrupa las pestañas/dispositivos por persona. **Otra conexión válida del
+  mismo GM evita la pausa por ausencia.** Un jugador o un admin ajeno no sustituye al GM.
+- Si se pierde la última conexión válida del GM se abre un margen de **60 segundos**.
+  Al vencer se aplica la pausa por ausencia. Se vuelve a comprobar cuenta activa,
+  membresía y sesión de acceso, no solo el ID enviado por el navegador.
+- Durante la pausa se consultan fichas y se editan notas privadas. El guardado de ficha,
+  PG, recursos, equipo y cambio de retrato vinculado queda bloqueado en el servidor,
+  también para el GM. La interfaz conserva los campos sin guardar y permite acceder
+  a Notas privadas. No se añade un bloqueo al personaje privado sin campaña ni a otras
+  campañas que estén activas. Publicar escenas y tirar dados deberán usar la misma
+  regla cuando esas funciones se implementen.
+- Los cambios de raza/clase/nivel aprobados por el GM y las incorporaciones nuevas no
+  se aplican durante pausa. La gestión de miembros, cancelación de solicitudes, retirada
+  y duplicación de fichas propias conserva sus permisos anteriores.
+- Al transferir la dirección, el encuentro queda pausado para que el nuevo GM entre y
+  reanude. Una campaña con encuentro abierto debe finalizarlo antes de archivarse.
+- El historial conserva número, título e inicio/cierre, con carga progresiva de 20
+  encuentros. No se borra ni se reinicia al abrir otro. La próxima sesión recibe otro ID
+  y número; una conexión antigua no se incorpora silenciosamente al encuentro nuevo.
+- En Configuración de cuenta, el administrador ve solo los datos necesarios de las plazas
+  abiertas y puede finalizar un encuentro olvidado. No obtiene fichas, notas ni contenido
+  de campañas ajenas por ese permiso técnico.
+- Iniciar, pausar, reanudar, finalizar y el cierre administrativo reutilizan las operaciones
+  idempotentes existentes. Un reintento confirmado devuelve la misma operación. Las
+  señales de presencia usan una secuencia creciente para ignorar mensajes antiguos y
+  no generan un recibo permanente por cada señal.
+
+### Presencia y reconexión: precisión y límites
+
+Se usan peticiones HTTPS a Express y PostgreSQL; no se añade un servidor permanente,
+un cron ni un canal Supabase accesible desde el navegador. Es compatible con el esquema
+actual de Passport en Vercel. La elección evita introducir claves o credenciales
+Realtime nuevas en esta fase. La sala narrativa se conectará después a este estado.
+
+Cada conexión envía una señal aproximadamente cada **15 segundos**, con validez de
+**30 segundos**, limitada además por las dos horas de inactividad de la sesión. Las
+señales, consultas y reintentos automáticos **no renuevan la actividad del usuario**.
+No hay una garantía de detección física instantánea: un cierre con aviso inicia la
+salida enseguida; si la red cae sin aviso, primero vence la señal de hasta 30 segundos
+restantes y después corren los 60 segundos aprobados. La siguiente consulta puede
+mostrar el resultado hasta 15 segundos más tarde. Suspender una pestaña o dispositivo
+mucho tiempo puede invalidar su conexión aunque el navegador siga abierto.
+
+La aplicación comprueba y confirma la pausa al recibir peticiones autorizadas. Si nadie
+está conectado no hay un proceso permanentemente ejecutándose; **la primera petición
+posterior comprueba la ausencia antes de permitir cambios**, por lo que reconectar tarde
+no reactiva el juego. La reserva no caduca automáticamente. Las comprobaciones usan el
+reloj de PostgreSQL. Estas condiciones deben probarse en Vercel y con pestañas reales.
+
+La dirección puede incluir `#encuentro=ID_CAMPAÑA/ID_ENCUENTRO` para retomar después de
+recargar. Son identificadores, nunca credenciales: el servidor vuelve a autorizar el
+acceso. No se guardan fichas, notas, contraseñas ni borradores en localStorage. Tras
+cerrar sesión o perder permisos puede ser necesario volver a entrar desde Campañas.
+Las pestañas se identifican de forma independiente; cerrar una no cierra las otras.
+
+### Aplicar la entrega
+
+1. Conserva tu versión 0.2.4 validada. Extrae este ZIP **dentro de la raíz del proyecto**,
+   donde está package.json, sustituyendo solo los archivos incluidos. Es incremental
+   sobre 0.2.4: conserva todos los demás archivos y estilos. No extraigas el ZIP dentro
+   de una subcarpeta adicional del proyecto ni reemplaces tu `.env`.
+2. En Supabase > SQL Editor, ejecuta completo **sql/004_encuentros.sql** una sola vez.
+   Requiere las migraciones 001–003 ya aplicadas. Mantén RLS y las políticas incluidas
+   para `vulkan_app`; no añadas acceso anon/authenticated ni expongas `vulkan_game`.
+   Conserva todas las tablas y datos existentes. No repitas 001, 002 ni 003.
+3. **No hay variables nuevas, bucket nuevo ni dependencia nueva.** Conserva las claves,
+   CA, URL de Supabase, APP_ORIGIN y configuración de Vercel que ya funcionan.
+   package.json pasa a 0.3.0 y añade el comando test:encounters. El ZIP no sustituye tu
+   lockfile validado: actualízalo tú sin reinstalar dependencias, desde la raíz:
+
+```text
+npm install --package-lock-only --ignore-scripts
+npm test
+npm run build
+```
+
+   Estos comandos son para ti. El asistente no los ejecutó. No continúes al push si
+   fallan. Conserva Node 24 y las dependencias opcionales de Sharp de 0.2.4.
+4. Reinicia `npm run server` y `npm run dev` en sus terminales. Realiza la aceptación
+   manual de esta sección. El SQL nuevo debe estar aplicado antes de ejecutar el backend
+   nuevo: todas las rutas de juego comprueban el estado de los encuentros.
+5. Las pruebas de integración necesitan tu **proyecto y base de datos descartables**,
+   con 001–004 aplicados, un servidor local que use esa base y tres cuentas de prueba
+   diferentes: TEST_GM, TEST_PLAYER y TEST_ADMIN (esta última con rol admin). Usa el archivo
+   `.env.test` privado de las etapas anteriores con esas variables y APP_ORIGIN local,
+   DATABASE_URL/DATABASE_CA de pruebas y `VULKAN_TEST_ISOLATED=YES`. No copies la conexión
+   de producción. Cierra encuentros de pruebas anteriores antes de comenzar.
+
+```text
+npm run test:integration
+npm run test:game
+npm run test:encounters
+```
+
+   La prueba nueva crea cuatro campañas de prueba, hace inicios concurrentes, prueba las
+   notas y los permisos, y adelanta relojes **solo de su encuentro** para comprobar los
+   60 segundos sin esperar un minuto real. También verifica que una sesión revocada
+   deje de contar como presencia. Intenta cerrar únicamente sus encuentros al terminar;
+   conserva las campañas/personajes de prueba y puede dejarlos si hay un fallo de red.
+   Nunca ejecutes estos comandos sobre la base real ni abras producción con esos datos.
+6. Tras validar, sube los archivos del ZIP **y package-lock.json actualizado**. Ejemplo
+   compatible con Bash y Fish, desde la raíz del repositorio:
+
+```text
+git check-ignore .env
+git add package.json package-lock.json GUIA_DEL_PROYECTO.md sql/004_encuentros.sql server/game.js server/encounters.js server/encounter-rules.js src/access.js src/game.js src/encounter-connection.js src/encounters-ui.js src/styles/encounters.css tests/encounters.test.js tests/encounters.integration.js tests/style-assets.test.js
+git diff --cached --stat
+git commit -m "feat: Encuentros persistentes con pausa y reconexion"
+git push origin main
+```
+
+   GitHub/Vercel no aplican el SQL por el push. Aplícalo antes del despliegue nuevo.
+   Espera a Ready y repite la aceptación en la dirección estable de Production. No hace
+   falta cambiar el dominio ni crear otro proyecto de Vercel.
+
+### Aceptación manual
+
+| Comprobación | Resultado esperado |
+|---|---|
+| Regresión de interfaz 0.2.4 | Header, navegación, ficha de escritorio, tres hojas/resumen, atributos, ataques ampliables y retrato con recorte se mantienen |
+| Inicio del GM | Un encuentro con título opcional, número e inicio; puede entrar y verlo al recargar |
+| Tres campañas, en pestañas distintas | Tres reservas; pausar o salir conserva la plaza; una cuarta no inicia |
+| Dos inicios simultáneos de la misma campaña | Solo uno abierto; no dos números o reservas por doble clic/reintento |
+| Cuatro inicios simultáneos | Exactamente tres confirmados y uno rechazado por capacidad |
+| Pausa manual | Inmediata en servidor; otras pestañas la ven en el siguiente refresco; ficha consultable y notas privadas editables |
+| Editar PG/equipo/recursos durante pausa | No se guarda; tampoco mediante petición directa ni por ser GM; borrador conservado |
+| Otra campaña activa | Su ficha sigue pudiendo guardarse; la pausa no bloquea toda la instalación |
+| Dos pestañas/dispositivos válidos del mismo GM | Cerrar uno no produce ausencia mientras el otro continúe conectado a ese encuentro |
+| Cerrar la última conexión con aviso | Comienza el margen de 60 segundos; no pausa antes; después queda pausado |
+| Cortar la red sin aviso | Vence primero la señal de hasta 30 segundos y luego se aplica el margen de 60; no libera la plaza |
+| Volver antes del margen | Continúa activo si no llegó a pausar; mantiene el mismo encuentro y datos |
+| Volver después de la pausa | Permanece pausado hasta que el GM pulse Reanudar desde una conexión válida |
+| Recargar y volver desde historial del navegador | Recupera el mismo encuentro autorizado; no duplica personajes, reservas ni operaciones |
+| Vencimiento a dos horas / recuperación de contraseña | Las conexiones de ese acceso dejan de contar; otro acceso válido del GM sigue contando; las señales no prolongan el acceso |
+| Quitar a un miembro | Ya no puede consultar el encuentro ni emitir presencia o cambiar juego; se retira el contenido privado |
+| Transferir GM | Se pausa; el anterior pierde controles; el nuevo entra y reanuda expresamente |
+| Finalizar | Libera la plaza; conserva PG, inventario, retrato y notas; aparece en historial |
+| Abrir de nuevo la misma campaña | Otro ID y número consecutivo, sin sustituir personajes ni sesiones anteriores |
+| Archivar con encuentro abierto | Se rechaza hasta finalizar; una campaña archivada no inicia |
+| Administrador ajeno | Puede cerrar la reserva olvidada desde Cuenta, pero no abrir la campaña ni leer fichas/notas |
+| Estado administrativo antiguo | Conflicto por versión; debe actualizar antes de cerrar un encuentro que cambió |
+| Fallo de conexión al confirmar una acción | No se anuncia guardado; Reintentar verifica la misma operación sin duplicar |
+| Historial de más de 20 encuentros | Cargar anteriores añade otra página sin repetir ni borrar encuentros |
+| Móvil, teclado y zoom | Controles legibles sin solaparse; foco visible; Notas privadas accesibles en pausa |
+
+### Registro, revisión y pendientes técnicos
+
+- **0.2.4:** validada por el usuario; registro actualizado sin atribuir pruebas al asistente.
+- **0.3.0:** encuentros con tres plazas, presencia autorizada por conexión, pausa manual/
+  por ausencia, reanudación explícita, historial, continuidad, cierre de emergencia e
+  interfaz integrada. Commit sugerido arriba; el hash real lo generas tú.
+- Pruebas nuevas escritas: reglas de plazas y margen, varias conexiones, reconexión sin
+  reanudar, transferencia del GM; integración de concurrencia, reintentos, notas, cambios
+  bloqueados, señal antigua y revocación; presencia del CSS en la entrada de Vite.
+- Revisión de fuentes realizada: límites de confianza, sesiones, membresías, operaciones
+  repetidas, permisos de notas e imágenes, reserva/liberación y rutas de escritura de
+  fichas. No se usó navegador ni se ejecutaron instalaciones, builds, pruebas, SQL,
+  despliegues o commits. No se modificaron servicios remotos ni el repositorio del usuario.
+- **Etapa 3 pendiente de validación del usuario.** No se marca completa por haber escrito
+  el código. La capacidad real de tres campañas de diez personas y el consumo gratuito
+  siguen pendientes de medición; no se garantizan por el límite de tres plazas.
+- Las consultas y señales se serializan para evitar carreras de presencia/permisos y
+  reservas. La latencia, consumo y funcionamiento con pestañas suspendidas deben medirse
+  en la infraestructura real. Realtime, chat, dados, mapas y la sala narrativa se abordan
+  en sus etapas, con el mismo guardado y regla de pausa.
+- Fuentes técnicas: [índices parciales únicos en PostgreSQL](https://www.postgresql.org/docs/current/indexes-partial.html),
+  [bloqueos transaccionales](https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS)
+  y [limitaciones del aviso al abandonar una página](https://developer.mozilla.org/en-US/docs/Web/API/Window/pagehide_event).

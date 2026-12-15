@@ -2,26 +2,28 @@ const express = require('express');
 const { transaction } = require('./db');
 const { HttpError, digest } = require('./security');
 const R = require('./game-rules');
+const E = require('./encounters');
 const router = express.Router();
 router.use('/portraits', require('./portraits').router);
 const unavailable = () => new HttpError(404, 'Contenido no disponible o sin permiso.');
 const conflict = message => new HttpError(409, message);
 
-function route(method, path, handler) {
+function route(method, path, handler, {idempotent=true}={}) {
   router[method](path, async (req, res) => {
     const write = method !== 'get';
     const actor = req.user;
     const result = await transaction(async db => {
-      // Grupo pequeño: un bloqueo transaccional compartido para lecturas y
-      // exclusivo para cambios ordena permisos, aprobaciones y membresías.
-      await db.query(write ? 'SELECT pg_advisory_xact_lock(81642)' : 'SELECT pg_advisory_xact_lock_shared(81642)');
+      // La lectura también puede confirmar una pausa por ausencia; el bloqueo
+      // exclusivo ordena plazas, señales de presencia y cambios de juego.
+      await db.query('SELECT pg_advisory_xact_lock(81642)');
       const valid = await db.query(`SELECT u.id FROM vulkan_auth.users u JOIN vulkan_auth.access_sessions s ON s.user_id = u.id
         WHERE u.id=$1 AND u.active AND u.auth_version=$2 AND s.auth_version=u.auth_version AND s.sid_hash=$3
         AND s.last_activity > clock_timestamp() - interval '2 hours' FOR SHARE OF u, s`,
       [actor.id, actor.auth_version, digest(req.sessionID)]);
       if (!valid.rowCount) throw new HttpError(401, 'Tu sesión terminó. Vuelve a entrar.');
+      await E.synchronize(db);
       let operation; let fingerprint;
-      if (write) {
+      if (write && idempotent) {
         operation = R.id(req.get('x-operation-id'));
         fingerprint = digest(`${req.method}:${req.originalUrl}:${JSON.stringify(req.body)}`);
         const previous = await db.query(`SELECT fingerprint,result FROM vulkan_game.receipts WHERE actor_id=$1 AND operation_id=$2`, [actor.id, operation]);
@@ -31,7 +33,7 @@ function route(method, path, handler) {
         }
       }
       const response = await handler(db, actor, req);
-      if (write) {
+      if (write && idempotent) {
         // Solo confirmación e ID, nunca fichas o notas reutilizables tras revocar.
         await db.query(`INSERT INTO vulkan_game.receipts(actor_id,operation_id,fingerprint,result) VALUES ($1,$2,$3,$4)`, [actor.id, operation, fingerprint, JSON.stringify(response)]);
       }
@@ -63,6 +65,7 @@ async function character(db, actor, value, ownerOnly = false) {
   return { row, context, owner, pending: pending.rows[0] };
 }
 async function saveSheet(db, row, patch, meta = {}) {
+  await E.assertCampaignGameplay(db,row.campaign_id);
   const sheet = R.mergeSheet(row.sheet, patch);
   const revisions = { ...row.structure_versions };
   for (const key of R.STRUCTURAL) if (key in patch && patch[key] !== row.sheet[key]) revisions[key] = (revisions[key] || 0) + 1;
@@ -94,6 +97,7 @@ route('get', '/access', async (db, actor, req) => {
     const { row, context, owner } = await character(db, actor, req.query.characterId);
     result.character = { version: row.version, archived: Boolean(context?.archived), isOwner: owner,
       gmId: context?.gm_id ?? null, campaignId: row.campaign_id };
+    result.character.encounter=await E.current(db,row.campaign_id);
     if (owner) result.character.notesVersion = (await db.query('SELECT version FROM vulkan_game.private_notes WHERE character_id=$1', [row.id])).rows[0].version;
   }
   return result;
@@ -142,6 +146,7 @@ route('post', '/campaigns/:id/update', async (db, actor, req) => {
   const c = await campaign(db, actor, req.params.id, true);
   R.checkVersion(c, req.body.version);
   if (typeof req.body.archived !== 'boolean') throw new HttpError(400, 'Estado de campaña no válido.');
+  if(req.body.archived && await E.current(db,c.id)) throw conflict('Finaliza el encuentro abierto antes de archivar la campaña.');
   if (c.archived && req.body.archived) throw conflict('Reactiva la campaña antes de editar sus datos.');
   await db.query(`UPDATE vulkan_game.campaigns SET name=$2,description=$3,archived=$4,version=version+1 WHERE id=$1`,
   [c.id, R.text(req.body.name, 'Nombre', 100, true).trim(), R.text(req.body.description, 'Descripción', 4000), req.body.archived]);
@@ -222,6 +227,7 @@ route('post', '/campaigns/:id/transfer/respond', async (db, actor, req) => {
   R.checkVersion(c, req.body.version);
   if (typeof req.body.accept !== 'boolean' || c.pending_gm_id !== actor.id) throw unavailable();
   await db.query('UPDATE vulkan_game.campaigns SET gm_id=$2,pending_gm_id=NULL,version=version+1 WHERE id=$1', [c.id, req.body.accept ? actor.id : c.gm_id]);
+  await E.synchronize(db);
   return { ok: true, id: c.id };
 });
 
@@ -233,6 +239,7 @@ route('post','/characters/:id/portrait',async(db,actor,req)=>{
   R.exact(req.body,['version','portraitId']);
   const {row,context,pending}=await character(db,actor,req.params.id,true);
   R.checkVersion(row,req.body.version);
+  await E.assertCampaignGameplay(db,row.campaign_id);
   if(context?.archived || pending?.kind==='join') throw conflict('No puedes cambiar el retrato durante una incorporación pendiente o en una campaña archivada.');
   if(req.body.portraitId!==null) await ownPortrait(db,actor,req.body.portraitId);
   await db.query('UPDATE vulkan_game.characters SET portrait=$2,version=version+1 WHERE id=$1',[row.id,req.body.portraitId]);
@@ -254,6 +261,7 @@ route('get', '/characters/:id', async (db, actor, req) => {
   const { row, context, owner, pending } = await character(db, actor, req.params.id);
   const result = R.characterView(row, actor, context?.gm_id === actor.id);
   result.campaign = context ? { name: context.name, archived: context.archived, isGm: context.gm_id === actor.id } : null;
+  result.encounter=await E.current(db,row.campaign_id);
   result.readOnly = Boolean(context?.archived || pending?.kind === 'join');
   result.canEdit = !result.readOnly;
   result.pending = pending ? { id: pending.id, kind: pending.kind, payload: pending.payload } : null;
@@ -358,6 +366,7 @@ route('post', '/requests/:id/resolve', async (db, actor, req) => {
   const ch = (await db.query('SELECT * FROM vulkan_game.characters WHERE id=$1', [request.character_id])).rows[0];
   if (req.body.approve) {
     if (request.kind === 'join') {
+      await E.assertCampaignGameplay(db,c.id);
       if (ch.campaign_id || ch.version !== request.payload.version + 1) throw conflict('La ficha cambió. Cancela la solicitud y presenta una nueva.');
       await db.query('UPDATE vulkan_game.characters SET campaign_id=$2,shared=false,version=version+1 WHERE id=$1', [ch.id, c.id]);
     } else {
@@ -376,4 +385,5 @@ route('post', '/requests/:id/resolve', async (db, actor, req) => {
   return { ok: true, id: ch.id };
 });
 
+E.install({route,campaign});
 module.exports = { router };

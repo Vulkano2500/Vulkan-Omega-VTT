@@ -3,13 +3,14 @@ import './styles/access.css';
 import './styles/workspace.css';
 import './styles/desktop.css';
 import './styles/creator.css';
+import './styles/encounters.css';
 import { createWorkspace } from './game.js';
 const $ = id => document.getElementById(id);
 const fragment = new URLSearchParams(location.hash.slice(1));
 let mode = fragment.has('register') ? 'register' : fragment.has('recover') ? 'recover' : 'login';
 let linkToken = fragment.get(mode);
 // El secreto no llega al servidor en la URL ni permanece en el historial visible.
-if (location.hash) history.replaceState(null, '', location.pathname);
+if (fragment.has('register') || fragment.has('recover')) history.replaceState(null, '', location.pathname);
 let csrf;
 let user;
 let deadline = 0;
@@ -24,11 +25,12 @@ const formatter = new Intl.DateTimeFormat('es', { dateStyle: 'short', timeStyle:
 const date = value => formatter.format(new Date(value));
 const workspace = createWorkspace({ api, expired: refreshAfterExpiry });
 
-async function api(path, body, operationId) {
+async function api(path, body, operationId, options = {}) {
   const response = await fetch(`/api${path}`, {
     method: body === undefined ? 'GET' : 'POST',
     credentials: 'same-origin',
     cache: 'no-store',
+    keepalive: Boolean(options.keepalive),
     headers: body === undefined ? {} : { 'Content-Type': body instanceof Blob ? body.type : 'application/json', 'X-CSRF-Token': csrf || '', ...(operationId ? { 'X-Operation-Id': operationId } : {}) },
     ...(body === undefined ? {} : { body: body instanceof Blob ? body : JSON.stringify(body) }),
     signal: AbortSignal.timeout(body instanceof Blob ? 25000 : 15000),

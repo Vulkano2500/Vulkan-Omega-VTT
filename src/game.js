@@ -4,6 +4,8 @@ import { createCharacterWizard } from './character-creator.js';
 import { attachSpellRows } from './spell-rows.js';
 import { attackRows,formatAttacks } from './attack-rows.js';
 import { portraitPicker,portraitImage } from './portrait-picker.js';
+import { createEncounterConnection,savedEncounter } from './encounter-connection.js';
+import { encounterPanel,adminEncounters,encounterState } from './encounters-ui.js';
 
 const STRUCTURAL = ['race', 'class_level', 'level'];
 const labels = Object.fromEntries(fields.map(([, key, label]) => [key, label]));
@@ -58,6 +60,31 @@ export function createWorkspace({ api, expired }) {
   const root = document.getElementById('workspace');
   let user; let generation = 0; let view = { type: 'campaigns' }; let home;
   let dirty = false; let loading = false; let pending = null; let checking = false; let focusView = false; let creator = null; let portraitEditor = null;
+  let encounterView=null,liveBar=null,liveText=null;
+  const connection=createEncounterConnection({api,onState(data,target){
+    if(!user)return;
+    liveBar.hidden=false;liveBar.dataset.state=data.current?.state || 'idle';
+    liveText.textContent=`${target.name} · Encuentro #${data.current.number} · ${encounterState(data.current)}`;
+    if(activeCharacter?.campaignId===target.campaignId){activeCharacter.encounter=data.current;setGameplayGate(data.current);}
+    if(view.type==='campaign' && view.id===target.campaignId)encounterView?.update(data);
+  },async onError(error,target){
+    if(user && connection.current()?.campaignId===target.campaignId){
+      liveBar.hidden=false;liveBar.dataset.state='offline';liveText.textContent='Conexión sin confirmar · recuperando el estado del encuentro…';
+      if(activeCharacter?.campaignId===target.campaignId)setGameplayGate(activeCharacter.encounter,true);
+    }
+    if(error.status===401)await fail(error);
+    else if([403,404].includes(error.status))void checkAccess();
+  },onStopped(){if(liveBar)liveBar.hidden=true;void encounterView?.refresh();void checkAccess();}});
+  function setGameplayGate(encounter,offline=false) {
+    if(!content)return;
+    const unavailable=offline || !navigator.onLine || (connection.current()?.campaignId===activeCharacter?.campaignId && !connection.isJoined());
+    const blocked=encounter?.state==='paused' || Boolean(encounter && unavailable);
+    for(const fields of content.querySelectorAll('.encounter-game-fields'))fields.disabled=blocked;
+    for(const notice of content.querySelectorAll('[data-game-gate]')) {
+      notice.hidden=!blocked;notice.textContent=unavailable?'Conexión sin confirmar. Conservamos tus campos; los cambios de juego esperan al servidor.':
+        'Encuentro pausado. Puedes consultar la ficha y usar Notas privadas. El GM debe reanudar antes de guardar cambios de juego.';
+    }
+  }
   const dirtyForms = new Set();
   let nav; let content; let feedback; let retry; let activeCampaign; let activeCharacter;
   let sheetLocation = { id: null, tab: 'overview' }; let searchHome; let searchScope = 'all'; let searchGeneration = 0;
@@ -123,6 +150,7 @@ export function createWorkspace({ api, expired }) {
   searchInput.addEventListener('input', renderSearch);
   function tell(text) { if (feedback) feedback.textContent = text; }
   function reset() {
+    connection.stop();encounterView?.destroy();encounterView=null;
     generation++; user = null; home = null; pending = null; dirty = false; loading = false; focusView = false;
     creator?.destroy(); portraitEditor?.destroy(); portraitEditor=null; creator = null;
     dirtyForms.clear();
@@ -204,7 +232,10 @@ export function createWorkspace({ api, expired }) {
     retry = button('Reintentar la misma operación', () => void runMutation()); retry.hidden = true;
     content = node('div', undefined, 'workspace-content');
     content.addEventListener('input', event => { dirty = true; const form = event.target.closest('form'); if (form) dirtyForms.add(form); tell('Cambios sin guardar.'); });
-    root.append(feedback, retry, content);
+    liveBar=node('aside',undefined,'encounter-live-bar');liveBar.hidden=true;liveBar.setAttribute('aria-label','Encuentro conectado');
+    liveText=node('span');const controls=actions(liveBar);
+    controls.append(button('Abrir campaña',()=>{const target=connection.current();if(target)navigate({type:'campaign',id:target.campaignId});}),button('Salir del encuentro',()=>connection.stop()));
+    liveBar.prepend(liveText);root.append(liveBar,feedback, retry, content);
   }
   async function load() {
     const current = ++generation;
@@ -225,7 +256,7 @@ export function createWorkspace({ api, expired }) {
       if (view.type === 'campaign') data = await api(`/game/campaigns/${view.id}`);
       if (view.type === 'character') data = await api(`/game/characters/${view.id}`);
       if (current !== generation) return;
-      creator?.destroy(); portraitEditor?.destroy(); portraitEditor=null; content.replaceChildren(); creator = null; content.className = `workspace-content view-${view.type}`; dirtyForms.clear(); activeCampaign = null; activeCharacter = null;
+      encounterView?.destroy();encounterView=null; creator?.destroy(); portraitEditor?.destroy(); portraitEditor=null; content.replaceChildren(); creator = null; content.className = `workspace-content view-${view.type}`; dirtyForms.clear(); activeCampaign = null; activeCharacter = null;
       if (view.type === 'campaigns') renderCampaigns();
       else if (view.type === 'characters') renderCharacters();
       else if (view.type === 'campaign') { activeCampaign = data.campaign; renderCampaign(data); }
@@ -242,7 +273,8 @@ export function createWorkspace({ api, expired }) {
         profile.append(account);
         const recovery = card(content, 'Acceso y recuperación');
         paragraph(recovery, 'Para cambiar o recuperar tu contraseña, solicita al administrador un enlace privado. La recuperación conserva tus personajes y campañas y cierra los accesos anteriores.');
-        if (user.role === 'admin') paragraph(recovery, 'La gestión de invitaciones y recuperación de cuentas aparece debajo. Tu rol técnico no concede acceso a campañas ajenas.', 'note');
+        if(user.role==='admin')await adminEncounters(content,{api,mutate,reload:load,onError:fail,isCurrent:()=>current===generation});
+        if (user?.role === 'admin') paragraph(recovery, 'La gestión de invitaciones y recuperación de cuentas aparece debajo. Tu rol técnico no concede acceso a campañas ajenas.', 'note');
       }
       if (current === generation) {
         tell('Actualizado.'); dirty = false;
@@ -252,6 +284,7 @@ export function createWorkspace({ api, expired }) {
     } catch (error) {
       if (current !== generation) return;
       if (error.status === 404 || error.status === 403) {
+        encounterView?.destroy();encounterView=null;creator?.destroy();portraitEditor?.destroy();
         content.replaceChildren(); activeCampaign = null; activeCharacter = null;
         tell('El contenido ya no está disponible para tu cuenta.');
       } else await fail(error);
@@ -298,6 +331,7 @@ export function createWorkspace({ api, expired }) {
   }
   function renderCampaign(data) {
     const c = data.campaign;
+    if(connection.current()?.campaignId===c.id)connection.current().name=c.name;
     heading(c.name, `${c.isGm ? 'Diriges esta campaña' : 'Participas como jugador'} · ${c.archived ? 'Archivada: solo consulta' : 'Preparación'}`);
     paragraph(content, c.description, 'description');
     if (c.pendingGmId === user.id) {
@@ -306,6 +340,7 @@ export function createWorkspace({ api, expired }) {
       for (const accept of [true, false]) group.append(button(accept ? 'Aceptar dirección' : 'Rechazar', trigger => void mutate(`/campaigns/${c.id}/transfer/respond`, { version: c.version, accept }, () => load(), trigger)));
     }
     const layout = overviewLayout();
+    encounterView=encounterPanel(layout.main,{campaign:c,api,mutate,connection,onError:fail,reload:load});
     const participants = card(layout.aside, 'Participantes'); const list = node('ul', undefined, 'compact-list'); participants.append(list);
     for (const member of data.members) {
       const li = node('li', `${member.username} · ${member.is_gm ? 'GM' : 'Jugador'}`);
@@ -408,8 +443,10 @@ export function createWorkspace({ api, expired }) {
       const stat = node('div'); const value = node('strong', '', 'numbers'); stat.append(node('span', label), value); quickValues[key] = value; quickStats.append(stat);
     }
     hero.append(quickStats); shell.append(hero);
+    const gateNotice=node('p','','encounter-game-gate');gateNotice.dataset.gameGate='';gateNotice.setAttribute('role','status');gateNotice.hidden=true;shell.append(gateNotice);
     const tabList = node('div', undefined, 'sheet-tabs'); tabList.setAttribute('role','tablist'); tabList.setAttribute('aria-label','Secciones de la ficha'); shell.append(tabList);
     const form = node('form', undefined, 'sheet-form'); shell.append(form);
+    const gameFields=node('fieldset',undefined,'encounter-game-fields');gameFields.setAttribute('aria-label','Datos de la ficha');form.append(gameFields);
     const panels = new Map(); const tabs = new Map(); const controls = new Map(); const bonuses = new Map();
     function page(id, label, parent) {
       const panel = node('section', undefined, 'sheet-panel'); panel.id = `sheet-${id}`; panel.dataset.page = id;
@@ -458,7 +495,7 @@ export function createWorkspace({ api, expired }) {
       }
     }
     for (const definition of SHEET_PAGES) {
-      const panel = page(definition.id, definition.label, form);
+      const panel = page(definition.id, definition.label, gameFields);
       for (const section of definition.sections) {
         const box = node('section',undefined,`sheet-section section-${section === 'Atributos' ? 'abilities' : definition.id}`); box.append(node('h3',section)); panel.append(box);
         const entries = fields.filter(f => f[0] === section);
@@ -517,7 +554,7 @@ export function createWorkspace({ api, expired }) {
       if (first) chooseTab(first.closest('.sheet-panel').dataset.page);
     },true);
     if (!ch.readOnly) {
-      const save = submit(form, 'Guardar ficha'); save.parentElement.classList.add('sheet-save-bar');
+      const save = submit(form, 'Guardar ficha'); save.parentElement.classList.add('sheet-save-bar');gameFields.append(save.parentElement);
       save.parentElement.prepend(node('span','Los cambios de todas las pestañas se guardan juntos.','note'));
       bind(form, `/characters/${ch.id}/update`, () => {
         const patch = {};
@@ -529,6 +566,7 @@ export function createWorkspace({ api, expired }) {
         return { version: ch.version, patch, ...(description.value !== ch.description ? { description: description.value } : {}) };
       });
     }
+    setGameplayGate(ch.encounter);
     chooseTab(SHEET_PAGES.some(p => p.id === desiredTab) ? desiredTab : 'overview');
     if (ch.isOwner) {
       const notes = await api(`/game/characters/${ch.id}/notes`);
@@ -598,7 +636,9 @@ export function createWorkspace({ api, expired }) {
     try {
       const result = await api(`/game/access?${query}`);
       if (current !== generation) return;
+      if(activeCharacter && result.character){activeCharacter.encounter=result.character.encounter;setGameplayGate(result.character.encounter);}
       if (activeCampaign?.isGm && result.campaign.gmId !== user.id) {
+        encounterView?.destroy();encounterView=null;creator?.destroy();portraitEditor?.destroy();
         closeSearch();
         content.replaceChildren(); dirty = false;
         if (!pending) await load();
@@ -626,6 +666,7 @@ export function createWorkspace({ api, expired }) {
       if (current !== generation) return;
       if (error.status === 403 || error.status === 404) {
         closeSearch();
+        encounterView?.destroy();encounterView=null;creator?.destroy();portraitEditor?.destroy();
         generation++; content.replaceChildren(); activeCharacter = null; activeCampaign = null; dirty = false;
         pending = null; retry.hidden = true;
         tell('El permiso de consulta terminó. El contenido privado se retiró de esta vista.');
@@ -635,12 +676,13 @@ export function createWorkspace({ api, expired }) {
   setInterval(() => void checkAccess(), 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void checkAccess(); });
   window.addEventListener('online', () => void checkAccess());
+  window.addEventListener('offline',()=>setGameplayGate(activeCharacter?.encounter,true));
   window.addEventListener('beforeunload', event => { if (dirty || pending) { event.preventDefault(); event.returnValue = ''; } });
   return { reset, connect(account) {
     if (user?.id === account.id) return;
-    reset(); user = account; view = { type: 'campaigns' }; document.body.classList.add('is-authenticated');
+    const restore=savedEncounter();reset(); user = account; view = restore?{type:'campaign',id:restore.campaignId}:{ type: 'campaigns' }; document.body.classList.add('is-authenticated');
     document.getElementById('primary-navigation').hidden = false;
     document.getElementById('header-controls').hidden = false;
-    build(); void load();
+    build();if(restore)void connection.join(restore.campaignId,restore.encounterId); void load();
   } };
 }
