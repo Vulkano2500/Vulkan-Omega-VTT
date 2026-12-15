@@ -40,19 +40,28 @@ function sheetPatch(value) {
       if (typeof entry !== 'boolean') throw new HttpError(400, `${label}: valor no válido.`);
     } else text(entry, label, min, key === 'char_name');
     if (key === 'spell_ability' && !['', 'int', 'wis', 'cha'].includes(entry)) throw new HttpError(400, 'Atributo de conjuros no válido.');
+    if (/^prepared[1-9]$/.test(key) && !/^[01]{0,24}$/.test(entry)) throw new HttpError(400, 'Marcas de preparación no válidas.');
+    if (/^spells[1-9]$/.test(key) && (entry.split('\n').length > 24 || entry.split('\n').some(line => line.length > 240))) throw new HttpError(400, 'Admite hasta 24 conjuros de 240 caracteres por nivel.');
     result[key] = entry;
   }
   return result;
 }
+function sheetDefaults() {
+  return Object.fromEntries(fields.map(([, key, , type, , , initial]) => [key, type === 'number' ? initial : type === 'boolean' ? false : '']));
+}
 function newSheet(value) {
-  const defaults = Object.fromEntries(fields.map(([, key, , type, , , initial]) => [key, type === 'number' ? initial : type === 'boolean' ? false : '']));
-  const result = { ...defaults, ...sheetPatch(value) };
+  const result = { ...sheetDefaults(), ...sheetPatch(value) };
   text(result.char_name, 'Nombre', 80, true);
   return result;
 }
 function mergeSheet(current, patch) {
-  const result = { ...current, ...sheetPatch(patch) };
+  const result = { ...sheetDefaults(), ...current, ...sheetPatch(patch) };
   if (result.hp_current > result.hp_max) throw new HttpError(400, 'Los PG actuales no pueden superar los máximos; utiliza PG temporales si corresponde.');
+  for (let level = 1; level <= 9; level++) {
+    if (result[`slot${level}_used`] > result[`slot${level}_total`]) throw new HttpError(400, `Nivel ${level}: los espacios gastados superan los totales.`);
+    const names = result[`spells${level}`].split('\n');
+    if ([...result[`prepared${level}`]].some((flag,index) => flag === '1' && !names[index]?.trim())) throw new HttpError(400, `Nivel ${level}: un conjuro preparado necesita nombre.`);
+  }
   return result;
 }
 function reviewStructure(current, revisions, proposal, base) {
@@ -67,7 +76,7 @@ function reviewStructure(current, revisions, proposal, base) {
 function characterView(row, actor, gm = false) {
   if (row.owner_id !== actor.id && !gm) throw new HttpError(404, 'Personaje no disponible.');
   return { id: row.id, ownerId: row.owner_id, campaignId: row.campaign_id, version: row.version,
-    sheet: row.sheet, description: row.description, portrait: row.portrait, shared: row.shared,
+    sheet: { ...sheetDefaults(), ...row.sheet }, description: row.description, portrait: row.portrait, shared: row.shared,
     canEdit: true, isOwner: row.owner_id === actor.id, readOnly: false };
 }
 function sharedView(row) {

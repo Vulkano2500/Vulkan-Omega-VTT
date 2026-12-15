@@ -10,6 +10,8 @@
   <link rel="stylesheet" href="/src/styles/variables.css">
   <link rel="stylesheet" href="/src/styles/access.css">
   <link rel="stylesheet" href="/src/styles/workspace.css">
+  <link rel="stylesheet" href="/src/styles/desktop.css">
+  <link rel="stylesheet" href="/src/styles/creator.css">
   <script type="module" src="/src/access.js"></script>
 </head>
 <body>
@@ -17,6 +19,26 @@
   <header class="brand-bar">
     <a href="/" class="brand" aria-label="Vulkan, inicio"><img src="/vulkan-icon.png" alt="" width="44" height="44"><span>VULKAN<small>VIRTUAL TABLETOP</small></span></a>
     <span class="private-label">Nuestro lugar de encuentro</span>
+    <nav id="primary-navigation" class="primary-navigation" aria-label="Navegación principal" hidden>
+      <button type="button" data-nav="campaigns">Campañas</button>
+      <button type="button" data-nav="characters">Personajes</button>
+    </nav>
+    <div id="header-controls" class="header-controls" hidden>
+      <button type="button" id="open-search" class="header-search" aria-label="Buscar mis campañas y personajes">Buscar <span aria-hidden="true">⌕</span></button>
+      <div class="user-menu-anchor">
+        <button type="button" id="user-menu-toggle" class="user-menu-toggle" aria-expanded="false" aria-controls="user-menu" aria-label="Abrir menú de usuario">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>
+          <span id="header-user-name"></span><span aria-hidden="true">⌄</span>
+        </button>
+        <div id="user-menu" class="user-menu" hidden>
+          <div class="user-menu-profile"><strong id="welcome-user"></strong><span id="role-label"></span></div>
+          <button type="button" data-nav="account">Configuración de cuenta</button>
+          <button type="button" data-search="characters">Buscar mis personajes</button>
+          <button type="button" data-search="campaigns">Buscar mis campañas</button>
+          <button type="button" id="logout">Cerrar sesión</button>
+        </div>
+      </div>
+    </div>
   </header>
   <main id="main" tabindex="-1">
     <div class="access-layout" id="access-view">
@@ -57,8 +79,7 @@
     </div>
 
     <section id="account-view" class="account-layout" hidden aria-labelledby="account-title">
-      <div class="section-heading"><div><p class="eyebrow">Tu cuenta</p><h1 id="account-title">Bienvenido a Vulkan</h1></div><button id="logout" class="secondary">Cerrar sesión</button></div>
-      <div class="glass welcome"><div><p class="eyebrow">El fuego sigue encendido</p><h2 id="welcome-user"></h2><p>Tus mesas, tus personajes y las historias que quedan por vivir.</p></div><span class="status-pill" id="role-label"></span></div>
+      <h1 id="account-title" class="sr-only">Tu espacio en Vulkan</h1>
       <p id="account-message" role="status" aria-live="polite" class="message"></p>
       <section id="workspace" aria-label="Campañas y personajes"></section>
       <section id="admin-panel" hidden aria-labelledby="admin-title">
@@ -77,6 +98,14 @@
     </section>
   </main>
   <footer>Vulkan Omega <span aria-hidden="true">·</span> El fuego reúne nuestras historias</footer>
+  <dialog id="workspace-search" class="search-dialog" aria-labelledby="search-title">
+    <div class="search-heading"><h2 id="search-title">Buscar en tu Vulkan</h2><button type="button" id="close-search" class="secondary" aria-label="Cerrar búsqueda">Cerrar</button></div>
+    <label for="workspace-search-input">Nombre, clase o campaña</label>
+    <input type="search" id="workspace-search-input" placeholder="¿Qué historia buscas?" maxlength="100" autocomplete="off">
+    <p id="search-status" role="status" aria-live="polite"></p>
+    <ul id="search-results" class="search-results"></ul>
+    <p class="note">Solo se buscan tus campañas autorizadas y tus personajes.</p>
+  </dialog>
   <dialog id="idle-dialog" aria-labelledby="idle-title" aria-describedby="idle-description">
     <p class="eyebrow">¿Sigues por aquí?</p><h2 id="idle-title">Tu sesión está por terminar</h2><p id="idle-description">Llevas un tiempo sin interactuar. Continúa para mantener tu acceso.</p><p id="idle-countdown" class="countdown"></p><p id="idle-message" role="status"></p><div class="dialog-actions"><button id="idle-logout" class="secondary">Cerrar sesión</button><button id="keep-alive" class="primary" autofocus>Continuar conectado</button></div>
   </dialog>

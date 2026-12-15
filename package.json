@@ -1,6 +1,6 @@
 {
   "name": "vulkan-omega",
-  "version": "0.2.0",
+  "version": "0.2.2",
   "private": true,
   "description": "Vulkan — campañas, personajes y acceso privado",
   "engines": { "node": "24.x" },

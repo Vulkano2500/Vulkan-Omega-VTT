@@ -225,12 +225,12 @@ route('post', '/campaigns/:id/transfer/respond', async (db, actor, req) => {
 });
 
 route('post', '/characters', async (db, actor, req) => {
-  R.exact(req.body, ['sheet','description']);
+  R.exact(req.body, ['sheet','description','notes']);
   const sheet = R.newSheet(req.body.sheet);
   R.mergeSheet(sheet, {});
   const { rows } = await db.query('INSERT INTO vulkan_game.characters(owner_id,sheet,description) VALUES ($1,$2,$3) RETURNING id',
   [actor.id, JSON.stringify(sheet), R.text(req.body.description ?? '', 'Descripción', 4000)]);
-  await db.query('INSERT INTO vulkan_game.private_notes(character_id) VALUES ($1)', [rows[0].id]);
+  await db.query('INSERT INTO vulkan_game.private_notes(character_id,content) VALUES ($1,$2)', [rows[0].id, R.text(req.body.notes ?? '', 'Notas privadas', 16000)]);
   return { ok: true, id: rows[0].id };
 });
 route('get', '/characters/:id', async (db, actor, req) => {

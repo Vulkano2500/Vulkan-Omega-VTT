@@ -64,6 +64,8 @@ function clearPrivateUI() {
   $('links-list').replaceChildren();
   $('recover-user').replaceChildren();
   $('welcome-user').textContent = '';
+  $('header-user-name').textContent = '';
+  $('role-label').textContent = '';
 }
 function guest(text = '') {
   epoch++;
@@ -89,6 +91,7 @@ function applySession(data) {
   $('access-view').hidden = true;
   $('account-view').hidden = false;
   $('welcome-user').textContent = user.username;
+  $('header-user-name').textContent = user.username;
   $('role-label').textContent = user.role === 'admin' ? 'Administrador' : 'Jugador';
   workspace.connect(user);
 }

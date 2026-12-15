@@ -1,0 +1,203 @@
+import fields from '../shared/sheet.json';
+import { CREATOR_STEPS, PAPER_GROUPS, defaults, fieldStep, parseSpells } from '../shared/creator-model.mjs';
+import { modifier, proficiency, skillBonus } from '../shared/workspace-ui.mjs';
+import { attachSpellRows } from './spell-rows.js';
+
+function element(tag,text,className) {
+  const node = document.createElement(tag); if (text !== undefined) node.textContent = text;
+  if (className) node.className = className; return node;
+}
+export function createCharacterWizard(parent,{ user,onCreate }) {
+  const schema = new Map(fields.map(field => [field[1],field]));
+  const initial = defaults(fields,user.username); const controls = new Map(); const calculated = new Map();
+  let current = 0; let visited = 0; let busy = false;
+  const form = element('form',undefined,'character-creator'); form.noValidate = true; parent.append(form);
+  const progress = element('ol',undefined,'creator-progress'); progress.setAttribute('aria-label','Pasos para crear tu personaje'); form.append(progress);
+  const pages = CREATOR_STEPS.map((name,index) => {
+    const page = element('section',undefined,`creator-page creator-page-${index+1}`); page.dataset.step = index; page.hidden = index !== 0;
+    const title = element('h3',`${index < 3 ? 'Hoja '+(index+1) : 'Revisión final'} · ${name}`,'creator-page-title'); title.tabIndex = -1; page.append(title); form.append(page);
+    const item = element('li'); const target = element('button',undefined,'creator-step'); target.type='button';
+    target.append(element('span',String(index+1),'step-number'),element('span',name)); target.addEventListener('click',()=>go(index)); item.append(target); progress.append(item);
+    return page;
+  });
+  const feedback = element('p','','creator-feedback'); feedback.setAttribute('role','status'); form.append(feedback);
+  const bar = element('div',undefined,'creator-actions');
+  const previous = element('button','Anterior','secondary'); previous.type='button'; previous.addEventListener('click',()=>go(current-1));
+  const next = element('button','Siguiente','primary'); next.type='button'; next.addEventListener('click',()=>go(current+1));
+  const create = element('button','Crear personaje','primary'); create.type='submit';
+  const stepLabel = element('span','','note'); bar.append(previous,stepLabel,next,create); form.append(bar);
+
+  function box(parent,title,className='') { const result=element('section',undefined,`paper-box ${className}`); result.append(element('h4',title)); parent.append(result); return result; }
+  function group(parent,className='') { const result=element('div',undefined,className); parent.append(result); return result; }
+  function computed(parent,key,label) {
+    const row=element('div',undefined,'paper-calculated'); row.append(element('span',label)); const value=element('strong','','numbers'); row.append(value); calculated.set(key,value); parent.append(row); return value;
+  }
+  function field(parent,key,label) {
+    const spec=schema.get(key); const [, , name,type,min,max]=spec;
+    const wrapper=element('div',undefined,`sheet-field ${type==='boolean'?'is-check':''}`); wrapper.dataset.field=key;
+    const caption=element('label',label || name); let control;
+    if (key==='spell_ability') {
+      control=element('select');
+      for (const [value,title] of [['','Sin lanzamiento'],['int','Inteligencia'],['wis','Sabiduría'],['cha','Carisma']]) { const option=element('option',title); option.value=value; control.append(option); }
+    } else {
+      control=element(type==='textarea'?'textarea':'input');
+      if (type==='boolean') { control.type='checkbox'; control.checked=initial[key]; }
+      else {
+        if (type!=='textarea') control.type=type;
+        if (type==='number') { control.min=min; control.max=max; control.step=1; control.required=true; }
+        else control.maxLength=min;
+        control.value=initial[key];
+      }
+    }
+    control.dataset.key=key;
+    if (key==='char_name') control.required=true;
+    if (type==='boolean') { caption.className='check'; caption.prepend(control); } else caption.append(control);
+    wrapper.append(caption); parent.append(wrapper); controls.set(key,{control,type,step:fieldStep(spec)});
+    return control;
+  }
+  function noteField(parent,label,max) {
+    const caption=element('label',label); const input=element('textarea'); input.maxLength=max; caption.append(input); parent.append(caption); return input;
+  }
+  function repeatName(parent) { const title=box(parent,'Nombre del personaje','paper-name'); computed(title,'repeat-name','Nombre'); }
+
+  // Hoja 1: cabecera, atributos/competencias a la izquierda, combate/equipo
+  // en el centro, personalidad/rasgos a la derecha, como la referencia.
+  const firstHeader=group(pages[0],'paper-header'); const nameBox=box(firstHeader,'VULKAN · Personaje','paper-name'); field(nameBox,'char_name','Nombre del personaje');
+  const identity=group(firstHeader,'paper-header-fields'); const classLevel=group(identity,'paper-class-level'); field(classLevel,'class_level','Clase y especialización'); field(classLevel,'level','Nivel');
+  for (const key of ['background','player_name','race','alignment','xp']) field(identity,key);
+  const firstBody=group(pages[0],'paper-first-body'); const left=group(firstBody,'paper-left'); const rail=group(left,'ability-rail');
+  for (const key of PAPER_GROUPS.abilities) {
+    const input=field(rail,key); const wrapper=input.closest('.sheet-field'); wrapper.classList.add('ability-field');
+    input.setAttribute('aria-label',`Valor base de ${schema.get(key)[2]}`);
+    const value=element('strong','','ability-modifier numbers'); input.parentElement.append(value); calculated.set(key,value);
+  }
+  const checks=group(left,'paper-checks'); field(checks,'inspiration'); computed(checks,'proficiency','Bonificador de competencia');
+  const saves=box(checks,'Tiradas de salvación','paper-check-list');
+  for (const key of PAPER_GROUPS.saves) { const input=field(saves,key,schema.get(key)[2].replace('Salvación: ','')); const value=element('span','','skill-value numbers'); input.parentElement.append(value); calculated.set(key,value); }
+  const skills=box(checks,'Habilidades','paper-check-list');
+  for (const key of PAPER_GROUPS.skills) { const input=field(skills,key); const value=element('span','','skill-value numbers'); input.parentElement.append(value); calculated.set(key,value); }
+  const passive=box(left,'Sabiduría pasiva (Percepción)','paper-left-wide'); field(passive,'passive_perception','Ajuste manual (opcional)'); computed(passive,'passive','Valor calculado');
+  const languages=box(left,'Otras competencias e idiomas','paper-left-wide'); field(languages,'other_prof_lang','Competencias e idiomas');
+  const middle=group(firstBody,'paper-middle'); const combat=box(middle,'Combate'); const combatTop=group(combat,'paper-three');
+  field(combatTop,'ac','Armadura'); const initiative=field(combatTop,'initiative','Iniciativa manual'); initiative.placeholder='Destreza'; field(combatTop,'speed','Velocidad');
+  computed(combat,'initiative','Iniciativa calculada');
+  for (const [key,title] of [['hp_max','Puntos de golpe máximos'],['hp_current','Puntos de golpe actuales'],['hp_temp','Puntos de golpe temporales']]) field(box(combat,title,'paper-hp'),key,title);
+  const healthBottom=group(combat,'paper-two'); const dice=box(healthBottom,'Dados de golpe'); field(dice,'hit_dice_total','Total'); field(dice,'hit_dice','Disponibles / tipo');
+  const death=box(healthBottom,'Salvaciones de muerte','paper-death');
+  for (const [prefix,title] of [['death_success_','Éxitos'],['death_fail_','Fallos']]) {
+    const row=group(death,'death-row'); row.append(element('span',title));
+    for (let index=1;index<=3;index++) field(row,`${prefix}${index}`,`${title} ${index}`);
+  }
+  field(combat,'death_saves','Anotaciones de salvaciones');
+  const attacks=box(middle,'Ataques y conjuros');
+  for (let index=1;index<=3;index++) { const row=group(attacks,'paper-attack-row'); field(row,`atk${index}_name`,'Nombre'); field(row,`atk${index}_bonus`,'Bonif.'); field(row,`atk${index}_dmg`,'Daño / tipo'); }
+  field(attacks,'attacks_notes','Anotaciones de ataques');
+  const equipment=box(middle,'Equipo','paper-equipment'); const coins=group(equipment,'paper-coins');
+  for (const [key,title] of [['coin_pc','PC'],['coin_pp','PP'],['coin_pe','PE'],['coin_po','PO'],['coin_ppi','PPI']]) field(coins,key,title);
+  field(equipment,'equipment','Inventario'); field(equipment,'resources','Recursos de clase (actuales / máximos)');
+  const right=group(firstBody,'paper-right');
+  for (const key of PAPER_GROUPS.traits) field(box(right,schema.get(key)[2],key==='features'?'paper-features':''),key,schema.get(key)[2]);
+
+  // Hoja 2: apariencia e historia a la izquierda; aliados/símbolo,
+  // rasgos adicionales y tesoro en el bloque ancho de la derecha.
+  const secondHeader=group(pages[1],'paper-header'); repeatName(secondHeader); const physical=group(secondHeader,'paper-header-fields');
+  for (const key of ['age','height','weight','eyes','skin','hair']) field(physical,key);
+  const secondBody=group(pages[1],'paper-second-body'); const secondLeft=group(secondBody,'paper-second-left');
+  const appearance=box(secondLeft,'Apariencia del personaje','paper-appearance'); field(appearance,'appearance_description','Rasgos físicos');
+  const publicDescription=noteField(appearance,'Descripción para compartir con la campaña',4000);
+  const backstory=box(secondLeft,'Historia del personaje','paper-backstory'); field(backstory,'backstory','Historia');
+  const secondRight=group(secondBody,'paper-second-right'); const allies=box(secondRight,'Aliados y organizaciones','paper-allies'); const allyColumns=group(allies,'paper-allies-columns');
+  field(allyColumns,'allies_orgs','Aliados y organizaciones'); const symbol=box(allyColumns,'Símbolo'); field(symbol,'symbol_name','Nombre'); field(symbol,'symbol','Símbolo, deidad u orden');
+  field(box(secondRight,'Rasgos y atributos adicionales','paper-additional'),'additional_features','Rasgos adicionales');
+  field(box(secondRight,'Tesoro','paper-treasure'),'treasure','Tesoro');
+  const privateNotes=noteField(box(pages[1],'Notas privadas · solo para ti','paper-private'),'Notas privadas (no se comparten con el GM)',16000);
+
+  // Hoja 3: 0–2 / 3–5 / 6–9, con espacios y preparación independientes.
+  const thirdHeader=group(pages[2],'paper-header paper-casting-header'); const caster=box(thirdHeader,'Lanzamiento'); field(caster,'spell_class','Clase lanzadora de conjuros');
+  const casting=group(thirdHeader,'paper-header-fields'); field(casting,'spell_ability','Característica de lanzamiento'); field(casting,'spell_dc','CD manual (opcional)'); field(casting,'spell_attack','Ataque manual (opcional)');
+  computed(casting,'spell_dc','CD calculada'); computed(casting,'spell_attack','Ataque calculado');
+  const spellColumns=group(pages[2],'paper-spell-columns'); const columns=[group(spellColumns),group(spellColumns),group(spellColumns)];
+  field(box(columns[0],'0 · Trucos','paper-cantrips'),'cantrips','Un truco por línea');
+  const rowCounts=[0,12,12,12,12,8,8,8,6,6];
+  for (let level=1;level<=9;level++) {
+    const column=level<=2?0:level<=5?1:2; const card=box(columns[column],`${level} · Conjuros de nivel ${level}`,'paper-spell-level');
+    const slots=group(card,'paper-two'); field(slots,`slot${level}_total`,'Espacios totales'); field(slots,`slot${level}_used`,'Gastados');
+    const names=field(card,`spells${level}`); const flags=field(card,`prepared${level}`);
+    attachSpellRows(card,names,flags,{level,rows:rowCounts[level]});
+  }
+  field(box(pages[2],'Anotaciones generales de conjuros'),'spells','Notas de conjuros y ajustes manuales');
+
+  function draft() {
+    const sheet={};
+    for (const [key,{control,type}] of controls) sheet[key]=type==='boolean'?control.checked:type==='number'?control.valueAsNumber:control.value;
+    return {sheet,description:publicDescription.value,notes:privateNotes.value};
+  }
+  const signed=value=>Number.isFinite(value)?`${value>=0?'+':''}${value}`:'—';
+  function updateCalculated() {
+    const {sheet}=draft();
+    for (const [key,value] of calculated) {
+      if (key.startsWith('score_')) value.textContent=signed(modifier(sheet[key]));
+      else if (key.startsWith('save_prof_')||key.startsWith('skill_prof_')) value.textContent=signed(skillBonus(sheet,key));
+      else if (key==='proficiency') value.textContent=signed(proficiency(sheet.level));
+      else if (key==='initiative') value.textContent=signed(modifier(sheet.score_dex));
+      else if (key==='passive') value.textContent=10+skillBonus(sheet,'skill_prof_percepcion');
+      else if (key==='spell_dc'||key==='spell_attack') {
+        const bonus=sheet.spell_ability?modifier(sheet[`score_${sheet.spell_ability}`])+proficiency(sheet.level):NaN;
+        value.textContent=key==='spell_dc'?(Number.isFinite(bonus)?8+bonus:'—'):signed(bonus);
+      } else value.textContent=sheet.char_name||'Tu personaje';
+    }
+  }
+  form.addEventListener('input',event=>{ if (event.target.setCustomValidity) event.target.setCustomValidity(''); feedback.textContent='Borrador sin guardar. El personaje se crea al confirmar el resumen.'; updateCalculated(); });
+  function show(step,focus=true) {
+    current=step; visited=Math.max(visited,step);
+    pages.forEach((page,index)=>{ page.hidden=index!==step; const target=progress.children[index].querySelector('button'); target.disabled=index>visited||busy; if(index===step)target.setAttribute('aria-current','step');else target.removeAttribute('aria-current'); });
+    previous.hidden=step===0; previous.textContent=step===3?'Volver a editar':'Anterior'; next.hidden=step===3; create.hidden=step!==3;
+    stepLabel.textContent=step<3?`Hoja ${step+1} de 3`:'Comprueba todos los datos antes de crear';
+    if (focus) pages[step].querySelector('.creator-page-title').focus();
+  }
+  function validateStep(step) {
+    const sheet=draft().sheet;
+    if (step===0) {
+      controls.get('char_name').control.setCustomValidity(!sheet.char_name.trim()?'Escribe un nombre para el personaje.':'');
+      controls.get('hp_current').control.setCustomValidity(sheet.hp_current>sheet.hp_max?'Los PG actuales no pueden superar los máximos.':'');
+    }
+    if (step===2) for(let level=1;level<=9;level++) controls.get(`slot${level}_used`).control.setCustomValidity(sheet[`slot${level}_used`]>sheet[`slot${level}_total`]?'Los espacios gastados no pueden superar los totales.':'');
+    const invalid=[...pages[step].querySelectorAll('input,textarea,select')].find(control=>!control.checkValidity());
+    if (invalid) { show(step); invalid.reportValidity(); feedback.textContent='Revisa el campo indicado antes de continuar.'; return false; }
+    return true;
+  }
+  function renderReview() {
+    for (const child of [...pages[3].children].slice(1)) child.remove();
+    pages[3].append(element('p',`Se creará un personaje propio de ${user.username}, sin incorporarlo ni compartirlo automáticamente con ninguna campaña.`));
+    const value=draft();
+    for(let step=0;step<3;step++) {
+      const card=box(pages[3],`Hoja ${step+1} · ${CREATOR_STEPS[step]}`,'creator-review-card');
+      const edit=element('button','Editar esta hoja','secondary'); edit.type='button'; edit.addEventListener('click',()=>go(step)); card.append(edit);
+      const list=element('dl',undefined,'creator-review-grid'); card.append(list);
+      for(const spec of fields.filter(field=>fieldStep(field)===step)) {
+        const [,key,label,type]=spec; if (/^prepared[1-9]$/.test(key)) continue;
+        let content=value.sheet[key];
+        if (/^spells[1-9]$/.test(key)) content=parseSpells(content,value.sheet[`prepared${key.slice(-1)}`]).map(row=>`${row.prepared?'● Preparado · ':'○ '}${row.name||'(sin nombre)'}`).join('\n');
+        if(type==='boolean') content=content?'Sí':'No';
+        const item=element('div'); item.append(element('dt',label),element('dd',content===''?'Sin especificar':String(content))); list.append(item);
+      }
+      if(step===1) for(const [label,content] of [['Descripción compartible',value.description],['Notas privadas · solo propietario',value.notes]]) {
+        const item=element('div'); item.append(element('dt',label),element('dd',content||'Sin especificar')); list.append(item);
+      }
+    }
+  }
+  function go(step) {
+    if(busy||step<0||step>3) return;
+    if(step>current) for(let index=0;index<step;index++) if(!validateStep(index)) return;
+    if(step===3) renderReview();
+    feedback.textContent=''; show(step);
+  }
+  form.addEventListener('submit',async event=>{
+    event.preventDefault(); if(busy) return;
+    if(current<3) { go(current+1); return; }
+    for(let index=0;index<3;index++) if(!validateStep(index)) return;
+    await onCreate(draft(),create);
+  });
+  updateCalculated(); show(0,false);
+  return {setBusy(value) {busy=value;form.inert=value;form.setAttribute('aria-busy',String(value));}};
+}

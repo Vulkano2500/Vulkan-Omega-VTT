@@ -2,8 +2,9 @@
 
 ## Estado de la entrega
 
-**14 de diciembre de 2026 · Etapa 1 validada por el usuario. Etapa 2 entregada
-para pruebas · Aplicación 0.2.0 · «Campañas y personajes».**
+**15 de diciembre de 2026 · Etapa 1 validada por el usuario. Funcionalidad de la
+etapa 2 validada por el usuario en local y Vercel. Entrega 0.2.2
+«Creador de tres hojas y revisión final», pendiente de sus pruebas.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -12,15 +13,23 @@ Se registra ese cierre como **validado por el usuario**, no como pruebas ejecuta
 por el asistente. Se resolvieron en configuración la CA TLS de Supabase y la
 coincidencia exacta del dominio gratuito con APP_ORIGIN.
 
-La etapa 2 está escrita y pendiente de tus pruebas. El asistente solo leyó fuentes,
-editó archivos y preparó el ZIP: no instaló paquetes, compiló, ejecutó pruebas,
-aplicó SQL ni modificó GitHub, Vercel o Supabase. Las instrucciones son para que
-tú las ejecutes. No se declara validada la etapa 2 ni se inicia la 3.
+El usuario confirmó las pruebas de la etapa 2, el commit y el funcionamiento en
+Vercel. Solicitó corregir su presentación antes de continuar: escritorio demasiado
+centrado, bienvenida sobredimensionada, ausencia de navegación superior y ficha
+con demasiado desplazamiento. El cierre visual queda pendiente de esta entrega.
+El asistente solo leyó fuentes, editó archivos y preparó el ZIP: no instaló paquetes,
+compiló, ejecutó pruebas, aplicó SQL ni modificó GitHub, Vercel o Supabase.
+Las instrucciones son para que tú las ejecutes. No se inicia la etapa 3.
 
 Las especificaciones aprobadas siguen siendo los seis documentos v2.3 incluidos.
-La versión 0.2.0 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.2.2 identifica el código; no reemplaza la versión documental 2.3.
 
-**Antes de aplicar esta entrega, lee la sección «Etapa 2: aplicar el ZIP» al final.**
+**Para esta entrega lee «0.2.2: aplicar el creador de tres hojas», al final. No repitas el SQL.**
+
+**Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
+juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
+La validación de cada entrega incluye su composición de escritorio, densidad,
+navegación, estados, móvil y teclado, además de los permisos y el guardado.
 
 ## Qué incluye la etapa 1
 
@@ -319,7 +328,7 @@ No se incluye ningún endpoint de viaje temporal ni bypass de autenticación.
 | Etapa | Entrega prevista | Antes de darla por cerrada |
 |---|---|---|
 | 1. Cuentas y acceso | 0.1.0, validada por el usuario el 14-12-2026 | Cierre confirmado por el usuario |
-| 2. Permisos y persistencia | 0.2.0, código entregado para tus pruebas | Validar permisos, notas privadas, revisiones, concurrencia y revocación |
+| 2. Permisos y persistencia | Funcionalidad 0.2.0 validada por el usuario el 15-12-2026; interfaz y creador acumulativos 0.2.2 entregados | Validación visual y regresión de las correcciones pendientes |
 | 3. Encuentros | Tres plazas, pausa y reconexión | Concurrencia sin cuarta plaza y recuperación de estado |
 | 4. Narración | Imágenes, presentaciones, chat y dados | Cuotas, privacidad, historial y consistencia |
 | 5. Tablero | Adaptación del original, barra inferior, criaturas | Permisos, interacción, marcos y ausencia de header |
@@ -337,7 +346,9 @@ commit real. No sustituyas un `.env` local con ejemplos de una entrega.
 | Entrega | Fecha | Base necesaria | Commit sugerido | Contenido | Validación |
 |---|---|---|---|---|---|
 | 0.1.0 — Etapa 1 completa | 2026-12-11 | Carpeta nueva; documentos v2.3 | `feat: Sentando bases` | Cuentas, enlaces, recuperación, administrador, sesiones persistentes e inactividad; interfaz de fuego/vidrio; SQL privado, configuración y pruebas para el usuario | Validada por el usuario el 2026-12-14 |
-| 0.2.0 — Etapa 2 | 2026-12-14 | Etapa 1 validada, cuentas y rol vulkan_app existentes | `feat: Campañas y personajes persistentes` | Mesas, membresías por aceptación, archivo/reactivación, transferencia de GM, fichas, notas privadas, biblioteca, revisiones, versiones y reintentos | Pendiente del usuario |
+| 0.2.0 — Etapa 2 | 2026-12-14 | Etapa 1 validada, cuentas y rol vulkan_app existentes | `feat: Campañas y personajes persistentes` | Mesas, membresías por aceptación, archivo/reactivación, transferencia de GM, fichas, notas privadas, biblioteca, revisiones, versiones y reintentos | Funcionalidad validada por el usuario el 2026-12-15; presentación corregida en 0.2.1 |
+| 0.2.1 — Interfaz de escritorio | 2026-12-15 | 0.2.0 y SQL 002 ya aplicado | `fix: Navegación de escritorio y ficha por pestañas` | Header con navegación y menú de usuario, búsqueda autorizada, diseño ancho con panel lateral, ficha por pestañas y competencias compactas | Pendiente de las pruebas del usuario |
+| 0.2.2 — Creador de tres hojas | 2026-12-15 | 0.2.0 o 0.2.1 y SQL 002 ya aplicado | `feat: Creador de tres hojas con revisión final` | Creación guiada, distribución de la referencia, atributos con modificador grande y óvalo, ataques y conjuros por nivel, creación final con notas privadas | Pendiente de las pruebas del usuario; incluye la interfaz 0.2.1 |
 
 **Commits reales:** el usuario gestiona GitHub; sus hashes no se han consultado ni
 se inventan en esta guía. Registra aquí el hash real después de confirmar cada entrega.
@@ -609,3 +620,268 @@ se habilita su carga. Cuando se incorporen se probarán Storage, cuotas y revoca
 Fuentes de la revisión técnica: [conexión PostgreSQL de Supabase](https://supabase.com/docs/guides/database/connecting-to-postgres),
 [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security) y
 [changelog](https://supabase.com/changelog). No se aplicaron cambios a servicios.
+
+## 0.2.1: interfaz funcional de escritorio
+
+Esta corrección responde a las capturas y observaciones del usuario. Se mantiene
+Ponytail, CSS/JavaScript del proyecto, la paleta de fuego y las superficies de
+vidrio oscuro. No incorpora otro framework, biblioteca de animación ni fuentes
+remotas. Funcionalidad y presentación se desarrollan en la misma entrega.
+
+- Header de ancho completo al entrar: marca, Campañas, Personajes, búsqueda y botón de usuario a la derecha. Se elimina del área de trabajo la bienvenida grande que desplazaba todo el contenido.
+- Menú de usuario con identidad/rol, Configuración de cuenta, Buscar mis personajes, Buscar mis campañas y Cerrar sesión. Puede cerrarse con Escape, al salir con el foco y al pulsar fuera.
+- Configuración de cuenta muestra la identidad y el procedimiento de recuperación existente; no simula edición de usuario ni nuevos ajustes que no tienen backend. La administración de invitaciones de registro/recuperación continúa dentro de Cuenta.
+- Búsqueda real mediante el listado autorizado de `/api/game/home`; no consulta otras cuentas, personajes ajenos ni notas. Filtra por palabras y sin distinguir tildes. Al seleccionar abre el recurso, que vuelve a validar permisos en el servidor.
+- El área autenticada aprovecha el ancho disponible, con tarjetas de campaña/personaje a la izquierda y creación/gestión contextual en un panel lateral. Se conserva un diseño adaptativo para pantallas pequeñas.
+- La ficha se organiza en Resumen, Combate, Competencias, Equipo y recursos, Conjuros, Historia, Notas privadas (solo propietario), y Gestión y revisiones. Ya no requiere desplegar todas las secciones en una página larga.
+- Cambiar de pestaña conserva los datos escritos. Guardar ficha envía los cambios de todas sus pestañas de datos; las notas privadas mantienen su formulario y versión independientes. Si un campo oculto no es válido, se abre su pestaña para corregirlo.
+- Cabecera compacta del personaje, PG, armadura, iniciativa y competencia; seis atributos en una fila en escritorio. Bonos visuales de atributos, habilidades y salvaciones a partir de los valores actuales, sin cambiar datos ni tirar dados.
+- Competencias en filas compactas, con checkbox a la izquierda, nombre y bono alineado a la derecha. Las áreas de pulsación siguen teniendo 44 px; se eliminan los márgenes que hacían ocupar casi una pantalla por grupo.
+- Las propuestas, retirada, compartición, duplicación e historial se agrupan en Gestión y revisiones. Se conservan bloqueo por incorporación pendiente, archivo, diferencias de rol, control de versión y reintentos.
+
+## 0.2.1: aplicar el ZIP de interfaz
+
+Base: la etapa 2 (0.2.0) ya instalada y probada, con SQL 002 aplicado. Este ZIP es
+una actualización de interfaz de **nueve archivos**, sin archivos retirados:
+
+```text
+index.html                         modificado
+src/access.js                      modificado
+src/game.js                        modificado
+src/styles/desktop.css             nuevo
+shared/workspace-ui.mjs            nuevo
+tests/workspace-ui.test.js         nuevo
+package.json                       versión 0.2.1
+package-lock.json                  solo metadatos raíz de versión
+GUIA_DEL_PROYECTO.md                actualizado
+```
+
+1. Conserva tu commit actual como punto de regreso.
+2. Descomprime `Vulkan_Omega_0.2.1_Interfaz_escritorio.zip` sobre la raíz del proyecto. Mantén los demás archivos de 0.2.0, incluidos `shared/sheet.json` y los CSS anteriores.
+3. **No ejecutes SQL 001 ni 002 otra vez. No hay migración, dependencias o variables nuevas.** Se conservan el acceso y tus datos.
+4. Reinicia Vite y el servidor local. Ejecuta tú `npm test` y `npm run build` y realiza las comprobaciones siguientes. No fueron ejecutadas por el asistente.
+5. Cuando lo valides, confirma únicamente los cambios de esta entrega y sube a GitHub. Vercel recompilará si mantienes la integración automática con main. Comprueba el despliegue Ready y el dominio estable.
+
+Comandos compatibles con Fish, desde la raíz del proyecto:
+
+```text
+git status
+git add index.html src/access.js src/game.js src/styles/desktop.css shared/workspace-ui.mjs tests/workspace-ui.test.js package.json package-lock.json GUIA_DEL_PROYECTO.md
+git diff --cached --stat
+git commit -m "fix: Navegación de escritorio y ficha por pestañas"
+git push origin main
+```
+
+Registra el hash real y tus resultados; no se inventa un commit en esta guía.
+Para volver atrás, revierte ese commit y vuelve a desplegar: esta actualización
+no cambia la base de datos.
+
+## 0.2.1: validación de la interfaz que ejecutarás tú
+
+| Comprobación | Resultado esperado |
+|---|---|
+| Escritorio de 1366 y 1920 px | Header ancho, contenido desde márgenes moderados, tarjetas y panel lateral; sin bienvenida que consuma media pantalla |
+| Navegación superior | Campañas y Personajes abren sus vistas y muestran el área activa |
+| Usuario y Cuenta | Menú a la derecha, opciones reales, cierre con Escape/clic exterior/Tab y cierre de sesión funcionando |
+| Búsqueda | Encuentra por nombre/clase/campaña y tildes; filtra el tipo desde el menú; solo devuelve datos autorizados |
+| Ficha: cambiar pestañas | Conserva campos escritos sin guardar; no guarda ni descarta por cambiar de sección |
+| Guardar desde otra pestaña | Guarda todos los cambios ordinarios de la ficha; al recargar reaparecen |
+| Campo numérico inválido o nombre vacío | Abre la pestaña correspondiente; muestra la validación sin perder el resto de la ficha |
+| Competencias | Salvaciones y habilidades compactas, legibles, checkbox pulsable por su fila y bonos correctos |
+| Notas privadas | Solo propietario; guardado separado y sin mezclar con Guardar ficha |
+| Gestión | Incorporación, propuestas, retirada, compartición, copia e historial siguen accesibles |
+| Conflicto en otra pestaña/dispositivo | Conserva el borrador y rechaza la versión antigua, sin sobrescritura silenciosa |
+| Expiración/cierre de sesión | Header privado, menús, búsqueda y contenido se retiran; las consultas automáticas no renuevan actividad |
+| Pantalla estrecha, teclado y zoom | Header se reorganiza, panel lateral baja y tabs pueden recorrerse con flechas/Home/End; foco visible y sin desplazamiento horizontal de toda la página |
+| Movimiento reducido | Sin animaciones de pulsación, según el CSS existente |
+
+`tests/workspace-ui.test.js` comprueba que la distribución no omita campos,
+la búsqueda limitada al listado recibido y los bonos visuales. No sustituye las
+pruebas de navegador ni acredita contraste o adaptación visual. No se ejecutaron
+compilaciones, tests, servidor ni navegador durante la preparación del ZIP.
+
+## 0.2.2: creador de tres hojas y revisión final
+
+El usuario solicitó que la creación siguiera las tres hojas de personaje adjuntas.
+Esta entrega incorpora ese recorrido con la identidad visual propia de Vulkan:
+fuego, vidrio oscuro y bordes cálidos, usando la distribución de campos de las
+referencias. No se usan sus imágenes como fondos de formulario ni se copian logos.
+
+El flujo es **Hoja 1 → Siguiente → Hoja 2 → Siguiente → Hoja 3 → Siguiente →
+Resumen completo → Crear personaje**. Desde el resumen se puede volver a editar
+cada hoja o regresar a la tercera con «Volver a editar». No se crea una ficha vacía
+al pulsar Comenzar ni se envía un POST de creación al avanzar de hoja.
+
+Las hojas son tres pantallas del mismo creador, sin recargar el documento. Se
+conservan sus controles y valores al avanzar y retroceder. El paso de revisión se
+reconstruye con los valores actuales cada vez que se abre, sin mantener un resumen
+antiguo tras editar. Los pasos aún no visitados no permiten saltarse la secuencia;
+al volver a un paso visitado se validan las hojas anteriores si se avanza.
+
+**Hoja 1 — Identidad y aventura:** nombre a la izquierda de la cabecera; clase,
+nivel, trasfondo, jugador, raza, alineamiento y experiencia a la derecha. Cuerpo de
+tres columnas: atributos en una columna vertical con inspiración, competencia,
+salvaciones, habilidades, percepción e idiomas a su lado; combate, PG, dados de
+golpe, salvaciones de muerte, ataques, monedas, equipo y recursos en el centro;
+personalidad, ideales, vínculos, defectos y rasgos a la derecha.
+
+**Hoja 2 — Apariencia e historia:** nombre repetido en lectura y edad, altura,
+peso, ojos, piel y cabello en cabecera. Apariencia e historia en el bloque
+izquierdo; aliados/organizaciones y símbolo en la parte superior derecha, rasgos
+adicionales en el centro y tesoro debajo. La apariencia se describe con texto;
+los retratos siguen pendientes de Storage en la etapa de imágenes. También están
+la descripción compartible y las notas privadas, identificadas expresamente.
+
+**Hoja 3 — Conjuros:** clase lanzadora y atributo, CD y ataque de conjuros. Se
+muestran CD/ataque calculados y se permiten ajustes manuales opcionales. Las
+columnas siguen 0–2, 3–5 y 6–9: trucos y niveles 1/2 a la izquierda; niveles 3/4/5
+en el centro; niveles 6/7/8/9 a la derecha. Cada nivel tiene espacios totales,
+gastados, nombres y casillas de preparación. Se pueden añadir filas hasta 24 por
+nivel, con 240 caracteres por nombre. No se añade catálogo de conjuros ni motor
+automático de reglas.
+
+**Atributos:** los seis usan el nombre arriba, el modificador grande y en negrita
+en el cuerpo del recuadro y el valor base en el óvalo inferior. Por ejemplo, 20
+produce +5, 10 produce +0 y 8 produce -1. Se actualizan al escribir. Esta forma
+visual también se aplica a los atributos al editar una ficha existente; el
+creador los dispone verticalmente como la referencia.
+
+**Resumen:** presenta los campos de las tres hojas, incluidos ceros y estados
+de competencia, ataques, rasgos, apariencia, equipo, conjuros/preparación,
+descripción y notas privadas. Los vacíos se identifican sin inventar valores.
+Los botones «Editar esta hoja» regresan sin descartar datos. El personaje se crea
+solo al confirmar, bajo el usuario autenticado, sin campaña ni compartición
+automáticas. El campo Nombre del jugador es descriptivo; no cambia al propietario.
+
+## 0.2.2: compatibilidad y guardado
+
+Se amplía `shared/sheet.json` con campos para ataques separados, casillas de
+salvaciones de muerte, espacios y conjuros de nivel 1–9, preparación, apariencia
+textual, símbolo, jugador y ajustes manuales de iniciativa/percepción/CD/ataque.
+Los nombres de campos compatibles reutilizan los del original cuando existían.
+
+El backend valida esos campos y agrega valores iniciales a la lectura de fichas
+anteriores sin modificarlas en la base. Un guardado aplica cambios sobre la ficha
+actual, conservando equipo, PG, notas, propietario, vínculos e identidad. Los
+textos antiguos `spells`, `attacks_notes` y `death_saves` siguen disponibles como
+anotaciones: no se intenta interpretar ni convertir automáticamente su contenido.
+
+En las fichas ya creadas, los nuevos conjuros por nivel se editan en su pestaña
+Conjuros, con filas y marcas de preparación; los campos actuales no se sustituyen
+por una copia del resumen. Las fichas y notas privadas siguen teniendo versiones
+y permisos independientes. Las nuevas entradas iniciales de notas se crean junto
+con la ficha dentro de la misma transacción; si falla una parte no queda una ficha
+creada a medias.
+
+No se permite PG actual mayor que máximo, espacios gastados mayores que totales
+ni marcar como preparado un conjuro sin nombre. Los campos opcionales se pueden
+dejar vacíos, incluyendo toda la información de lanzamiento para un personaje
+sin magia. El nombre es obligatorio y los números se validan con sus rangos.
+
+Durante el envío final se bloquea el creador para evitar cambios del borrador
+mientras se comprueba el resultado. Si la respuesta es incierta, el botón
+Reintentar del espacio de trabajo reutiliza la operación; no se vuelve a crear
+con un ID distinto. Al expirar o cerrar el acceso, el borrador privado se retira.
+Sigue siendo un borrador en memoria: no sobrevive a recargar, cerrar la pestaña
+o vencer la sesión; el navegador avisa si hay cambios sin guardar.
+
+## 0.2.2: aplicar el creador de tres hojas
+
+Este ZIP es **acumulativo para las correcciones de interfaz**: puede aplicarse
+directamente sobre la etapa 2 (0.2.0) o sobre 0.2.1. Incluye los archivos de la
+interfaz 0.2.1 para no depender de que ya hubieras aplicado el ZIP anterior.
+Requiere la etapa 2 y SQL 002 ya instalados. No es el proyecto completo inicial.
+
+1. Guarda tu commit anterior como punto de regreso.
+2. Superpón `Vulkan_Omega_0.2.2_Creador_tres_hojas.zip` sobre la raíz con package.json.
+3. **No ejecutes SQL, no cambies variables y no crees otra cuenta administradora.** La tabla de fichas ya guarda los datos en JSONB y la tabla de notas ya existe.
+4. Reinicia ambos servidores locales. Esta actualización cambia cliente y servidor: no basta con sustituir solo el CSS.
+5. Ejecuta tus compilaciones y pruebas y comprueba el recorrido completo antes de subirlo al grupo.
+6. Confirma y sube todos los archivos juntos a GitHub. Vercel reconstruirá el proyecto si mantienes el despliegue automático; espera Ready y repite el recorrido en el dominio estable.
+
+Archivos nuevos respecto a 0.2.1:
+
+```text
+src/character-creator.js
+src/spell-rows.js
+src/styles/creator.css
+shared/creator-model.mjs
+tests/creator.test.js
+```
+
+Archivos modificados respecto a 0.2.1:
+
+```text
+index.html
+src/game.js
+shared/sheet.json
+server/game.js
+server/game-rules.js
+tests/game.integration.js
+package.json
+package-lock.json
+GUIA_DEL_PROYECTO.md
+```
+
+También se incluyen `src/access.js`, `src/styles/desktop.css`,
+`shared/workspace-ui.mjs` y `tests/workspace-ui.test.js` procedentes de 0.2.1.
+No se elimina ningún archivo, no se incluyen secretos y no se añaden paquetes.
+Los metadatos de versión del lockfile pasan a 0.2.2, sin regenerar dependencias.
+
+Comprobaciones que ejecutarás tú:
+
+```text
+npm test
+npm run build
+```
+
+En la base descartable preparada para la integración, con sus cuentas y .env.test:
+
+```text
+npm run test:game
+```
+
+Esa prueba ahora también comprueba que una nota inválida no cree un personaje a
+medias y que notas iniciales, ataques, atributos, conjuros, preparación y espacios
+sean recuperables. El asistente no ejecutó ninguna de estas pruebas.
+
+Commit sugerido, después de tu revisión (desde la raíz, compatible con Fish):
+
+```text
+git add index.html src/access.js src/game.js src/character-creator.js src/spell-rows.js src/styles/desktop.css src/styles/creator.css shared/sheet.json shared/workspace-ui.mjs shared/creator-model.mjs server/game.js server/game-rules.js tests/workspace-ui.test.js tests/creator.test.js tests/game.integration.js package.json package-lock.json GUIA_DEL_PROYECTO.md
+git diff --cached --stat
+git commit -m "feat: Creador de tres hojas con revisión final"
+git push origin main
+```
+
+No se ha creado un commit real ni aplicado cambios en tus servicios. Si vuelves
+al código anterior, conserva la base y los personajes; no borres tablas. Las
+versiones antiguas del cliente no muestran los campos nuevos, pero no hay que
+eliminar sus datos para revertir la interfaz.
+
+## 0.2.2: pruebas manuales de aceptación
+
+| Prueba | Resultado esperado |
+|---|---|
+| Pulsar Comenzar creación y consultar la lista desde otra pestaña | No existe ningún personaje nuevo todavía |
+| Hoja 1 y Siguiente | Valida nombre y números; abre la hoja 2 conservando datos |
+| Hoja 2 y Siguiente | Abre la hoja 3 con historia, apariencia y notas conservadas |
+| Hoja 3 y Siguiente | Abre el resumen, sin crear ni guardar todavía |
+| Volver desde resumen a cada hoja | Conserva todos los datos, con el resumen actualizado al regresar |
+| Fuerza 20, Destreza 8 | Recuadros muestran +5 y -1, con 20 y 8 en sus óvalos; seis atributos verticales en la hoja 1 |
+| Distribución de escritorio | Hoja 1: atributos/competencias, combate/equipo y rasgos; hoja 2: apariencia/historia y aliados/rasgos/tesoro; hoja 3: columnas 0–2, 3–5, 6–9 |
+| Ataques, monedas y salvaciones de muerte | Se muestran por separado, se conservan en el resumen y tras crear/recargar |
+| Preparar un conjuro, editar nombre, agregar fila | Nombre y preparación se mantienen vinculados, incluso con una fila vacía intermedia |
+| Gastados mayores que totales o preparado sin nombre | Bloquea el avance/guardado y enfoca el campo indicado |
+| Personaje sin magia | Puede avanzar dejando los textos de conjuros vacíos y espacios a cero |
+| Crear al final, doble clic o reintento tras corte | Un solo personaje; resultado incierto no se anuncia como guardado; reintento usa la misma operación |
+| Notas privadas iniciales | Las lee el propietario; no aparecen en la ficha del GM ni en la biblioteca |
+| Abrir una ficha de 0.2.0/0.2.1 | Identidad, campos antiguos, PG, inventario, vínculos y textos conservados; nuevos campos con valores iniciales |
+| Nueva creación en Vercel | Mismo flujo y persistencia usando la configuración existente |
+| Teclado y móvil/zoom | Foco visible, paso inválido accesible y columnas reorganizadas sin desplazamiento horizontal de toda la página |
+| Abandonar/recargar antes de crear | Avisa si hay cambios; no crea fichas vacías; el borrador no se presenta como persistido |
+
+Los tests nuevos comprueban asignación completa de campos, preparación por filas,
+20 → +5, valores anteriores y validación de nuevos datos. La revisión del código
+fue estática. No se ejecutó la aplicación ni se verificó visualmente en navegador
+durante esta entrega: esas comprobaciones siguen a cargo del usuario.

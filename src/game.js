@@ -1,4 +1,7 @@
 import fields from '../shared/sheet.json';
+import { SHEET_PAGES, searchEntries, modifier, proficiency, skillBonus } from '../shared/workspace-ui.mjs';
+import { createCharacterWizard } from './character-creator.js';
+import { attachSpellRows } from './spell-rows.js';
 
 const STRUCTURAL = ['race', 'class_level', 'level'];
 const labels = Object.fromEntries(fields.map(([, key, label]) => [key, label]));
@@ -22,13 +25,16 @@ function card(parent, title) { const box = node('section', undefined, 'glass'); 
 function actions(parent) { const group = node('div', undefined, 'actions'); parent.append(group); return group; }
 function input(parent, label, { type = 'text', value = '', max = 100, required = false, disabled = false } = {}) {
   const box = node('div', undefined, 'sheet-field');
+  box.classList.toggle('is-check', type === 'checkbox');
+  box.classList.toggle('is-textarea', type === 'textarea');
   const wrapper = node('label', label);
   const control = document.createElement(type === 'textarea' ? 'textarea' : 'input');
   if (type !== 'textarea') control.type = type;
   if (type === 'checkbox') { control.checked = Boolean(value); wrapper.className = 'check'; }
   else { control.value = value; control.maxLength = max; }
   control.required = required; control.disabled = disabled;
-  wrapper.append(control); box.append(wrapper); parent.append(box);
+  if (type === 'checkbox') wrapper.prepend(control); else wrapper.append(control);
+  box.append(wrapper); parent.append(box);
   return control;
 }
 function select(parent, label, options) {
@@ -49,14 +55,81 @@ function diffTable(parent, rows) {
 export function createWorkspace({ api, expired }) {
   const root = document.getElementById('workspace');
   let user; let generation = 0; let view = { type: 'campaigns' }; let home;
-  let dirty = false; let loading = false; let pending = null; let checking = false;
+  let dirty = false; let loading = false; let pending = null; let checking = false; let focusView = false; let creator = null;
   const dirtyForms = new Set();
   let nav; let content; let feedback; let retry; let activeCampaign; let activeCharacter;
+  let sheetLocation = { id: null, tab: 'overview' }; let searchHome; let searchScope = 'all'; let searchGeneration = 0;
+  const menu = document.getElementById('user-menu');
+  const menuToggle = document.getElementById('user-menu-toggle');
+  const searchDialog = document.getElementById('workspace-search');
+  const searchInput = document.getElementById('workspace-search-input');
+  const searchResults = document.getElementById('search-results');
+  const searchStatus = document.getElementById('search-status');
+  function closeMenu(returnFocus = false) {
+    menu.hidden = true; menuToggle.setAttribute('aria-expanded', 'false');
+    if (returnFocus) menuToggle.focus();
+  }
+  function closeSearch(returnFocus = false) {
+    searchGeneration++; searchHome = null; searchResults.replaceChildren(); searchInput.value = '';
+    if (searchDialog.open) searchDialog.close();
+    if (returnFocus && user) document.getElementById('open-search').focus();
+  }
+  function renderSearch() {
+    searchResults.replaceChildren();
+    if (!searchHome) return;
+    const entries = searchEntries(searchHome, searchInput.value, searchScope);
+    searchStatus.textContent = entries.length ? `${entries.length} resultado${entries.length === 1 ? '' : 's'}${entries.length === 24 ? ' · afina la búsqueda para ver otros' : ''}` : 'No hay coincidencias entre tus recursos autorizados.';
+    for (const entry of entries) {
+      const item = node('li');
+      const target = button('', () => { closeSearch(); navigate({ type: entry.type, id: entry.id }); }, 'search-result');
+      target.append(node('span', entry.type === 'campaign' ? 'CAMPAÑA' : 'PERSONAJE', 'result-kind'), node('strong', entry.name), node('small', entry.detail));
+      item.append(target); searchResults.append(item);
+    }
+  }
+  async function openSearch(scope = 'all') {
+    closeMenu();
+    if (!user || pending) { tell('Comprueba primero la operación pendiente.'); return; }
+    if (searchDialog.open) { searchInput.focus(); return; }
+    searchScope = scope; searchHome = null; searchResults.replaceChildren();
+    document.getElementById('search-title').textContent = scope === 'characters' ? 'Buscar mis personajes' : scope === 'campaigns' ? 'Buscar mis campañas' : 'Buscar en tu Vulkan';
+    searchStatus.textContent = 'Consultando tus recursos autorizados…';
+    searchDialog.showModal(); searchInput.focus();
+    const currentUser = user.id; const request = ++searchGeneration;
+    try {
+      const data = await api('/game/home');
+      if (user?.id !== currentUser || request !== searchGeneration || !searchDialog.open) return;
+      searchHome = data; renderSearch();
+    } catch (error) {
+      if (user?.id !== currentUser || request !== searchGeneration) return;
+      if (error.status === 401) { closeSearch(); await fail(error); }
+      else searchStatus.textContent = 'No se pudo cargar la búsqueda. Ciérrala y vuelve a intentarlo.';
+    }
+  }
+  menuToggle.addEventListener('click', () => {
+    const open = menu.hidden; menu.hidden = !open; menuToggle.setAttribute('aria-expanded', String(open));
+    if (open) menu.querySelector('button').focus();
+  });
+  menu.parentElement.addEventListener('focusout', event => { if (event.relatedTarget && !menu.parentElement.contains(event.relatedTarget)) closeMenu(); });
+  document.addEventListener('pointerdown', event => { if (!event.target.closest('.user-menu-anchor')) closeMenu(); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !menu.hidden) { event.preventDefault(); closeMenu(true); } });
+  for (const target of document.querySelectorAll('[data-nav]')) target.addEventListener('click', () => { closeMenu(menu.contains(target)); navigate({ type: target.dataset.nav }); });
+  for (const target of document.querySelectorAll('[data-search]')) target.addEventListener('click', () => void openSearch(target.dataset.search));
+  document.getElementById('open-search').addEventListener('click', () => void openSearch());
+  document.getElementById('close-search').addEventListener('click', () => closeSearch(true));
+  document.getElementById('logout').addEventListener('click', () => closeMenu());
+  searchDialog.addEventListener('cancel', event => { event.preventDefault(); closeSearch(true); });
+  searchInput.addEventListener('input', renderSearch);
   function tell(text) { if (feedback) feedback.textContent = text; }
   function reset() {
-    generation++; user = null; home = null; pending = null; dirty = false; loading = false;
+    generation++; user = null; home = null; pending = null; dirty = false; loading = false; focusView = false;
+    creator = null;
     dirtyForms.clear();
     activeCampaign = null; activeCharacter = null;
+    closeMenu(); closeSearch(); sheetLocation = { id: null, tab: 'overview' };
+    document.title = 'Vulkan · El comienzo de tu historia';
+    document.body.classList.remove('is-authenticated');
+    document.getElementById('primary-navigation').hidden = true;
+    document.getElementById('header-controls').hidden = true;
     root.replaceChildren();
   }
   async function fail(error) {
@@ -67,13 +140,14 @@ export function createWorkspace({ api, expired }) {
   function navigate(next) {
     if (pending) { tell('Primero comprueba la operación pendiente con Reintentar.'); return; }
     if (!unsaved()) return;
-    dirty = false; view = next; void load();
+    dirty = false; view = next; focusView = true; void load();
   }
   async function mutate(path, body, done, trigger) {
     if (pending) { tell('Comprueba primero la operación pendiente.'); return; }
     const sourceForm = trigger?.closest('form');
     if ([...dirtyForms].some(form => form !== sourceForm) && !window.confirm('Otros formularios tienen cambios sin guardar. ¿Descartarlos al continuar con esta acción?')) return;
     pending = { path, body, id: crypto.randomUUID(), done, trigger };
+    creator?.setBusy(true);
     await runMutation();
   }
   async function runMutation() {
@@ -99,6 +173,7 @@ export function createWorkspace({ api, expired }) {
     } finally {
       operation.running = false;
       if (operation.trigger) operation.trigger.disabled = false;
+      creator?.setBusy(Boolean(pending));
     }
   }
   function bind(form, path, values, done = () => load()) {
@@ -113,23 +188,21 @@ export function createWorkspace({ api, expired }) {
     return trigger => { if (window.confirm(text)) void mutate(path, body, done, trigger); };
   }
   function heading(title, subtitle) {
+    document.title = `${title} · Vulkan`;
     const header = node('div', undefined, 'section-heading'); const text = node('div');
-    text.append(node('h2', title)); if (subtitle) paragraph(text, subtitle);
+    text.append(node('p', view.type === 'character' ? 'FICHA DE PERSONAJE' : view.type === 'campaign' ? 'MESA DE CAMPAÑA' : 'TU ESPACIO EN VULKAN', 'eyebrow'), node('h2', title)); if (subtitle) paragraph(text, subtitle);
     header.append(text, button('Actualizar', () => { if (pending) return tell('Reintenta la operación pendiente antes de actualizar.'); if (unsaved()) { dirty = false; void load(); } }));
     content.append(header);
   }
   function empty(parent, text) { paragraph(parent, text, 'empty'); }
   function build() {
     root.replaceChildren();
-    nav = node('nav', undefined, 'workspace-nav'); nav.setAttribute('aria-label', 'Áreas de Vulkan');
-    for (const [type, label] of [['campaigns','Mesas'],['characters','Personajes'],['account','Cuenta']]) {
-      const item = button(label, () => navigate({ type })); item.dataset.tab = type; nav.append(item);
-    }
+    nav = document.getElementById('primary-navigation');
     feedback = node('p', '', 'workspace-message'); feedback.setAttribute('role', 'status'); feedback.setAttribute('aria-live', 'polite');
     retry = button('Reintentar la misma operación', () => void runMutation()); retry.hidden = true;
     content = node('div', undefined, 'workspace-content');
     content.addEventListener('input', event => { dirty = true; const form = event.target.closest('form'); if (form) dirtyForms.add(form); tell('Cambios sin guardar.'); });
-    root.append(nav, feedback, retry, content);
+    root.append(feedback, retry, content);
   }
   async function load() {
     const current = ++generation;
@@ -137,8 +210,8 @@ export function createWorkspace({ api, expired }) {
     loading = true;
     content.inert = true;
     for (const item of nav.children) {
-      const tab = view.type === 'campaign' ? 'campaigns' : view.type === 'character' ? 'characters' : view.type;
-      if (item.dataset.tab === tab) item.setAttribute('aria-current', 'page'); else item.removeAttribute('aria-current');
+      const tab = view.type === 'campaign' ? 'campaigns' : ['character','creator'].includes(view.type) ? 'characters' : view.type;
+      if (item.dataset.nav === tab) item.setAttribute('aria-current', 'page'); else item.removeAttribute('aria-current');
     }
     document.getElementById('admin-panel').hidden = !(view.type === 'account' && user.role === 'admin');
     tell('Cargando…');
@@ -150,13 +223,30 @@ export function createWorkspace({ api, expired }) {
       if (view.type === 'campaign') data = await api(`/game/campaigns/${view.id}`);
       if (view.type === 'character') data = await api(`/game/characters/${view.id}`);
       if (current !== generation) return;
-      content.replaceChildren(); dirtyForms.clear(); activeCampaign = null; activeCharacter = null;
+      content.replaceChildren(); creator = null; content.className = `workspace-content view-${view.type}`; dirtyForms.clear(); activeCampaign = null; activeCharacter = null;
       if (view.type === 'campaigns') renderCampaigns();
       else if (view.type === 'characters') renderCharacters();
       else if (view.type === 'campaign') { activeCampaign = data.campaign; renderCampaign(data); }
       else if (view.type === 'character') { activeCharacter = data; await renderCharacter(data, current); }
-      else { heading('Cuenta', 'Tus credenciales y tu acceso se conservan entre sesiones.'); if (user.role !== 'admin') paragraph(content, 'Para recuperar tu contraseña, contacta al administrador.'); }
-      if (current === generation) { tell('Actualizado.'); dirty = false; }
+      else if (view.type === 'creator') {
+        heading('Crear personaje','Tres hojas, una revisión final y una nueva historia. Tus datos se conservan al avanzar o retroceder.');
+        creator = createCharacterWizard(content,{ user,onCreate: (body,trigger) => mutate('/characters',body,result => {view={type:'character',id:result.id};sheetLocation={id:null,tab:'overview'};return load();},trigger) });
+      }
+      else {
+        heading('Configuración de cuenta', 'Tu identidad y las opciones de acceso de tu grupo.');
+        const profile = card(content, 'Tu perfil'); profile.classList.add('profile-card');
+        const account = node('dl', undefined, 'profile-data');
+        for (const [label, value] of [['Usuario', user.username], ['Rol de instalación', user.role === 'admin' ? 'Administrador' : 'Jugador'], ['Acceso', 'Usuario y contraseña · sin correo']]) account.append(node('dt', label), node('dd', value));
+        profile.append(account);
+        const recovery = card(content, 'Acceso y recuperación');
+        paragraph(recovery, 'Para cambiar o recuperar tu contraseña, solicita al administrador un enlace privado. La recuperación conserva tus personajes y campañas y cierra los accesos anteriores.');
+        if (user.role === 'admin') paragraph(recovery, 'La gestión de invitaciones y recuperación de cuentas aparece debajo. Tu rol técnico no concede acceso a campañas ajenas.', 'note');
+      }
+      if (current === generation) {
+        tell('Actualizado.'); dirty = false;
+        content.inert = false;
+        if (focusView) { const title = content.querySelector('.section-heading h2'); if (title) { title.tabIndex = -1; title.focus(); } focusView = false; }
+      }
     } catch (error) {
       if (current !== generation) return;
       if (error.status === 404 || error.status === 403) {
@@ -166,9 +256,10 @@ export function createWorkspace({ api, expired }) {
     } finally { if (current === generation) { loading = false; content.inert = false; } }
   }
   function renderCampaigns() {
-    heading('Tus mesas', 'Prepara tu campaña y reúne al grupo.');
+    heading('Campañas', 'Tu grupo, tus mundos y las historias que siguen encendidas.');
+    const layout = overviewLayout();
     if (home.invitations.length) {
-      const box = card(content, 'Invitaciones recibidas');
+      const box = card(layout.main, 'Invitaciones recibidas');
       for (const i of home.invitations) {
         const entry = card(box, i.name); paragraph(entry, `GM: ${i.gm} · Vence ${date(i.expires_at)}`); paragraph(entry, i.description, 'description');
         const group = actions(entry);
@@ -176,13 +267,13 @@ export function createWorkspace({ api, expired }) {
         group.append(button('Rechazar', trigger => void mutate(`/invitations/${i.id}/respond`, { accept: false }, () => load(), trigger)));
       }
     }
-    const grid = node('div', undefined, 'card-grid'); content.append(grid);
+    const grid = node('div', undefined, 'card-grid'); layout.main.append(grid);
     for (const c of home.campaigns) {
       const box = card(grid, c.name); paragraph(box, `${c.is_gm ? 'GM' : 'Jugador'} · ${c.archived ? 'Archivada · solo consulta' : 'Activa'}`);
       paragraph(box, c.description, 'description'); actions(box).append(button('Abrir campaña', () => navigate({ type: 'campaign', id: c.id })));
     }
     if (!home.campaigns.length) empty(grid, 'Todavía no tienes campañas. Crea una o acepta la invitación de tu GM.');
-    const create = card(content, 'Enciende una nueva historia'); const form = node('form');
+    const create = card(layout.aside, 'Nueva campaña'); const form = node('form');
     const name = input(form, 'Nombre de la campaña', { required: true });
     const description = input(form, 'Descripción para los participantes', { type: 'textarea', max: 4000 });
     submit(form, 'Crear campaña como GM'); create.append(form);
@@ -190,7 +281,8 @@ export function createWorkspace({ api, expired }) {
   }
   function renderCharacters() {
     heading('Mis personajes', 'Tus fichas permanecen contigo, incluso al abandonar una mesa.');
-    const grid = node('div', undefined, 'card-grid'); content.append(grid);
+    const layout = overviewLayout();
+    const grid = node('div', undefined, 'card-grid'); layout.main.append(grid);
     for (const ch of home.characters) {
       const box = card(grid); box.classList.add('character-card'); box.append(node('div', ch.name.slice(0,1).toUpperCase(), 'character-mark'), node('h3', ch.name));
       paragraph(box, `${ch.class_level || 'Clase por definir'} · Nivel ${ch.level}`);
@@ -198,10 +290,9 @@ export function createWorkspace({ api, expired }) {
       actions(box).append(button('Abrir ficha', () => navigate({ type: 'character', id: ch.id })));
     }
     if (!home.characters.length) empty(grid, 'Tu próxima historia empieza con un personaje.');
-    const box = card(content, 'Crear personaje'); const form = node('form');
-    const name = input(form, 'Nombre', { required: true, max: 80 });
-    submit(form, 'Crear ficha D&D 5e 2014'); box.append(form);
-    bind(form, '/characters', () => ({ sheet: { char_name: name.value }, description: '' }), result => { view = { type: 'character', id: result.id }; return load(); });
+    const box = card(layout.aside, 'Forjar un personaje');
+    paragraph(box,'Completa identidad y aventura, apariencia e historia y conjuros. Revisa las tres hojas antes de crear tu personaje.');
+    actions(box).append(button('Comenzar creación',()=>navigate({type:'creator'}),'primary'));
   }
   function renderCampaign(data) {
     const c = data.campaign;
@@ -212,40 +303,45 @@ export function createWorkspace({ api, expired }) {
       const group = actions(box);
       for (const accept of [true, false]) group.append(button(accept ? 'Aceptar dirección' : 'Rechazar', trigger => void mutate(`/campaigns/${c.id}/transfer/respond`, { version: c.version, accept }, () => load(), trigger)));
     }
-    const participants = card(content, 'Participantes'); const list = node('ul', undefined, 'compact-list'); participants.append(list);
+    const layout = overviewLayout();
+    const participants = card(layout.aside, 'Participantes'); const list = node('ul', undefined, 'compact-list'); participants.append(list);
     for (const member of data.members) {
       const li = node('li', `${member.username} · ${member.is_gm ? 'GM' : 'Jugador'}`);
       if (c.isGm && !c.archived && !member.is_gm) actions(li).append(button('Retirar de la campaña', confirmation(`¿Retirar a ${member.username}? Conservará sus personajes y perderá el acceso a esta mesa.`, `/campaigns/${c.id}/remove`, { userId: member.id }), 'secondary danger'));
       list.append(li);
     }
     if (!c.isGm) actions(participants).append(button('Abandonar campaña', confirmation('¿Abandonar la campaña? Tus personajes conservarán sus datos y quedarán sin vínculo.', `/campaigns/${c.id}/leave`, {}, () => { view = { type: 'campaigns' }; return load(); }), 'secondary danger'));
-    const roster = card(content, c.isGm ? 'Fichas incorporadas' : 'Tus fichas en esta campaña');
+    const roster = card(layout.main, c.isGm ? 'Fichas incorporadas' : 'Tus fichas en esta campaña');
     if (!data.roster.length) paragraph(roster, 'No hay fichas incorporadas que puedas consultar.');
     for (const ch of data.roster) actions(roster).append(button(ch.name, () => navigate({ type: 'character', id: ch.id })));
-    const shared = card(content, 'Personajes compartidos');
+    const shared = card(layout.main, 'Personajes compartidos');
     shared.dataset.shared = '';
     paragraph(shared, 'Cada propietario decide compartir su retrato y descripción. La consulta no da acceso a su ficha ni permite copiarla.');
     const grid = node('div', undefined, 'card-grid'); shared.append(grid);
     for (const ch of data.shared) { const box = card(grid, `Compartido por ${ch.owner}`); box.append(node('div', 'V', 'character-mark')); paragraph(box, ch.description || 'Sin descripción.', 'description'); }
     if (!data.shared.length) empty(grid, 'Nadie ha compartido todavía su personaje.');
-    renderRequests(data.requests, c);
-    if (c.isGm) renderCampaignManagement(data);
+    renderRequests(data.requests, c, layout.main);
+    if (c.isGm) renderCampaignManagement(data, layout.aside);
   }
-  function renderCampaignManagement({ campaign: c, members, invitations }) {
+  function overviewLayout() {
+    const layout = node('div', undefined, 'overview-layout'); const main = node('div', undefined, 'overview-main');
+    const aside = node('aside', undefined, 'overview-aside'); layout.append(main, aside); content.append(layout); return { main, aside };
+  }
+  function renderCampaignManagement({ campaign: c, members, invitations }, parent = content) {
     if (!c.archived) {
-      const box = card(content, 'Invitar a una cuenta de Vulkan'); const form = node('form');
+      const box = card(parent, 'Invitar a una cuenta de Vulkan'); const form = node('form');
       const name = input(form, 'Usuario exacto de tu amigo', { required: true, max: 32 });
       paragraph(form, 'La invitación aparecerá en sus Mesas y tendrá siete días de vigencia. Aceptarla no incorpora personajes.', 'note');
       submit(form, 'Enviar invitación de campaña'); box.append(form); bind(form, `/campaigns/${c.id}/invite`, () => ({ username: name.value }));
     }
-    const invitationBox = card(content, 'Invitaciones de campaña');
+    const invitationBox = card(parent, 'Invitaciones de campaña');
     for (const i of invitations) {
       const item = node('p', `${i.username} · ${i.state === 'pending' ? i.expired ? 'Vencida' : 'Pendiente' : i.state === 'accepted' ? 'Aceptada' : i.state === 'declined' ? 'Rechazada' : 'Cancelada'} · ${date(i.expires_at)}`);
       invitationBox.append(item);
       if (i.state === 'pending' && !i.expired) actions(invitationBox).append(button(`Cancelar invitación de ${i.username}`, trigger => void mutate(`/campaigns/${c.id}/invitations/${i.id}/cancel`, {}, () => load(), trigger)));
     }
     if (!invitations.length) paragraph(invitationBox, 'No hay invitaciones.');
-    const manage = card(content, 'Cuidar la campaña'); const form = node('form');
+    const manage = card(parent, 'Cuidar la campaña'); const form = node('form');
     const name = input(form, 'Nombre', { value: c.name, required: true, disabled: c.archived });
     const description = input(form, 'Descripción', { type: 'textarea', value: c.description, max: 4000, disabled: c.archived });
     if (!c.archived) { submit(form, 'Guardar campaña'); bind(form, `/campaigns/${c.id}/update`, () => ({ version: c.version, name: name.value, description: description.value, archived: false })); }
@@ -260,8 +356,8 @@ export function createWorkspace({ api, expired }) {
       if (c.pendingGmId) actions(manage).append(button('Cancelar propuesta de dirección', trigger => void mutate(`/campaigns/${c.id}/transfer`, { version: c.version, userId: null }, () => load(), trigger)));
     }
   }
-  function renderRequests(requests, c) {
-    const box = card(content, 'Solicitudes y decisiones');
+  function renderRequests(requests, c, parent = content) {
+    const box = card(parent, 'Solicitudes y decisiones');
     if (!requests.length) paragraph(box, 'No hay revisiones.');
     for (const request of requests) {
       const entry = card(box, `${requestNames[request.kind]} · ${request.owner_name}`);
@@ -297,24 +393,112 @@ export function createWorkspace({ api, expired }) {
     heading(ch.sheet.char_name, `${ch.isOwner ? 'Tu personaje' : 'Ficha de campaña · acceso del GM'}${ch.campaign ? ' · ' + ch.campaign.name : ' · Sin campaña'}`);
     if (ch.readOnly) paragraph(content, ch.pending?.kind === 'join' ? 'Incorporación pendiente: cancélala antes de editar y volver a presentar la ficha.' : 'Campaña archivada: consulta de ficha y notas.', 'conflict');
     const ownerNeedsReview = ch.isOwner && ch.campaignId && !ch.campaign?.isGm;
-    const box = card(content); const form = node('form'); const controls = new Map();
-    const description = input(form, 'Descripción que podrás compartir con tu campaña', { type: 'textarea', value: ch.description, max: 4000, disabled: ch.readOnly });
-    const sections = [...new Set(fields.map(f => f[0]))];
-    for (const section of sections) {
-      const details = node('details'); details.open = ['Identidad','Combate'].includes(section);
-      details.append(node('summary', section)); const grid = node('div', undefined, 'field-grid');
-      for (const [group,key,label,type,min,max] of fields.filter(f => f[0] === section)) {
-        const locked = ch.readOnly || (ownerNeedsReview && STRUCTURAL.includes(key));
-        const control = input(grid, label, { type: type === 'boolean' ? 'checkbox' : type, value: ch.sheet[key], max: type === 'number' ? undefined : min, required: key === 'char_name', disabled: locked });
-        if (type === 'number') { control.min = min; control.max = max; control.step = 1; }
-        if (type === 'textarea') control.closest('.sheet-field').classList.add('wide');
-        controls.set(key, { control, type });
-      }
-      details.append(grid); form.append(details);
+    if (sheetLocation.id !== ch.id) sheetLocation = { id: ch.id, tab: 'overview' };
+    const desiredTab = sheetLocation.tab;
+    const shell = node('section', undefined, 'sheet-shell glass'); content.append(shell);
+    const hero = node('div', undefined, 'sheet-hero');
+    const identity = node('div', undefined, 'sheet-identity');
+    identity.append(node('div', ch.sheet.char_name.slice(0,1).toUpperCase(), 'character-mark'));
+    const title = node('div'); title.append(node('strong', ch.sheet.char_name), node('small', `${ch.sheet.class_level || 'Clase por definir'} · Nivel ${ch.sheet.level}`)); identity.append(title); hero.append(identity);
+    const quickStats = node('div', undefined, 'sheet-quick-stats'); const quickValues = {};
+    for (const [key,label] of [['hp','Puntos de golpe'],['ac','Armadura'],['initiative','Iniciativa'],['proficiency','Competencia']]) {
+      const stat = node('div'); const value = node('strong', '', 'numbers'); stat.append(node('span', label), value); quickValues[key] = value; quickStats.append(stat);
     }
-    paragraph(form, `Bonificador de competencia: +${2 + Math.floor((ch.sheet.level - 1) / 4)}. Ajustes de recursos e inventario manuales.`, 'note numbers');
+    hero.append(quickStats); shell.append(hero);
+    const tabList = node('div', undefined, 'sheet-tabs'); tabList.setAttribute('role','tablist'); tabList.setAttribute('aria-label','Secciones de la ficha'); shell.append(tabList);
+    const form = node('form', undefined, 'sheet-form'); shell.append(form);
+    const panels = new Map(); const tabs = new Map(); const controls = new Map(); const bonuses = new Map();
+    function page(id, label, parent) {
+      const panel = node('section', undefined, 'sheet-panel'); panel.id = `sheet-${id}`; panel.dataset.page = id;
+      panel.hidden = true;
+      panel.setAttribute('role','tabpanel'); panel.setAttribute('aria-labelledby',`sheet-tab-${id}`); panel.tabIndex = 0;
+      const tab = button(label, () => chooseTab(id), 'sheet-tab'); tab.id = `sheet-tab-${id}`; tab.setAttribute('role','tab'); tab.setAttribute('aria-controls',panel.id);
+      tab.setAttribute('aria-selected','false'); tab.tabIndex = -1;
+      tabList.append(tab); tabs.set(id,tab); panels.set(id,panel); parent.append(panel); return panel;
+    }
+    function chooseTab(id, focus = false) {
+      if (!panels.has(id)) id = 'overview';
+      sheetLocation = { id: ch.id, tab: id };
+      for (const [key,panel] of panels) {
+        panel.hidden = key !== id; tabs.get(key).setAttribute('aria-selected',String(key === id)); tabs.get(key).tabIndex = key === id ? 0 : -1;
+      }
+      form.hidden = !SHEET_PAGES.some(p => p.id === id);
+      if (focus) tabs.get(id).focus();
+    }
+    tabList.addEventListener('keydown', event => {
+      if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+      event.preventDefault(); const keys = [...tabs.keys()]; const current = keys.indexOf(sheetLocation.tab);
+      const index = event.key === 'Home' ? 0 : event.key === 'End' ? keys.length-1 : (current+(event.key === 'ArrowRight' ? 1 : -1)+keys.length)%keys.length;
+      chooseTab(keys[index],true);
+    });
+    function renderFields(parent, entries, className = '') {
+      const grid = node('div',undefined,`field-grid ${className}`); parent.append(grid);
+      for (const [,key,label,type,min,max] of entries) {
+        const locked = ch.readOnly || (ownerNeedsReview && STRUCTURAL.includes(key));
+        const control = input(grid, label.replace(/^Salvación: /,''), { type: type === 'boolean' ? 'checkbox' : type, value: ch.sheet[key], max: type === 'number' ? undefined : min, required: key === 'char_name' || type === 'number', disabled: locked });
+        control.dataset.field = key;
+        const field = control.closest('.sheet-field');
+        if (type === 'number') { control.min = min; control.max = max; control.step = 1; }
+        if (type === 'textarea') field.classList.add('wide');
+        if (key.startsWith('score_')) field.classList.add('ability-field');
+        if (key.startsWith('score_')) control.setAttribute('aria-label',`Valor base de ${label}`);
+        if (key.startsWith('score_') || key.startsWith('skill_prof_') || key.startsWith('save_prof_')) {
+          const bonus = node('span','',key.startsWith('score_') ? 'ability-modifier numbers' : 'skill-value numbers');
+          control.parentElement.append(bonus); bonuses.set(key,bonus);
+        }
+        controls.set(key,{ control,type });
+      }
+    }
+    for (const definition of SHEET_PAGES) {
+      const panel = page(definition.id, definition.label, form);
+      for (const section of definition.sections) {
+        const box = node('section',undefined,`sheet-section section-${section === 'Atributos' ? 'abilities' : definition.id}`); box.append(node('h3',section)); panel.append(box);
+        const entries = fields.filter(f => f[0] === section);
+        if (section === 'Competencias') {
+          box.append(node('h4','Tiradas de salvación')); renderFields(box,entries.filter(f => f[1].startsWith('save_prof_')),'checks-grid');
+          box.append(node('h4','Habilidades')); renderFields(box,entries.filter(f => f[1].startsWith('skill_prof_')),'checks-grid');
+          renderFields(box,entries.filter(f => !f[1].startsWith('save_prof_') && !f[1].startsWith('skill_prof_')));
+        } else {
+          renderFields(box,entries);
+          if(section==='Conjuros') {
+            const levels=node('div',undefined,'editor-spell-levels');box.append(levels);
+            for(let level=1;level<=9;level++) {
+              const card=node('section',undefined,'editor-spell-level');card.append(node('h4',`Nivel ${level}`));levels.append(card);
+              const slots=node('div',undefined,'paper-two');card.append(slots);
+              for(const key of [`slot${level}_total`,`slot${level}_used`]) slots.append(controls.get(key).control.closest('.sheet-field'));
+              const names=controls.get(`spells${level}`).control;const flags=controls.get(`prepared${level}`).control;
+              card.append(names.closest('.sheet-field'),flags.closest('.sheet-field'));
+              attachSpellRows(card,names,flags,{level,rows:6});
+            }
+          }
+        }
+      }
+    }
+    const descriptionBox = node('section',undefined,'sheet-section'); descriptionBox.append(node('h3','Descripción compartible'));
+    const description = input(descriptionBox, 'Cómo se presenta tu personaje a los demás', { type: 'textarea', value: ch.description, max: 4000, disabled: ch.readOnly });
+    panels.get('overview').append(descriptionBox);
+    if (ownerNeedsReview) {
+      const notice = node('div',undefined,'sheet-approval-notice'); paragraph(notice,'Raza, clase y nivel requieren aprobación del GM.');
+      notice.append(button('Proponer cambios en Gestión',()=>chooseTab('management'))); panels.get('overview').prepend(notice);
+    }
+    function currentSheet() {
+      return Object.fromEntries([...controls].map(([key,{control,type}]) => [key,type === 'boolean' ? control.checked : type === 'number' ? control.valueAsNumber : control.value]));
+    }
+    function updateBonuses() {
+      const values = currentSheet(); const signed = value => Number.isFinite(value) ? `${value >= 0 ? '+' : ''}${value}` : '—';
+      quickValues.hp.textContent = `${Number.isFinite(values.hp_current) ? values.hp_current : '—'} / ${Number.isFinite(values.hp_max) ? values.hp_max : '—'}`;
+      quickValues.ac.textContent = Number.isFinite(values.ac) ? values.ac : '—';
+      quickValues.initiative.textContent = values.initiative || signed(modifier(values.score_dex)); quickValues.proficiency.textContent = signed(proficiency(values.level));
+      for (const [key,element] of bonuses) element.textContent = signed(key.startsWith('score_') ? modifier(values[key]) : skillBonus(values,key));
+    }
+    form.addEventListener('input',updateBonuses); updateBonuses();
+    form.addEventListener('invalid', () => {
+      const first = form.querySelector('input:invalid, textarea:invalid, select:invalid');
+      if (first) chooseTab(first.closest('.sheet-panel').dataset.page);
+    },true);
     if (!ch.readOnly) {
-      submit(form, 'Guardar cambios de ficha');
+      const save = submit(form, 'Guardar ficha'); save.parentElement.classList.add('sheet-save-bar');
+      save.parentElement.prepend(node('span','Los cambios de todas las pestañas se guardan juntos.','note'));
       bind(form, `/characters/${ch.id}/update`, () => {
         const patch = {};
         for (const [key,{control,type}] of controls) {
@@ -325,36 +509,40 @@ export function createWorkspace({ api, expired }) {
         return { version: ch.version, patch, ...(description.value !== ch.description ? { description: description.value } : {}) };
       });
     }
-    box.append(form);
+    chooseTab(SHEET_PAGES.some(p => p.id === desiredTab) ? desiredTab : 'overview');
     if (ch.isOwner) {
-      renderOwnerActions(ch, ownerNeedsReview);
       const notes = await api(`/game/characters/${ch.id}/notes`);
       if (currentGeneration !== generation) return;
       activeCharacter.notesVersion = notes.version;
-      const privateBox = card(content, 'Notas privadas'); paragraph(privateBox, 'Solo tú puedes leerlas. No se incluyen en la ficha del GM ni en las revisiones.');
+      const privatePanel = page('notes','Notas privadas',shell);
+      const privateBox = card(privatePanel, 'Notas privadas'); paragraph(privateBox, 'Solo tú puedes leerlas. No se incluyen en la ficha del GM ni en las revisiones.');
       const noteForm = node('form'); const value = input(noteForm, 'Tus notas', { type: 'textarea', value: notes.content, max: 16000, disabled: ch.campaign?.archived });
       if (!ch.campaign?.archived) { submit(noteForm, 'Guardar notas privadas'); bind(noteForm, `/characters/${ch.id}/notes`, () => ({ version: notes.version, content: value.value })); }
       privateBox.append(noteForm);
     }
-    const history = card(content, 'Historial de revisiones');
+    const management = page('management','Gestión y revisiones',shell); management.classList.add('management-panel');
+    if (ch.isOwner) renderOwnerActions(ch, ownerNeedsReview, management);
+    else if (ch.campaignId) actions(management).append(button('Abrir revisiones de campaña',()=>navigate({ type:'campaign',id:ch.campaignId })));
+    const history = card(management, 'Historial de revisiones');
     if (!ch.history.length) paragraph(history, 'Sin revisiones todavía.');
     for (const r of ch.history) paragraph(history, `${requestNames[r.kind]} · ${stateNames[r.state]}${r.reason ? ' · ' + r.reason : ''}`);
+    chooseTab(desiredTab);
   }
-  function renderOwnerActions(ch, needsReview) {
+  function renderOwnerActions(ch, needsReview, parent = content) {
     if (ch.pending) {
-      const box = card(content, 'Solicitud pendiente'); paragraph(box, requestNames[ch.pending.kind]);
+      const box = card(parent, 'Solicitud pendiente'); paragraph(box, requestNames[ch.pending.kind]);
       if (ch.pending.kind === 'structure') diffTable(box, Object.entries(ch.pending.payload).map(([key,value]) => [labels[key], ch.sheet[key], value]));
       actions(box).append(button('Cancelar solicitud', trigger => void mutate(`/requests/${ch.pending.id}/cancel`, {}, () => load(), trigger)));
     } else if (!ch.campaignId) {
       const eligible = home.campaigns.filter(c => !c.archived);
-      const box = card(content, 'Presentar a una campaña'); const form = node('form');
+      const box = card(parent, 'Presentar a una campaña'); const form = node('form');
       const target = select(form, 'Campaña', [['','Selecciona tu campaña'], ...eligible.map(c => [c.id,c.name])]); target.required = true;
       paragraph(form, 'Se presentará la versión guardada. El GM debe aprobarla antes de incorporarla.', 'note');
       submit(form, 'Solicitar incorporación'); box.append(form);
       bind(form, `/characters/${ch.id}/request`, () => ({ version: ch.version, kind: 'join', campaignId: target.value }));
     } else {
       if (needsReview && !ch.campaign?.archived) {
-        const box = card(content, 'Proponer cambios al GM'); const form = node('form'); const values = {};
+        const box = card(parent, 'Proponer cambios al GM'); const form = node('form'); const values = {};
         for (const key of STRUCTURAL) {
           values[key] = input(form, labels[key], { type: key === 'level' ? 'number' : 'text', value: ch.sheet[key], max: key === 'class_level' ? 120 : 100 });
           if (key === 'level') { values[key].min = 1; values[key].max = 20; values[key].step = 1; }
@@ -367,15 +555,15 @@ export function createWorkspace({ api, expired }) {
           return { version: ch.version, kind: 'structure', patch };
         });
       }
-      const box = card(content, 'Vínculo de campaña');
+      const box = card(parent, 'Vínculo de campaña');
       actions(box).append(button('Solicitar retirada del personaje', confirmation('¿Solicitar al GM retirar este personaje? Seguirás en la campaña.', `/characters/${ch.id}/request`, { version: ch.version, kind: 'withdraw' })));
     }
     if (ch.campaignId) {
-      const box = card(content, 'Compartir con mi campaña');
+      const box = card(parent, 'Compartir con mi campaña');
       paragraph(box, ch.shared ? 'Tu descripción está disponible para los miembros de esta campaña.' : 'Tu personaje todavía no está publicado en Compartidos.');
       if (ch.shared || !ch.campaign?.archived) actions(box).append(button(ch.shared ? 'Retirar de compartidos' : 'Compartir retrato y descripción', trigger => void mutate(`/characters/${ch.id}/share`, { version: ch.version, shared: !ch.shared }, () => load(), trigger)));
     }
-    const duplicateBox = card(content, 'Otra historia, otro personaje'); const duplicate = node('form');
+    const duplicateBox = card(parent, 'Otra historia, otro personaje'); const duplicate = node('form');
     const name = input(duplicate, 'Nombre de la copia independiente', { value: `${ch.sheet.char_name} (copia)`.slice(0,80), max: 80, required: true });
     paragraph(duplicate, 'La copia conservará tus datos y notas, con identidad nueva, sin campaña ni compartición.', 'note');
     submit(duplicate, 'Duplicar mi personaje'); duplicateBox.append(duplicate);
@@ -391,6 +579,7 @@ export function createWorkspace({ api, expired }) {
       const result = await api(`/game/access?${query}`);
       if (current !== generation) return;
       if (activeCampaign?.isGm && result.campaign.gmId !== user.id) {
+        closeSearch();
         content.replaceChildren(); dirty = false;
         if (!pending) await load();
         else tell('La dirección de la campaña cambió. Comprueba la operación pendiente antes de actualizar.');
@@ -416,6 +605,7 @@ export function createWorkspace({ api, expired }) {
     } catch (error) {
       if (current !== generation) return;
       if (error.status === 403 || error.status === 404) {
+        closeSearch();
         generation++; content.replaceChildren(); activeCharacter = null; activeCampaign = null; dirty = false;
         pending = null; retry.hidden = true;
         tell('El permiso de consulta terminó. El contenido privado se retiró de esta vista.');
@@ -428,6 +618,9 @@ export function createWorkspace({ api, expired }) {
   window.addEventListener('beforeunload', event => { if (dirty || pending) { event.preventDefault(); event.returnValue = ''; } });
   return { reset, connect(account) {
     if (user?.id === account.id) return;
-    reset(); user = account; view = { type: 'campaigns' }; build(); void load();
+    reset(); user = account; view = { type: 'campaigns' }; document.body.classList.add('is-authenticated');
+    document.getElementById('primary-navigation').hidden = false;
+    document.getElementById('header-controls').hidden = false;
+    build(); void load();
   } };
 }
