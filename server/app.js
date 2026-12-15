@@ -33,7 +33,7 @@ app.use('/api', async (req, res, next) => {
   await limit(`api:${req.ip}`, 180, 60, secret);
   next();
 });
-app.use('/api', express.json({ limit: '8kb', strict: true }));
+app.use('/api', express.json({ limit: '192kb', strict: true }));
 app.use('/api', session({
   name: cookieName,
   secret,
@@ -187,6 +187,7 @@ app.post('/api/admin/links/:id/cancel', requireUser, requireAdmin, async (req, r
   await cancelLink(req.user, req.params.id);
   res.json({ message: 'Enlace cancelado.' });
 });
+app.use('/api/game', requireUser, require('./game').router);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Ruta no disponible.' }));
 app.use(express.static(path.join(__dirname, '../dist'), { dotfiles: 'deny' }));
 app.use((error, req, res, next) => {

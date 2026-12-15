@@ -1,8 +1,8 @@
 {
   "name": "vulkan-omega",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Vulkan — etapa 1: cuentas y acceso sin correo",
+  "description": "Vulkan — campañas, personajes y acceso privado",
   "engines": { "node": "24.x" },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
@@ -11,6 +11,7 @@
     "start": "node --env-file=.env server.js",
     "test": "node --test tests/*.test.js",
     "test:integration": "node --env-file=.env.test --test tests/access.integration.js",
+    "test:game": "node --env-file=.env.test --test tests/game.integration.js",
     "admin:create": "node --env-file=.env scripts/admin.js create",
     "admin:recover": "node --env-file=.env scripts/admin.js recover",
     "auth:cleanup": "node --env-file=.env scripts/cleanup.js"

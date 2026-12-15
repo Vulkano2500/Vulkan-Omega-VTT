@@ -1,3 +1,4 @@
+import { createWorkspace } from './game.js';
 const $ = id => document.getElementById(id);
 const fragment = new URLSearchParams(location.hash.slice(1));
 let mode = fragment.has('register') ? 'register' : fragment.has('recover') ? 'recover' : 'login';
@@ -16,13 +17,14 @@ let lastActivitySent = 0;
 const channel = 'BroadcastChannel' in window ? new BroadcastChannel('vulkan-access') : null;
 const formatter = new Intl.DateTimeFormat('es', { dateStyle: 'short', timeStyle: 'short' });
 const date = value => formatter.format(new Date(value));
+const workspace = createWorkspace({ api, expired: refreshAfterExpiry });
 
-async function api(path, body) {
+async function api(path, body, operationId) {
   const response = await fetch(`/api${path}`, {
     method: body === undefined ? 'GET' : 'POST',
     credentials: 'same-origin',
     cache: 'no-store',
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf || '' },
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf || '', ...(operationId ? { 'X-Operation-Id': operationId } : {}) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     signal: AbortSignal.timeout(15000),
   });
@@ -56,6 +58,7 @@ function configureForm() {
 }
 function closeWarning() { if ($('idle-dialog').open) $('idle-dialog').close(); }
 function clearPrivateUI() {
+  workspace.reset();
   $('link-output').value = '';
   $('created-link').hidden = true;
   $('links-list').replaceChildren();
@@ -87,7 +90,7 @@ function applySession(data) {
   $('account-view').hidden = false;
   $('welcome-user').textContent = user.username;
   $('role-label').textContent = user.role === 'admin' ? 'Administrador' : 'Jugador';
-  $('admin-panel').hidden = user.role !== 'admin';
+  workspace.connect(user);
 }
 async function syncSession() {
   if (polling) { syncAgain = true; return; }

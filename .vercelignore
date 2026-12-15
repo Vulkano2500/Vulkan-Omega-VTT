@@ -1,0 +1,7 @@
+referencia/
+entregas/
+tests/
+scripts/
+sql/
+*.md
+.env*

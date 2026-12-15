@@ -9,6 +9,7 @@
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="stylesheet" href="/src/styles/variables.css">
   <link rel="stylesheet" href="/src/styles/access.css">
+  <link rel="stylesheet" href="/src/styles/workspace.css">
   <script type="module" src="/src/access.js"></script>
 </head>
 <body>
@@ -57,8 +58,9 @@
 
     <section id="account-view" class="account-layout" hidden aria-labelledby="account-title">
       <div class="section-heading"><div><p class="eyebrow">Tu cuenta</p><h1 id="account-title">Bienvenido a Vulkan</h1></div><button id="logout" class="secondary">Cerrar sesión</button></div>
-      <div class="glass welcome"><div><p class="eyebrow">El fuego sigue encendido</p><h2 id="welcome-user"></h2><p>Tu acceso está listo. Las campañas y los personajes llegarán en la siguiente etapa.</p></div><span class="status-pill" id="role-label"></span></div>
+      <div class="glass welcome"><div><p class="eyebrow">El fuego sigue encendido</p><h2 id="welcome-user"></h2><p>Tus mesas, tus personajes y las historias que quedan por vivir.</p></div><span class="status-pill" id="role-label"></span></div>
       <p id="account-message" role="status" aria-live="polite" class="message"></p>
+      <section id="workspace" aria-label="Campañas y personajes"></section>
       <section id="admin-panel" hidden aria-labelledby="admin-title">
         <div class="section-heading"><div><p class="eyebrow">Administración</p><h2 id="admin-title">Invita a tu grupo</h2></div><button id="refresh-admin" class="secondary">Actualizar</button></div>
         <div class="admin-grid">
@@ -74,7 +76,7 @@
       </section>
     </section>
   </main>
-  <footer>Vulkan Omega <span aria-hidden="true">·</span> Etapa 1 — Sentando bases</footer>
+  <footer>Vulkan Omega <span aria-hidden="true">·</span> El fuego reúne nuestras historias</footer>
   <dialog id="idle-dialog" aria-labelledby="idle-title" aria-describedby="idle-description">
     <p class="eyebrow">¿Sigues por aquí?</p><h2 id="idle-title">Tu sesión está por terminar</h2><p id="idle-description">Llevas un tiempo sin interactuar. Continúa para mantener tu acceso.</p><p id="idle-countdown" class="countdown"></p><p id="idle-message" role="status"></p><div class="dialog-actions"><button id="idle-logout" class="secondary">Cerrar sesión</button><button id="keep-alive" class="primary" autofocus>Continuar conectado</button></div>
   </dialog>
