@@ -8,7 +8,7 @@ export const PAPER_GROUPS = {
   left: ['inspiration','passive_perception','other_prof_lang'],
   combat: ['ac','initiative','speed','hp_max','hp_current','hp_temp','hit_dice','hit_dice_total','death_saves'],
   death: ['death_success_1','death_success_2','death_success_3','death_fail_1','death_fail_2','death_fail_3'],
-  attacks: [1,2,3].flatMap(row => [`atk${row}_name`,`atk${row}_bonus`,`atk${row}_dmg`]).concat('attacks_notes'),
+  attacks: [1,2,3].flatMap(row => [`atk${row}_name`,`atk${row}_bonus`,`atk${row}_dmg`]).concat('attacks_notes','attacks'),
   equipment: ['coin_pc','coin_pp','coin_pe','coin_po','coin_ppi','equipment','resources'],
   traits: ['personality_traits','ideals','bonds','flaws','features'],
   appearance: ['age','height','weight','eyes','skin','hair','appearance_description'],
@@ -23,7 +23,7 @@ export function fieldStep(field) {
   return 0;
 }
 export function defaults(fields, username = '') {
-  return Object.fromEntries(fields.map(([,key,,type,,,initial]) => [key,key === 'player_name' ? username : type === 'number' ? initial : type === 'boolean' ? false : '']));
+  return Object.fromEntries(fields.map(([,key,,type,,,initial]) => [key,key === 'player_name' ? username : type === 'number' ? initial : type === 'boolean' ? false : type === 'attacks' ? [] : '']));
 }
 export function serializeSpells(rows) {
   let length = rows.length;

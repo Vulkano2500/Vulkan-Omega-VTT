@@ -1,0 +1,122 @@
+function el(tag,text,className) {
+  const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;return node;
+}
+function button(text,action) {const node=el('button',text,'secondary');node.type='button';node.addEventListener('click',action);return node;}
+export function portraitImage(id,alt='Retrato del personaje',className='portrait-preview') {
+  const image=el('img',undefined,className);image.src=`/api/game/portraits/${id}`;image.alt=alt;image.loading='lazy';image.width=256;image.height=256;return image;
+}
+export function portraitPicker(parent,{api,onError=()=>{},initial=null,onChange=async()=>{}}) {
+  let value=initial,working=false,disposed=false,dialog=null,bitmap=null;
+  const root=el('div',undefined,'portrait-picker');parent.append(root);
+  const preview=el('div',undefined,'portrait-drop');root.append(preview);
+  const file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.hidden=true;root.append(file);
+  const select=button('Subir imagen',()=>file.click());
+  const hint=el('p','o arrastra una imagen aquí · JPG, PNG o WebP','note');
+  const feedback=el('p','','note');feedback.setAttribute('role','status');root.append(feedback);
+  const library=el('details',undefined,'portrait-library');library.append(el('summary','Gestionar retratos guardados'));root.append(library);
+  const inventory=el('div');library.append(inventory);
+  const fail=async error=>{if(disposed)return;feedback.textContent=error.message;await onError(error);};
+  function render() {
+    preview.replaceChildren();if(value)preview.append(portraitImage(value));
+    preview.append(select,hint);select.textContent=value?'Cambiar retrato':'Subir imagen';clear.hidden=!value;
+  }
+  async function refreshLibrary() {
+    try {
+      const data=await api('/game/portraits');if(disposed)return;
+      inventory.replaceChildren();
+      const percent=Math.round(data.personal/data.personalLimit*100);
+      inventory.append(el('p',`${(data.personal/1000000).toFixed(2)} / 20 MB personales${percent>=80?' · Cuota próxima a llenarse':''}`,'note'));
+      if(data.global/data.globalLimit>=.8)inventory.append(el('p','El almacenamiento global supera el 80 %.','note'));
+      for(const item of data.items) {
+        const row=el('div',undefined,'portrait-library-row');inventory.append(row);
+        if(item.state==='ready')row.append(portraitImage(item.id,'Retrato guardado','portrait-thumb'));
+        row.append(el('span',`${(item.bytes/1000).toFixed(0)} KB · ${item.in_use?'En uso':item.state==='ready'?'Sin uso':'Carga pendiente de resolver'}`));
+        if(item.state==='ready') row.append(button('Elegir',async()=>{
+          if(working)return;working=true;
+          try {await onChange(item.id);if(disposed)return;value=item.id;render();feedback.textContent='Retrato elegido.';}
+          catch(error){await fail(error);}finally{working=false;}
+        }));
+        if(!item.in_use && item.id!==value)row.append(button('Eliminar',async event=>{
+          if(working || !window.confirm('¿Eliminar definitivamente este retrato sin uso?'))return;
+          working=true;const trigger=event.currentTarget;trigger.disabled=true;
+          try {await api(`/game/portraits/${item.id}/delete`,{},crypto.randomUUID());await refreshLibrary();}
+          catch(error){await fail(error);}finally{working=false;trigger.disabled=false;}
+        }));
+      }
+      if(!data.items.length)inventory.append(el('p','No tienes retratos guardados.','note'));
+    }catch(error){await fail(error);}
+  }
+  library.addEventListener('toggle',()=>{if(library.open)void refreshLibrary();});
+  const clear=button('Quitar retrato de esta ficha',async()=>{
+    if(working||!value)return;working=true;
+    try{await onChange(null);if(disposed)return;value=null;render();feedback.textContent='Retrato desvinculado. Puedes eliminarlo si ninguna otra ficha lo utiliza.';}
+    catch(error){await fail(error);}finally{working=false;}
+  });root.append(clear);
+  const choose=async source=>{
+    if(working||disposed||dialog)return;
+    if(!['image/jpeg','image/png','image/webp'].includes(source?.type)||source.size>8000000) {feedback.textContent='Selecciona JPG, PNG o WebP de hasta 8 MB.';return;}
+    working=true;
+    try {
+      const decoded=await createImageBitmap(source,{imageOrientation:'from-image'});
+      if(disposed){decoded.close();return;}
+      if(decoded.width>8192||decoded.height>8192){decoded.close();throw new Error('La imagen original no puede superar 8192 píxeles por lado.');}
+      bitmap=decoded;openEditor();
+    }catch(error){await fail(error);}finally{working=false;file.value='';}
+  };
+  file.addEventListener('change',()=>{if(file.files[0])void choose(file.files[0]);});
+  preview.addEventListener('dragover',event=>{event.preventDefault();preview.classList.add('is-dragging');});
+  preview.addEventListener('dragleave',()=>preview.classList.remove('is-dragging'));
+  preview.addEventListener('drop',event=>{event.preventDefault();preview.classList.remove('is-dragging');if(event.dataTransfer.files[0])void choose(event.dataTransfer.files[0]);});
+  function closeEditor() {
+    if(dialog){dialog.close();dialog.remove();dialog=null;}bitmap?.close();bitmap=null;
+  }
+  function openEditor() {
+    dialog=el('dialog',undefined,'portrait-editor glass');dialog.setAttribute('aria-labelledby','portrait-editor-title');
+    const title=el('h2','Encuadra el retrato');title.id='portrait-editor-title';dialog.append(title,el('p','Arrastra la imagen o usa los controles. Solo se guardará el recorte cuadrado.','note'));
+    const canvas=el('canvas');canvas.width=512;canvas.height=512;canvas.setAttribute('aria-label','Vista previa del recorte cuadrado');dialog.append(canvas);
+    const sliders={};
+    for(const [key,label,min,max,initial] of [['zoom','Zoom',1,3,1],['x','Posición horizontal',-1,1,0],['y','Posición vertical',-1,1,0]]) {
+      const caption=el('label',label);const input=el('input');input.type='range';input.min=min;input.max=max;input.step=.01;input.value=initial;caption.append(input);dialog.append(caption);sliders[key]=input;input.addEventListener('input',draw);
+    }
+    const status=el('p','','note');status.setAttribute('role','status');dialog.append(status);
+    let pendingBlob=null,operation=null,uploadedId=null;
+    function rect() {
+      const side=Math.min(bitmap.width,bitmap.height)/Number(sliders.zoom.value);
+      return {side,x:(bitmap.width-side)/2*(1+Number(sliders.x.value)),y:(bitmap.height-side)/2*(1+Number(sliders.y.value))};
+    }
+    function draw() {
+      if(!bitmap)return;const {side,x,y}=rect();const ctx=canvas.getContext('2d');ctx.clearRect(0,0,512,512);ctx.drawImage(bitmap,x,y,side,side,0,0,512,512);
+    }
+    let pointer=null;
+    canvas.addEventListener('pointerdown',event=>{if(pendingBlob||working)return;pointer={x:event.clientX,y:event.clientY};canvas.setPointerCapture(event.pointerId);});
+    canvas.addEventListener('pointerup',()=>{pointer=null;});canvas.addEventListener('pointercancel',()=>{pointer=null;});
+    canvas.addEventListener('pointermove',event=>{
+      if(!pointer||!bitmap)return;const {side}=rect();const width=canvas.getBoundingClientRect().width;
+      for(const [key,dimension,delta] of [['x',bitmap.width,event.clientX-pointer.x],['y',bitmap.height,event.clientY-pointer.y]]) {
+        if(dimension>side)sliders[key].value=Math.max(-1,Math.min(1,Number(sliders[key].value)-2*delta/width*side/(dimension-side)));
+      }
+      pointer={x:event.clientX,y:event.clientY};draw();
+    });
+    const controls=el('div',undefined,'actions');dialog.append(controls);
+    const cancel=button('Cancelar',()=>{if(!working)closeEditor();});
+    const apply=button('Guardar recorte',async()=>{
+      if(working)return;working=true;apply.disabled=true;cancel.disabled=true;Object.values(sliders).forEach(input=>input.disabled=true);status.textContent='Guardando retrato…';
+      try {
+        if(!pendingBlob) {
+          const output=el('canvas');output.width=1024;output.height=1024;const {side,x,y}=rect();output.getContext('2d').drawImage(bitmap,x,y,side,side,0,0,1024,1024);
+          pendingBlob=await new Promise(resolve=>output.toBlob(resolve,'image/webp',.88));operation=crypto.randomUUID();
+          if(!pendingBlob||pendingBlob.type!=='image/webp'||pendingBlob.size>2000000){pendingBlob=null;throw new Error('No se pudo generar el recorte WebP de hasta 2 MB.');}
+        }
+        if(!uploadedId)uploadedId=(await api('/game/portraits/upload',pendingBlob,operation)).id;
+        if(disposed)return;
+        await onChange(uploadedId);if(disposed)return;
+        value=uploadedId;render();feedback.textContent='Retrato guardado. Se usará esta misma imagen en la ficha y el token.';closeEditor();
+        if(library.open)void refreshLibrary();
+      }catch(error){if(!disposed){status.textContent=error.message+' Puedes reintentar el mismo recorte.';apply.textContent='Reintentar';await onError(error);}}
+      finally{working=false;apply.disabled=false;cancel.disabled=false;if(!pendingBlob)Object.values(sliders).forEach(input=>input.disabled=false);}
+    });apply.className='primary';controls.append(cancel,apply);
+    dialog.addEventListener('cancel',event=>{event.preventDefault();if(!working)closeEditor();});document.body.append(dialog);draw();dialog.showModal();
+  }
+  render();
+  return {value:()=>value,busy:()=>working||Boolean(dialog),destroy(){disposed=true;closeEditor();}};
+}

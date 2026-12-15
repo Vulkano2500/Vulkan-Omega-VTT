@@ -66,10 +66,11 @@ passport.deserializeUser(async (identity, done) => {
 app.use('/api', passport.initialize(), passport.session());
 app.use('/api', (req, res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
-  if (req.get('origin') !== origin || !req.is('application/json') || !equal(req.get('x-csrf-token'), req.session.csrf)) {
+  const portraitUpload=req.method==='POST' && req.path==='/game/portraits/upload' && req.is('image/webp');
+  if (req.get('origin') !== origin || (!req.is('application/json') && !portraitUpload) || !equal(req.get('x-csrf-token'), req.session.csrf)) {
     throw new HttpError(403, 'La solicitud no es válida. Actualiza la página e inténtalo de nuevo.');
   }
-  if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) throw new HttpError(400, 'Solicitud no válida.');
+  if (!portraitUpload && (!req.body || typeof req.body !== 'object' || Array.isArray(req.body))) throw new HttpError(400, 'Solicitud no válida.');
   next();
 });
 

@@ -3,6 +3,7 @@ const { transaction } = require('./db');
 const { HttpError, digest } = require('./security');
 const R = require('./game-rules');
 const router = express.Router();
+router.use('/portraits', require('./portraits').router);
 const unavailable = () => new HttpError(404, 'Contenido no disponible o sin permiso.');
 const conflict = message => new HttpError(409, message);
 
@@ -104,7 +105,7 @@ route('get', '/home', async (db, actor) => {
     JOIN vulkan_game.campaigns c ON c.id=i.campaign_id JOIN vulkan_auth.users u ON u.id=c.gm_id
     WHERE i.user_id=$1 AND i.state='pending' AND i.expires_at > clock_timestamp() ORDER BY i.created_at DESC`, [actor.id]);
   const characters = await db.query(`SELECT ch.id,ch.sheet->>'char_name' AS name,ch.sheet->>'class_level' AS class_level,
-    ch.sheet->>'level' AS level,ch.version,ch.campaign_id,c.name AS campaign_name,c.archived,ch.shared
+    ch.sheet->>'level' AS level,ch.portrait,ch.version,ch.campaign_id,c.name AS campaign_name,c.archived,ch.shared
     FROM vulkan_game.characters ch LEFT JOIN vulkan_game.campaigns c ON c.id=ch.campaign_id WHERE ch.owner_id=$1 ORDER BY ch.created_at DESC`, [actor.id]);
   return { campaigns: campaigns.rows, invitations: invitations.rows, characters: characters.rows };
 });
@@ -224,12 +225,28 @@ route('post', '/campaigns/:id/transfer/respond', async (db, actor, req) => {
   return { ok: true, id: c.id };
 });
 
+async function ownPortrait(db,actor,id) {
+  const result=await db.query("SELECT id FROM vulkan_game.portraits WHERE id=$1 AND owner_id=$2 AND state='ready'",[R.id(id),actor.id]);
+  if(!result.rowCount) throw new HttpError(400,'Selecciona un retrato propio cuya subida haya terminado.');
+}
+route('post','/characters/:id/portrait',async(db,actor,req)=>{
+  R.exact(req.body,['version','portraitId']);
+  const {row,context,pending}=await character(db,actor,req.params.id,true);
+  R.checkVersion(row,req.body.version);
+  if(context?.archived || pending?.kind==='join') throw conflict('No puedes cambiar el retrato durante una incorporación pendiente o en una campaña archivada.');
+  if(req.body.portraitId!==null) await ownPortrait(db,actor,req.body.portraitId);
+  await db.query('UPDATE vulkan_game.characters SET portrait=$2,version=version+1 WHERE id=$1',[row.id,req.body.portraitId]);
+  if(row.campaign_id) await touchCampaign(db,row.campaign_id);
+  return {ok:true,id:row.id};
+});
 route('post', '/characters', async (db, actor, req) => {
-  R.exact(req.body, ['sheet','description','notes']);
+  R.exact(req.body, ['sheet','description','notes','portraitId']);
+  const portraitId=req.body.portraitId ?? null;
+  if(portraitId!==null) await ownPortrait(db,actor,portraitId);
   const sheet = R.newSheet(req.body.sheet);
   R.mergeSheet(sheet, {});
-  const { rows } = await db.query('INSERT INTO vulkan_game.characters(owner_id,sheet,description) VALUES ($1,$2,$3) RETURNING id',
-  [actor.id, JSON.stringify(sheet), R.text(req.body.description ?? '', 'Descripción', 4000)]);
+  const { rows } = await db.query('INSERT INTO vulkan_game.characters(owner_id,sheet,description,portrait) VALUES ($1,$2,$3,$4) RETURNING id',
+  [actor.id, JSON.stringify(sheet), R.text(req.body.description ?? '', 'Descripción', 4000),portraitId]);
   await db.query('INSERT INTO vulkan_game.private_notes(character_id,content) VALUES ($1,$2)', [rows[0].id, R.text(req.body.notes ?? '', 'Notas privadas', 16000)]);
   return { ok: true, id: rows[0].id };
 });
@@ -286,7 +303,7 @@ route('post', '/characters/:id/duplicate', async (db, actor, req) => {
   const { row } = await character(db, actor, req.params.id, true);
   R.checkVersion(row, req.body.version);
   const sheet = { ...row.sheet, char_name: R.text(req.body.name, 'Nombre', 80, true) };
-  const { rows } = await db.query('INSERT INTO vulkan_game.characters(owner_id,sheet,description) VALUES ($1,$2,$3) RETURNING id', [actor.id, JSON.stringify(sheet), row.description]);
+  const { rows } = await db.query('INSERT INTO vulkan_game.characters(owner_id,sheet,description,portrait) VALUES ($1,$2,$3,$4) RETURNING id', [actor.id, JSON.stringify(sheet), row.description,row.portrait]);
   await db.query('INSERT INTO vulkan_game.private_notes(character_id,content) SELECT $2,content FROM vulkan_game.private_notes WHERE character_id=$1', [row.id, rows[0].id]);
   return { ok: true, id: rows[0].id };
 });

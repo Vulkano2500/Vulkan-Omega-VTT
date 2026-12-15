@@ -2,12 +2,14 @@ import fields from '../shared/sheet.json';
 import { CREATOR_STEPS, PAPER_GROUPS, defaults, fieldStep, parseSpells } from '../shared/creator-model.mjs';
 import { modifier, proficiency, skillBonus } from '../shared/workspace-ui.mjs';
 import { attachSpellRows } from './spell-rows.js';
+import { attackRows, formatAttacks } from './attack-rows.js';
+import { portraitPicker } from './portrait-picker.js';
 
 function element(tag,text,className) {
   const node = document.createElement(tag); if (text !== undefined) node.textContent = text;
   if (className) node.className = className; return node;
 }
-export function createCharacterWizard(parent,{ user,onCreate }) {
+export function createCharacterWizard(parent,{ user,onCreate,api,onError }) {
   const schema = new Map(fields.map(field => [field[1],field]));
   const initial = defaults(fields,user.username); const controls = new Map(); const calculated = new Map();
   let current = 0; let visited = 0; let busy = false;
@@ -58,7 +60,7 @@ export function createCharacterWizard(parent,{ user,onCreate }) {
   function noteField(parent,label,max) {
     const caption=element('label',label); const input=element('textarea'); input.maxLength=max; caption.append(input); parent.append(caption); return input;
   }
-  function repeatName(parent) { const title=box(parent,'Nombre del personaje','paper-name'); computed(title,'repeat-name','Nombre'); }
+  function repeatName(parent) { const title=box(parent,'Retrato del personaje','paper-name portrait-name'); computed(title,'repeat-name',''); return title; }
 
   // Hoja 1: cabecera, atributos/competencias a la izquierda, combate/equipo
   // en el centro, personalidad/rasgos a la derecha, como la referencia.
@@ -92,7 +94,7 @@ export function createCharacterWizard(parent,{ user,onCreate }) {
   }
   field(combat,'death_saves','Anotaciones de salvaciones');
   const attacks=box(middle,'Ataques y conjuros');
-  for (let index=1;index<=3;index++) { const row=group(attacks,'paper-attack-row'); field(row,`atk${index}_name`,'Nombre'); field(row,`atk${index}_bonus`,'Bonif.'); field(row,`atk${index}_dmg`,'Daño / tipo'); }
+  const attackControl=attackRows(attacks,[]); controls.set('attacks',{control:attackControl,type:'attacks',step:0});
   field(attacks,'attacks_notes','Anotaciones de ataques');
   const equipment=box(middle,'Equipo','paper-equipment'); const coins=group(equipment,'paper-coins');
   for (const [key,title] of [['coin_pc','PC'],['coin_pp','PP'],['coin_pe','PE'],['coin_po','PO'],['coin_ppi','PPI']]) field(coins,key,title);
@@ -102,7 +104,9 @@ export function createCharacterWizard(parent,{ user,onCreate }) {
 
   // Hoja 2: apariencia e historia a la izquierda; aliados/símbolo,
   // rasgos adicionales y tesoro en el bloque ancho de la derecha.
-  const secondHeader=group(pages[1],'paper-header'); repeatName(secondHeader); const physical=group(secondHeader,'paper-header-fields');
+  const secondHeader=group(pages[1],'paper-header'); const portraitCard=repeatName(secondHeader);
+  const portrait=portraitPicker(portraitCard,{api,onError});
+  const physical=group(secondHeader,'paper-header-fields');
   for (const key of ['age','height','weight','eyes','skin','hair']) field(physical,key);
   const secondBody=group(pages[1],'paper-second-body'); const secondLeft=group(secondBody,'paper-second-left');
   const appearance=box(secondLeft,'Apariencia del personaje','paper-appearance'); field(appearance,'appearance_description','Rasgos físicos');
@@ -131,8 +135,8 @@ export function createCharacterWizard(parent,{ user,onCreate }) {
 
   function draft() {
     const sheet={};
-    for (const [key,{control,type}] of controls) sheet[key]=type==='boolean'?control.checked:type==='number'?control.valueAsNumber:control.value;
-    return {sheet,description:publicDescription.value,notes:privateNotes.value};
+    for (const [key,{control,type}] of controls) sheet[key]=type==='boolean'?control.checked:type==='number'?control.valueAsNumber:type==='attacks'?JSON.parse(control.value):control.value;
+    return {sheet,description:publicDescription.value,notes:privateNotes.value,portraitId:portrait.value()};
   }
   const signed=value=>Number.isFinite(value)?`${value>=0?'+':''}${value}`:'—';
   function updateCalculated() {
@@ -172,13 +176,15 @@ export function createCharacterWizard(parent,{ user,onCreate }) {
     for (const child of [...pages[3].children].slice(1)) child.remove();
     pages[3].append(element('p',`Se creará un personaje propio de ${user.username}, sin incorporarlo ni compartirlo automáticamente con ninguna campaña.`));
     const value=draft();
+    if(value.portraitId) { const image=element('img',undefined,'portrait-preview'); image.src=`/api/game/portraits/${value.portraitId}`; image.alt='Retrato elegido'; pages[3].append(image); }
     for(let step=0;step<3;step++) {
       const card=box(pages[3],`Hoja ${step+1} · ${CREATOR_STEPS[step]}`,'creator-review-card');
       const edit=element('button','Editar esta hoja','secondary'); edit.type='button'; edit.addEventListener('click',()=>go(step)); card.append(edit);
       const list=element('dl',undefined,'creator-review-grid'); card.append(list);
       for(const spec of fields.filter(field=>fieldStep(field)===step)) {
-        const [,key,label,type]=spec; if (/^prepared[1-9]$/.test(key)) continue;
+        const [,key,label,type]=spec; if (/^prepared[1-9]$/.test(key) || /^atk[123]_/.test(key)) continue;
         let content=value.sheet[key];
+        if(type==='attacks') content=formatAttacks(content);
         if (/^spells[1-9]$/.test(key)) content=parseSpells(content,value.sheet[`prepared${key.slice(-1)}`]).map(row=>`${row.prepared?'● Preparado · ':'○ '}${row.name||'(sin nombre)'}`).join('\n');
         if(type==='boolean') content=content?'Sí':'No';
         const item=element('div'); item.append(element('dt',label),element('dd',content===''?'Sin especificar':String(content))); list.append(item);
@@ -189,17 +195,17 @@ export function createCharacterWizard(parent,{ user,onCreate }) {
     }
   }
   function go(step) {
-    if(busy||step<0||step>3) return;
+    if(busy||portrait.busy()||step<0||step>3) return;
     if(step>current) for(let index=0;index<step;index++) if(!validateStep(index)) return;
     if(step===3) renderReview();
     feedback.textContent=''; show(step);
   }
   form.addEventListener('submit',async event=>{
-    event.preventDefault(); if(busy) return;
+    event.preventDefault(); if(busy||portrait.busy()) return;
     if(current<3) { go(current+1); return; }
     for(let index=0;index<3;index++) if(!validateStep(index)) return;
     await onCreate(draft(),create);
   });
   updateCalculated(); show(0,false);
-  return {setBusy(value) {busy=value;form.inert=value;form.setAttribute('aria-busy',String(value));}};
+  return {destroy(){portrait.destroy();},setBusy(value) {busy=value;form.inert=value;form.setAttribute('aria-busy',String(value));}};
 }

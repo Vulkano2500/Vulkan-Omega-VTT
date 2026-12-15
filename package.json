@@ -1,9 +1,11 @@
 {
   "name": "vulkan-omega",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "description": "Vulkan — campañas, personajes y acceso privado",
-  "engines": { "node": "24.x" },
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "server": "node --env-file=.env server.js",
@@ -22,7 +24,10 @@
     "express-session": "1.19.0",
     "passport": "0.7.0",
     "passport-local": "1.0.0",
-    "pg": "8.23.1"
+    "pg": "8.23.1",
+    "sharp": "0.35.6"
   },
-  "devDependencies": { "vite": "8.4.2" }
+  "devDependencies": {
+    "vite": "8.4.2"
+  }
 }

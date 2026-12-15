@@ -38,6 +38,12 @@ function sheetPatch(value) {
       if (!Number.isSafeInteger(entry) || entry < min || entry > max) throw new HttpError(400, `${label}: utiliza un entero entre ${min} y ${max}.`);
     } else if (type === 'boolean') {
       if (typeof entry !== 'boolean') throw new HttpError(400, `${label}: valor no válido.`);
+    } else if (type === 'attacks') {
+      if (!Array.isArray(entry)) throw new HttpError(400, 'Lista de ataques no válida.');
+      for (const row of entry) {
+        exact(row, ['name','bonus','damage']);
+        text(row.name, 'Ataque', 120); text(row.bonus, 'Bonificador', 40); text(row.damage, 'Daño / tipo', 120);
+      }
     } else text(entry, label, min, key === 'char_name');
     if (key === 'spell_ability' && !['', 'int', 'wis', 'cha'].includes(entry)) throw new HttpError(400, 'Atributo de conjuros no válido.');
     if (/^prepared[1-9]$/.test(key) && !/^[01]{0,24}$/.test(entry)) throw new HttpError(400, 'Marcas de preparación no válidas.');
@@ -47,15 +53,29 @@ function sheetPatch(value) {
   return result;
 }
 function sheetDefaults() {
-  return Object.fromEntries(fields.map(([, key, , type, , , initial]) => [key, type === 'number' ? initial : type === 'boolean' ? false : '']));
+  return Object.fromEntries(fields.map(([, key, , type, , , initial]) => [key, type === 'number' ? initial : type === 'boolean' ? false : type === 'attacks' ? [] : '']));
+}
+function normalizeAttacks(sheet) {
+  if (Array.isArray(sheet.attacks) && sheet.attacks.length) return sheet.attacks;
+  return [1,2,3].map(n => ({name:sheet[`atk${n}_name`] || '',bonus:sheet[`atk${n}_bonus`] || '',damage:sheet[`atk${n}_dmg`] || ''})).filter(row => Object.values(row).some(v => v.trim()));
+}
+function syncAttacks(sheet, patch) {
+  if ('attacks' in patch) {
+    sheet.attacks = patch.attacks.filter(row => Object.values(row).some(v => v.trim()));
+    for (let n=1;n<=3;n++) for (const [legacy,key] of [['name','name'],['bonus','bonus'],['dmg','damage']]) sheet[`atk${n}_${legacy}`] = sheet.attacks[n-1]?.[key] || '';
+  } else if (Object.keys(patch).some(key => /^atk[123]_/.test(key))) {
+    const old = sheet.attacks || [];
+    sheet.attacks = [1,2,3].map(n => ({name:sheet[`atk${n}_name`] || '',bonus:sheet[`atk${n}_bonus`] || '',damage:sheet[`atk${n}_dmg`] || ''})).concat(old.slice(3)).filter(row => Object.values(row).some(v => v.trim()));
+  } else sheet.attacks = normalizeAttacks(sheet);
+  return sheet;
 }
 function newSheet(value) {
-  const result = { ...sheetDefaults(), ...sheetPatch(value) };
+  const result = syncAttacks({ ...sheetDefaults(), ...sheetPatch(value) }, value);
   text(result.char_name, 'Nombre', 80, true);
   return result;
 }
 function mergeSheet(current, patch) {
-  const result = { ...sheetDefaults(), ...current, ...sheetPatch(patch) };
+  const result = syncAttacks({ ...sheetDefaults(), ...current, ...sheetPatch(patch) }, patch);
   if (result.hp_current > result.hp_max) throw new HttpError(400, 'Los PG actuales no pueden superar los máximos; utiliza PG temporales si corresponde.');
   for (let level = 1; level <= 9; level++) {
     if (result[`slot${level}_used`] > result[`slot${level}_total`]) throw new HttpError(400, `Nivel ${level}: los espacios gastados superan los totales.`);
@@ -76,7 +96,7 @@ function reviewStructure(current, revisions, proposal, base) {
 function characterView(row, actor, gm = false) {
   if (row.owner_id !== actor.id && !gm) throw new HttpError(404, 'Personaje no disponible.');
   return { id: row.id, ownerId: row.owner_id, campaignId: row.campaign_id, version: row.version,
-    sheet: { ...sheetDefaults(), ...row.sheet }, description: row.description, portrait: row.portrait, shared: row.shared,
+    sheet: { ...sheetDefaults(), ...row.sheet, attacks: normalizeAttacks(row.sheet) }, description: row.description, portrait: row.portrait, shared: row.shared,
     canEdit: true, isOwner: row.owner_id === actor.id, readOnly: false };
 }
 function sharedView(row) {

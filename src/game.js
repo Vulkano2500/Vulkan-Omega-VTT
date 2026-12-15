@@ -2,6 +2,8 @@ import fields from '../shared/sheet.json';
 import { SHEET_PAGES, searchEntries, modifier, proficiency, skillBonus } from '../shared/workspace-ui.mjs';
 import { createCharacterWizard } from './character-creator.js';
 import { attachSpellRows } from './spell-rows.js';
+import { attackRows,formatAttacks } from './attack-rows.js';
+import { portraitPicker,portraitImage } from './portrait-picker.js';
 
 const STRUCTURAL = ['race', 'class_level', 'level'];
 const labels = Object.fromEntries(fields.map(([, key, label]) => [key, label]));
@@ -55,7 +57,7 @@ function diffTable(parent, rows) {
 export function createWorkspace({ api, expired }) {
   const root = document.getElementById('workspace');
   let user; let generation = 0; let view = { type: 'campaigns' }; let home;
-  let dirty = false; let loading = false; let pending = null; let checking = false; let focusView = false; let creator = null;
+  let dirty = false; let loading = false; let pending = null; let checking = false; let focusView = false; let creator = null; let portraitEditor = null;
   const dirtyForms = new Set();
   let nav; let content; let feedback; let retry; let activeCampaign; let activeCharacter;
   let sheetLocation = { id: null, tab: 'overview' }; let searchHome; let searchScope = 'all'; let searchGeneration = 0;
@@ -122,7 +124,7 @@ export function createWorkspace({ api, expired }) {
   function tell(text) { if (feedback) feedback.textContent = text; }
   function reset() {
     generation++; user = null; home = null; pending = null; dirty = false; loading = false; focusView = false;
-    creator = null;
+    creator?.destroy(); portraitEditor?.destroy(); portraitEditor=null; creator = null;
     dirtyForms.clear();
     activeCampaign = null; activeCharacter = null;
     closeMenu(); closeSearch(); sheetLocation = { id: null, tab: 'overview' };
@@ -223,14 +225,14 @@ export function createWorkspace({ api, expired }) {
       if (view.type === 'campaign') data = await api(`/game/campaigns/${view.id}`);
       if (view.type === 'character') data = await api(`/game/characters/${view.id}`);
       if (current !== generation) return;
-      content.replaceChildren(); creator = null; content.className = `workspace-content view-${view.type}`; dirtyForms.clear(); activeCampaign = null; activeCharacter = null;
+      creator?.destroy(); portraitEditor?.destroy(); portraitEditor=null; content.replaceChildren(); creator = null; content.className = `workspace-content view-${view.type}`; dirtyForms.clear(); activeCampaign = null; activeCharacter = null;
       if (view.type === 'campaigns') renderCampaigns();
       else if (view.type === 'characters') renderCharacters();
       else if (view.type === 'campaign') { activeCampaign = data.campaign; renderCampaign(data); }
       else if (view.type === 'character') { activeCharacter = data; await renderCharacter(data, current); }
       else if (view.type === 'creator') {
         heading('Crear personaje','Tres hojas, una revisión final y una nueva historia. Tus datos se conservan al avanzar o retroceder.');
-        creator = createCharacterWizard(content,{ user,onCreate: (body,trigger) => mutate('/characters',body,result => {view={type:'character',id:result.id};sheetLocation={id:null,tab:'overview'};return load();},trigger) });
+        creator = createCharacterWizard(content,{ user,api,onError:fail,onCreate: (body,trigger) => mutate('/characters',body,result => {view={type:'character',id:result.id};sheetLocation={id:null,tab:'overview'};return load();},trigger) });
       }
       else {
         heading('Configuración de cuenta', 'Tu identidad y las opciones de acceso de tu grupo.');
@@ -284,7 +286,7 @@ export function createWorkspace({ api, expired }) {
     const layout = overviewLayout();
     const grid = node('div', undefined, 'card-grid'); layout.main.append(grid);
     for (const ch of home.characters) {
-      const box = card(grid); box.classList.add('character-card'); box.append(node('div', ch.name.slice(0,1).toUpperCase(), 'character-mark'), node('h3', ch.name));
+      const box = card(grid); box.classList.add('character-card'); box.append(ch.portrait ? portraitImage(ch.portrait,ch.name,'character-mark portrait-mark') : node('div', ch.name.slice(0,1).toUpperCase(), 'character-mark'), node('h3', ch.name));
       paragraph(box, `${ch.class_level || 'Clase por definir'} · Nivel ${ch.level}`);
       paragraph(box, ch.campaign_name ? `${ch.campaign_name}${ch.archived ? ' · Archivada' : ''}` : 'Sin campaña');
       actions(box).append(button('Abrir ficha', () => navigate({ type: 'character', id: ch.id })));
@@ -318,7 +320,7 @@ export function createWorkspace({ api, expired }) {
     shared.dataset.shared = '';
     paragraph(shared, 'Cada propietario decide compartir su retrato y descripción. La consulta no da acceso a su ficha ni permite copiarla.');
     const grid = node('div', undefined, 'card-grid'); shared.append(grid);
-    for (const ch of data.shared) { const box = card(grid, `Compartido por ${ch.owner}`); box.append(node('div', 'V', 'character-mark')); paragraph(box, ch.description || 'Sin descripción.', 'description'); }
+    for (const ch of data.shared) { const box = card(grid, `Compartido por ${ch.owner}`); box.append(ch.portrait ? portraitImage(ch.portrait,'Retrato compartido','character-mark portrait-mark') : node('div', 'V', 'character-mark')); paragraph(box, ch.description || 'Sin descripción.', 'description'); }
     if (!data.shared.length) empty(grid, 'Nadie ha compartido todavía su personaje.');
     renderRequests(data.requests, c, layout.main);
     if (c.isGm) renderCampaignManagement(data, layout.aside);
@@ -368,7 +370,7 @@ export function createWorkspace({ api, expired }) {
         paragraph(entry, request.payload.description, 'description');
         const details = node('details'); details.append(node('summary', 'Revisar la versión presentada'));
         const list = node('dl');
-        for (const [, key, label] of fields) { list.append(node('dt', label), node('dd', String(request.payload.sheet[key] ?? ''))); }
+        for (const [, key, label] of fields) { list.append(node('dt', label), node('dd', key==='attacks' ? formatAttacks(request.payload.sheet[key]) : String(request.payload.sheet[key] ?? ''))); }
         details.append(list); entry.append(details);
       } else if (request.kind === 'structure') {
         // Se obtiene la ficha vigente solo por una consulta autorizada y expresa.
@@ -398,7 +400,8 @@ export function createWorkspace({ api, expired }) {
     const shell = node('section', undefined, 'sheet-shell glass'); content.append(shell);
     const hero = node('div', undefined, 'sheet-hero');
     const identity = node('div', undefined, 'sheet-identity');
-    identity.append(node('div', ch.sheet.char_name.slice(0,1).toUpperCase(), 'character-mark'));
+    const mark=ch.portrait ? portraitImage(ch.portrait,ch.sheet.char_name,'character-mark portrait-mark') : node('div', ch.sheet.char_name.slice(0,1).toUpperCase(), 'character-mark');
+    identity.append(mark);
     const title = node('div'); title.append(node('strong', ch.sheet.char_name), node('small', `${ch.sheet.class_level || 'Clase por definir'} · Nivel ${ch.sheet.level}`)); identity.append(title); hero.append(identity);
     const quickStats = node('div', undefined, 'sheet-quick-stats'); const quickValues = {};
     for (const [key,label] of [['hp','Puntos de golpe'],['ac','Armadura'],['initiative','Iniciativa'],['proficiency','Competencia']]) {
@@ -434,6 +437,11 @@ export function createWorkspace({ api, expired }) {
     function renderFields(parent, entries, className = '') {
       const grid = node('div',undefined,`field-grid ${className}`); parent.append(grid);
       for (const [,key,label,type,min,max] of entries) {
+        if(/^atk[123]_/.test(key)) continue;
+        if(type==='attacks') {
+          const wrapper=node('section',undefined,'sheet-field wide');wrapper.append(node('h4',label));grid.append(wrapper);
+          controls.set(key,{control:attackRows(wrapper,ch.sheet.attacks,ch.readOnly),type});continue;
+        }
         const locked = ch.readOnly || (ownerNeedsReview && STRUCTURAL.includes(key));
         const control = input(grid, label.replace(/^Salvación: /,''), { type: type === 'boolean' ? 'checkbox' : type, value: ch.sheet[key], max: type === 'number' ? undefined : min, required: key === 'char_name' || type === 'number', disabled: locked });
         control.dataset.field = key;
@@ -474,6 +482,18 @@ export function createWorkspace({ api, expired }) {
         }
       }
     }
+    if(ch.isOwner && !ch.readOnly) {
+      const portraitBox=node('section',undefined,'sheet-section');portraitBox.append(node('h3','Retrato del personaje'));panels.get('story').prepend(portraitBox);
+      let portraitOperation=null;
+      portraitEditor=portraitPicker(portraitBox,{api,onError:fail,initial:ch.portrait,onChange:async id=>{
+        if(pending) throw new Error('Resuelve primero la operación pendiente de la ficha.');
+        if(!portraitOperation || portraitOperation.id!==id) portraitOperation={id,operation:crypto.randomUUID(),version:ch.version};
+        await api(`/game/characters/${ch.id}/portrait`,{version:portraitOperation.version,portraitId:id},portraitOperation.operation);
+        if(currentGeneration!==generation)return;
+        ch.version=portraitOperation.version+1;activeCharacter.version=ch.version;ch.portrait=id;portraitOperation=null;
+        const old=identity.querySelector('.character-mark');old.replaceWith(id?portraitImage(id,ch.sheet.char_name,'character-mark portrait-mark'):node('div',ch.sheet.char_name.slice(0,1).toUpperCase(),'character-mark'));
+      }});
+    }
     const descriptionBox = node('section',undefined,'sheet-section'); descriptionBox.append(node('h3','Descripción compartible'));
     const description = input(descriptionBox, 'Cómo se presenta tu personaje a los demás', { type: 'textarea', value: ch.description, max: 4000, disabled: ch.readOnly });
     panels.get('overview').append(descriptionBox);
@@ -482,7 +502,7 @@ export function createWorkspace({ api, expired }) {
       notice.append(button('Proponer cambios en Gestión',()=>chooseTab('management'))); panels.get('overview').prepend(notice);
     }
     function currentSheet() {
-      return Object.fromEntries([...controls].map(([key,{control,type}]) => [key,type === 'boolean' ? control.checked : type === 'number' ? control.valueAsNumber : control.value]));
+      return Object.fromEntries([...controls].map(([key,{control,type}]) => [key,type === 'boolean' ? control.checked : type === 'number' ? control.valueAsNumber : type === 'attacks' ? JSON.parse(control.value) : control.value]));
     }
     function updateBonuses() {
       const values = currentSheet(); const signed = value => Number.isFinite(value) ? `${value >= 0 ? '+' : ''}${value}` : '—';
@@ -503,8 +523,8 @@ export function createWorkspace({ api, expired }) {
         const patch = {};
         for (const [key,{control,type}] of controls) {
           if (control.disabled) continue;
-          const value = type === 'boolean' ? control.checked : type === 'number' ? control.valueAsNumber : control.value;
-          if (value !== ch.sheet[key]) patch[key] = value;
+          const value = type === 'boolean' ? control.checked : type === 'number' ? control.valueAsNumber : type === 'attacks' ? JSON.parse(control.value) : control.value;
+          if (JSON.stringify(value) !== JSON.stringify(ch.sheet[key])) patch[key] = value;
         }
         return { version: ch.version, patch, ...(description.value !== ch.description ? { description: description.value } : {}) };
       });
@@ -550,7 +570,7 @@ export function createWorkspace({ api, expired }) {
         submit(form, 'Presentar propuesta'); box.append(form);
         bind(form, `/characters/${ch.id}/request`, () => {
           const patch = {};
-          for (const key of STRUCTURAL) { const value = key === 'level' ? values[key].valueAsNumber : values[key].value; if (value !== ch.sheet[key]) patch[key] = value; }
+          for (const key of STRUCTURAL) { const value = key === 'level' ? values[key].valueAsNumber : values[key].value; if (JSON.stringify(value) !== JSON.stringify(ch.sheet[key])) patch[key] = value; }
           if (!Object.keys(patch).length) throw new Error('Modifica al menos un campo para presentar la propuesta.');
           return { version: ch.version, kind: 'structure', patch };
         });

@@ -2,9 +2,9 @@
 
 ## Estado de la entrega
 
-**15 de diciembre de 2026 · Etapa 1 validada por el usuario. Funcionalidad de la
-etapa 2 validada por el usuario en local y Vercel. Corrección 0.2.3
-«Restaurar estilos y alinear el creador», pendiente de sus pruebas.**
+**15 de diciembre de 2026 · Etapas 1 y 2 funcionales validadas por el usuario.
+Distribución 0.2.3 aprobada visualmente por el usuario. Entrega 0.2.4
+«Ataques ampliables y retratos recortados», pendiente de sus pruebas.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -16,15 +16,17 @@ coincidencia exacta del dominio gratuito con APP_ORIGIN.
 El usuario confirmó las pruebas de la etapa 2, el commit y el funcionamiento en
 Vercel. Solicitó corregir su presentación antes de continuar: escritorio demasiado
 centrado, bienvenida sobredimensionada, ausencia de navegación superior y ficha
-con demasiado desplazamiento. El cierre visual queda pendiente de esta entrega.
+con demasiado desplazamiento. La distribución 0.2.3 recibió su aprobación visual;
+los nuevos controles de 0.2.4 quedan pendientes de validación.
 El asistente solo leyó fuentes, editó archivos y preparó el ZIP: no instaló paquetes,
 compiló, ejecutó pruebas, aplicó SQL ni modificó GitHub, Vercel o Supabase.
 Las instrucciones son para que tú las ejecutes. No se inicia la etapa 3.
 
-Las especificaciones aprobadas siguen siendo los seis documentos v2.3 incluidos.
-La versión 0.2.3 identifica el código; no reemplaza la versión documental 2.3.
+Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
+Esta guía registra el adelanto del retrato solicitado ahora; este ZIP no vuelve a incluirlos.
+La versión 0.2.4 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para esta corrección lee «0.2.3: restaurar estilos y alinear el creador», al final. No repitas el SQL.**
+**Para esta entrega lee «0.2.4: ataques ampliables y retratos recortados», al final. Esta vez SÍ hay SQL nuevo, bucket privado, variables nuevas y una dependencia. No repitas 001 ni 002.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -984,3 +986,171 @@ Comprueba en escritorio (por ejemplo 1366 px):
 La distribución está escrita y las rutas de los archivos del ZIP se inspeccionaron.
 No se afirma una comprobación visual en navegador ni una compilación realizada
 por el asistente. El resultado de tus pruebas se anotará al recibirlo.
+
+
+## 0.2.4: ataques ampliables y retratos recortados
+
+El usuario aprobó la distribución y el estilo de 0.2.3 y solicitó estos dos cambios.
+Se conservan el diseño de fuego, los pasos y la tercera hoja. No se inicia la etapa 3.
+El retrato adelanta únicamente esa parte del almacenamiento de imágenes de la etapa 4.
+Se aplicaron Ponytail y Make Interfaces Feel Better sobre JavaScript y CSS existentes.
+
+### Cambios incluidos
+
+- Ataques y conjuros ofensivos empiezan con tres filas. Al escribir en cualquier campo
+  de la última aparece otra vacía: no necesitas completar daño o bonificador para añadirla.
+  No hay un máximo de tres. Se conservan todos los ataques al avanzar, revisar, crear,
+  abrir, editar y duplicar. Las filas totalmente vacías no se guardan. Para quitar un
+  ataque borra sus tres campos. Se mantienen los ataques anteriores; el límite general
+  de 192 KB por solicitud sigue vigente, por lo que no se promete almacenamiento infinito.
+- La tarjeta de la segunda hoja tiene el nombre más pequeño, centrado, y el selector
+  de retrato. Admite selección o arrastre de JPG, PNG y WebP de hasta 8 MB y 8192 px
+  por lado. La imagen original se procesa en el navegador, no se sube a Storage.
+- Antes de subir se abre un editor cuadrado: arrastrar, zoom y controles horizontal y
+  vertical accesibles con teclado. Cancelar antes de guardar no sube el original.
+  Se guarda solo WebP cuadrado de 1024 × 1024 px, máximo 2 MB. El servidor decodifica
+  y vuelve a codificar los píxeles con Sharp para validar y quitar metadatos.
+- La imagen elegida aparece en la revisión final, la ficha, tus tarjetas y la biblioteca
+  compartida autorizada. `characters.portrait` guarda un único ID de imagen: será la
+  referencia que utilizará el futuro token. **El tablero y su token aún no se implementan
+  en esta entrega.** Duplicar una ficha propia reutiliza ese ID sin duplicar el archivo.
+- También puedes cambiar o quitar el retrato de una ficha propia existente en Historia.
+  Este cambio se confirma por separado y conserva los demás campos que estés editando.
+  En una campaña archivada o una incorporación pendiente no puedes cambiar el retrato.
+- «Gestionar retratos guardados» permite elegir un retrato propio y eliminar manualmente
+  los que no utiliza ninguna ficha. No hay papelera. Quitar el retrato solo desvincula
+  esa ficha; no elimina el archivo. Eliminar un retrato compartido por copias se bloquea
+  mientras alguna lo use. Los retratos subidos antes de cancelar la creación quedan
+  privados y se pueden reutilizar o eliminar desde otro creador.
+- Cuotas: 20 MB por usuario y 800 MB globales, contadas por archivo, incluyendo reservas
+  de subidas interrumpidas y eliminaciones no confirmadas. Aviso al 80 %. No se almacenan
+  imágenes en las filas PostgreSQL, solo metadatos. Los 200 MB por campaña siguen siendo
+  para los mapas y escenas futuros; los retratos personales no consumen esa cuota.
+- Bucket privado. Las imágenes se sirven por el servidor después de comprobar sesión y
+  permisos actuales: propietario, GM de la campaña vinculada o miembros de esa campaña
+  si el propietario compartió la ficha. No se envían claves secretas ni URLs públicas al
+  navegador. La biblioteca sigue compartiendo únicamente propietario, retrato y descripción.
+
+### Aplicar en este orden
+
+1. Guarda tu copia del proyecto. Extrae el contenido de este ZIP **dentro de la carpeta que
+   contiene package.json**, sustituyendo los archivos incluidos y conservando los demás.
+   No reemplaces tu `.env` con `.env.example`: el ejemplo solo documenta nombres nuevos.
+   Esta entrega es incremental sobre 0.2.3; no contiene el proyecto completo.
+2. En Supabase > SQL Editor, abre y ejecuta completo `sql/003_retratos.sql` una sola vez,
+   después de 001 y 002 ya aplicados. Conserva RLS habilitado y sus políticas para
+   `vulkan_app`. No deshabilites RLS ni añadas permisos a anon/authenticated. La migración
+   conserva cuentas, campañas, personajes y notas. El campo portrait anterior solo admitía
+   NULL; ahora referencia la nueva tabla privada. Un segundo intento avisa y revierte.
+3. Supabase > Storage > New bucket: nombre e ID exactos **vulkan-portraits**.
+   **Public bucket desactivado**. Restringe el tamaño a 2 MB y MIME a **image/webp**.
+   Mantén versionado desactivado para que las cuotas correspondan a los archivos actuales.
+   No crees políticas públicas ni políticas para usuarios Supabase Auth: Vulkan utiliza
+   Passport y comprueba los permisos en Express. No subas originales manualmente al bucket.
+4. Supabase > Settings > API Keys: crea una **Secret key** para el servidor de Vulkan,
+   cuyo valor empieza por `sb_secret_`. No uses una publishable key, anon, contraseña de
+   PostgreSQL ni token personal de Supabase. No compartas la clave en el chat ni GitHub.
+5. Añade a tu `.env` local, conservando las variables existentes:
+
+```dotenv
+SUPABASE_URL=https://TU_PROJECT_REF.supabase.co
+SUPABASE_SECRET_KEY=TU_CLAVE_SECRET_DEL_SERVIDOR
+```
+
+   Es la URL HTTPS del proyecto, no la del pooler PostgreSQL ni una URL MCP. En Vercel >
+   Project > Settings > Environment Variables añade esos mismos dos nombres y valores
+   para **Production**. Solo configura Preview si debe usar ese mismo entorno; para
+   pruebas aisladas utiliza otro proyecto y otras variables. Nunca uses prefijo `VITE_`.
+   No cambies APP_ORIGIN ni SESSION_SECRET para esta entrega.
+6. Desde la raíz del proyecto ejecuta tú:
+
+```text
+npm install --ignore-scripts
+npm test
+npm run build
+```
+
+   `package.json` añade **sharp 0.35.6** y actualiza Vulkan a 0.2.4. Como el asistente no
+   instala paquetes, el ZIP **no incluye un package-lock.json regenerado**. El primer
+   comando actualiza el tuyo: debes subirlo junto con package.json. No ejecutes npm ci
+   con el lock anterior. No uses `--omit=optional`: Sharp usa paquetes nativos opcionales.
+   Conserva Node 24 y las opciones de instalación existentes. Si Sharp no se instala o
+   no carga, detente y comparte el error sin publicar una versión incompleta.
+7. Reinicia el servidor local con las variables nuevas y Vite. Realiza las pruebas de
+   aceptación de abajo. Para integración de permisos de la etapa 2, usa exclusivamente
+   tu entorno descartable y sus instrucciones anteriores; requiere también migración 003.
+8. Tras validar, sube los archivos del ZIP y **tu package-lock.json actualizado**. Antes
+   de confirmar revisa que `.env` siga ignorado. Ejemplo compatible con Bash y Fish:
+
+```text
+git check-ignore .env
+git add package.json package-lock.json .env.example GUIA_DEL_PROYECTO.md src/access.js src/game.js src/character-creator.js src/attack-rows.js src/portrait-picker.js src/styles/creator.css shared/sheet.json shared/creator-model.mjs server/app.js server/game.js server/game-rules.js server/portraits.js server/portrait-rules.js sql/003_retratos.sql tests/portraits-attacks.test.js
+git diff --cached --stat
+git commit -m "feat: Ataques ampliables y retratos recortados"
+git push origin main
+```
+
+   GitHub/Vercel no ejecutan la migración ni crean el bucket por ese push. Esos pasos son
+   manuales y deben estar listos antes del despliegue. Espera a Ready y abre la dirección
+   estable de Production. Las variables nuevas se aplican en un despliegue nuevo; si
+   las añadiste después del último despliegue, haz Redeploy.
+
+### Pruebas de aceptación a cargo del usuario
+
+1. Personaje antiguo: sus tres ataques se conservan. Añade un cuarto, quinto y más;
+   deja bonificador o daño vacíos y comprueba que sigue apareciendo una fila libre.
+   Guarda, recarga, duplica y verifica que persisten todos. Borrar un ataque completo
+   debe quitarlo de los datos guardados. No debe aparecer «[object Object]» en la revisión.
+2. Creador nuevo: avanza y retrocede por las tres hojas; la tercera conserva su diseño.
+   Selecciona y arrastra imágenes verticales y horizontales. Ajusta zoom y posición con
+   ratón y teclado. Cancelar no cambia el retrato. Solo el recorte confirmado debe aparecer
+   en la segunda hoja y en el resumen. Crea y recarga: el mismo retrato debe persistir.
+3. En Historia de una ficha existente cambia el retrato; los campos sin guardar deben
+   conservarse. Guarda esos campos después y recarga. Prueba también quitar el retrato,
+   reutilizar uno guardado y duplicar la ficha: no debe duplicarse el archivo de Storage.
+4. En Storage comprueba que el bucket sea privado y solo haya el WebP recortado, sin el
+   original. Abrir una URL pública debe fallar. En una ventana sin sesión el endpoint
+   de imagen tampoco debe entregar el retrato. Los secretos no deben estar en los JS.
+5. Con otra cuenta: antes de vincular/compartir no puede leer ni elegir un retrato ajeno.
+   Como GM vinculado puede verlo. Un jugador de la misma campaña lo ve cuando está
+   compartido, pero no la ficha completa. Al dejar de compartir o retirar al miembro,
+   una petición nueva a la imagen deja de estar autorizada. Un admin ajeno tampoco accede.
+6. Prueba permisos de edición: solo propietario cambia retrato; GM no cambia el ajeno.
+   Campaña archivada e incorporación pendiente bloquean el cambio. Si otra pestaña modifica
+   la ficha debe producirse un conflicto, conservando tus datos para que revises la versión.
+7. Gestionar retratos: uno en uso no se puede eliminar. Quita sus referencias de todas las
+   copias y elimínalo: desaparece del listado y las nuevas peticiones dejan de servirlo.
+   Cierra un creador después de subir sin crear: puedes recuperar/eliminar esa imagen desde
+   otro creador. Eliminar requiere confirmación y es definitivo.
+8. Simula una respuesta perdida durante la subida: Reintentar utiliza el mismo recorte y
+   operación. No crea otra reserva ni otro archivo. Si no puedes terminarla, cancela y
+   elimina la carga pendiente desde Gestión de retratos. La cuota no se libera hasta que
+   Storage confirma la eliminación. Si Storage no responde, no debe aparecer «guardado».
+9. En entorno descartable comprueba límites y avisos de cuota, JPEG/PNG/WebP válidos,
+   archivos falsos o excesivos, 2 MB de salida y recorte cuadrado. Repite los flujos básicos
+   de sesión, ficha y biblioteca compartida en local y en la dirección estable de Vercel.
+
+### Registro y límites de verificación
+
+- **0.2.3:** distribución aprobada por el usuario antes de esta petición.
+- **0.2.4 · Ataques ampliables y retratos recortados:** nuevo control reutilizado por
+  creador y editor, compatibilidad con ataques anteriores, retrato privado, recorte,
+  persistencia, cuotas y eliminación protegida. Commit sugerido arriba; el hash real se
+  registrará después de que el usuario lo cree, no se inventa uno.
+- Se añadieron pruebas para normalización y persistencia de más de tres ataques, límites
+  y formato de los campos, cuotas y decodificación de imágenes. **No ejecutadas por el
+  asistente**. La integración de Storage, permisos reales, instalación nativa de Sharp,
+  compilación y revisión visual quedan pendientes del usuario, como acordamos.
+- El ZIP solo contiene fuentes nuevas/modificadas. No incluye secretos, dependencias
+  instaladas, compilados ni el proyecto completo. El repositorio de trabajo del usuario
+  y los servicios remotos no fueron modificados por el asistente.
+- Las operaciones de Storage se serializan brevemente con los cambios de juego para
+  evitar carreras entre guardar, enlazar y eliminar; cada petición remota tiene timeout
+  de ocho segundos. Adecuado para el grupo pequeño actual; una caída puede dejar una
+  reserva contabilizada que se resuelve mediante reintento o eliminación manual.
+- El editor no conserva un proyecto de recorte: para cambiar el encuadre debes seleccionar
+  de nuevo el original. El borrador de ficha permanece solo en memoria hasta crear/guardar.
+- Fuentes técnicas consultadas: [Storage privado y subida estándar](https://supabase.com/docs/guides/storage/uploads/standard-uploads),
+  [claves secretas solo en servidor](https://supabase.com/docs/guides/getting-started/api-keys),
+  [Sharp 0.35.6](https://sharp.pixelplumbing.com/changelog/v0.35.6/)
+  e [instalación de Sharp](https://sharp.pixelplumbing.com/install/).

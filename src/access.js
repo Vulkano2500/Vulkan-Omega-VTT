@@ -29,9 +29,9 @@ async function api(path, body, operationId) {
     method: body === undefined ? 'GET' : 'POST',
     credentials: 'same-origin',
     cache: 'no-store',
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf || '', ...(operationId ? { 'X-Operation-Id': operationId } : {}) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    signal: AbortSignal.timeout(15000),
+    headers: body === undefined ? {} : { 'Content-Type': body instanceof Blob ? body.type : 'application/json', 'X-CSRF-Token': csrf || '', ...(operationId ? { 'X-Operation-Id': operationId } : {}) },
+    ...(body === undefined ? {} : { body: body instanceof Blob ? body : JSON.stringify(body) }),
+    signal: AbortSignal.timeout(body instanceof Blob ? 25000 : 15000),
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {

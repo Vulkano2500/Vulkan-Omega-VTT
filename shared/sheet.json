@@ -131,5 +131,6 @@
   ["Conjuros", "slot9_total", "Nivel 9: espacios totales", "number", 0, 99, 0],
   ["Conjuros", "slot9_used", "Nivel 9: espacios gastados", "number", 0, 99, 0],
   ["Conjuros", "spells9", "Conjuros de nivel 9", "textarea", 6000],
-  ["Conjuros", "prepared9", "Preparados de nivel 9", "text", 24]
+  ["Conjuros", "prepared9", "Preparados de nivel 9", "text", 24],
+  ["Combate","attacks","Ataques y conjuros","attacks"]
 ]
