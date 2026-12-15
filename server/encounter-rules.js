@@ -3,7 +3,7 @@ const LEASE_MS=30000;
 const GRACE_MS=60000;
 function firstFreeSlot(occupied) {return [1,2,3].find(slot=>!occupied.includes(slot)) ?? null;}
 function assertGameplay(encounter) {
-  if(encounter?.state==='paused') throw new HttpError(409,'El encuentro está pausado. Puedes consultar fichas y escribir notas privadas; el GM debe reanudar antes de cambiar datos de juego.');
+  if(encounter?.state==='paused') throw new HttpError(409,'La sesión está pausada. Puedes consultar fichas y escribir notas privadas; el GM debe reanudar antes de cambiar datos de juego.');
 }
 function presenceTransition(encounter,{now,gmId,validUntil}) {
   const next={...encounter,gm_id:gmId};

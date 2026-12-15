@@ -2,8 +2,8 @@
 
 ## Estado de la entrega
 
-**15 de diciembre de 2026 · Etapas 1 y 2 y entrega 0.2.4 validadas por el usuario.
-Etapa 3 / versión 0.3.0 «Encuentros, pausa y reconexión», escrita y pendiente de sus pruebas.**
+**15 de diciembre de 2026 · 0.2.4 validada por el usuario. Funcionamiento de 0.3.0
+confirmado por el usuario; ajustes 0.3.1 «Carga progresiva y sesiones» pendientes de sus pruebas.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -23,9 +23,9 @@ Las instrucciones son para que tú las ejecutes. Ahora se entrega la etapa 3 par
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
 Esta guía conserva el adelanto del retrato de 0.2.4 y documenta ahora la etapa 3; este ZIP no vuelve a incluir esos seis documentos.
-La versión 0.3.0 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.3.1 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.3.0: etapa 3 — encuentros, pausa y reconexión», al final. Aplica únicamente el SQL nuevo 004. No necesitas otros buckets, claves ni dependencias nuevas.**
+**Para esta entrega lee «0.3.1: carga progresiva y sesiones», al final. No ejecutes SQL: se conserva la migración 004 ya aplicada, sin variables, buckets ni dependencias nuevas.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -1360,3 +1360,122 @@ git push origin main
 - Fuentes técnicas: [índices parciales únicos en PostgreSQL](https://www.postgresql.org/docs/current/indexes-partial.html),
   [bloqueos transaccionales](https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS)
   y [limitaciones del aviso al abandonar una página](https://developer.mozilla.org/en-US/docs/Web/API/Window/pagehide_event).
+
+
+## 0.3.1: carga progresiva y sesiones
+
+El usuario confirmó que la etapa 3 funciona y pidió mejorar la percepción de carga,
+aclarar la capacidad y usar «Sesión» como nombre de la partida. Esta confirmación no
+se registra como medición automática de carga/concurrencia ni como pruebas ejecutadas
+por el asistente. Las entradas anteriores quedan como historial; el estado actual es
+el de esta sección y la cabecera.
+
+### Capacidad: campañas frente a personas
+
+El máximo aprobado es **tres campañas con sesión abierta simultáneamente**, no tres
+jugadores. Una campaña con **cuatro jugadores y un GM tiene cinco integrantes y consume
+una sola reserva**. Otras dos campañas pueden abrir sus respectivas sesiones. Una
+cuarta debe esperar a que una finalice. Pausar o desconectarse conserva la reserva.
+
+El panel ahora distingue «Sesiones abiertas · X / 3» de los integrantes de la campaña
+y las personas conectadas a esa sesión, con el GM incluido. Abrir varias pestañas no
+cuenta a la misma persona varias veces en ese total; sí indica sus conexiones. Los
+integrantes de campaña incluyen también a quienes todavía no están conectados.
+El objetivo anterior de diez personas por campaña sigue pendiente de medición: no se
+convierte en un límite de tres personas ni en una garantía de capacidad del plan gratuito.
+
+### Cambios de interfaz
+
+- Barra carmesí bajo todo el ancho del header, con una punta luminosa que recorre el
+  borde mientras hay trabajo solicitado por el usuario. No muestra porcentajes ficticios.
+  Sigue activa si coinciden solicitudes y termina cuando se resuelven o fallan.
+- Al navegar se presenta primero un esqueleto. Después se revela el contenido en grupos:
+  títulos, botones, imágenes disponibles y resto de campos/texto, con pequeñas demoras
+  visuales de 0, 70, 110 y 170 ms y una entrada suave de 180 ms. No se añade una espera
+  artificial al servidor ni se retrasa el guardado para mostrar una animación.
+- Las imágenes que aún están llegando conservan un espacio de carga y entran al estar
+  disponibles. Una imagen lenta no bloquea la lectura ni obliga a esperar todo el cuerpo
+  de la página. La barra sigue las solicitudes de la aplicación, no la descarga de cada
+  imagen nativa que pueda estar fuera de pantalla y cargar al desplazarse.
+- «Entrar a la sesión» muestra «Entrando…», desactiva el botón y espera confirmación de
+  la conexión. También hay etiquetas temporales al iniciar, pausar, reanudar, finalizar,
+  guardar y cargar historial. Si falla, se conserva un estado de error/reintento.
+- Se corrigió la presentación inicial del panel: antes, sus controles se creaban visibles
+  antes de recibir el estado. Ahora muestra un esqueleto y oculta las acciones hasta
+  conocer los permisos y estado de esa sesión. Si la consulta falla, ofrece Reintentar.
+- Los refrescos automáticos de presencia, permisos e inactividad no hacen parpadear la
+  barra ni vuelven a animar la página cada 15 segundos. Se ignoran respuestas de estado
+  más antiguas que la última mostrada.
+- Botones, mensajes, historial, barra de conexión y errores visibles usan «Sesión».
+  Los identificadores técnicos y tablas se conservan para no migrar datos. Los enlaces
+  nuevos usan #sesion; los #encuentro anteriores siguen siendo aceptados.
+- Se mantienen la estética de fuego, los bordes cálidos, las tres hojas del creador,
+  atributos, ataques ampliables y retratos. La preferencia del dispositivo de reducir
+  movimiento desactiva el barrido, el shimmer y las entradas escalonadas, manteniendo
+  las indicaciones de carga y el foco de teclado.
+
+### Aplicar
+
+1. Conserva tu copia 0.3.0. Extrae este ZIP sobre la raíz del proyecto, donde está
+   package.json, sustituyendo solo sus archivos y conservando los demás.
+2. **No ejecutes SQL, no crees buckets y no cambies variables.** La migración 004 de
+   sesiones ya aplicada sigue siendo la correcta. No cambian permisos ni almacenamiento.
+3. Desde la raíz, ejecuta tú:
+
+```text
+npm install --package-lock-only --ignore-scripts
+npm test
+npm run build
+```
+
+   No hay dependencias nuevas. El primer comando actualiza la versión en tu lockfile;
+   debes subir ese package-lock.json actualizado. El asistente no instaló paquetes ni
+   ejecutó estos comandos. Reinicia el servidor y Vite para revisar los cambios locales.
+4. Comprueba la aceptación siguiente. Después, desde la raíz, puedes registrar la entrega:
+
+```text
+git check-ignore .env
+git add package.json package-lock.json GUIA_DEL_PROYECTO.md server/game.js server/encounters.js server/encounter-rules.js shared/loading-model.mjs src/access.js src/game.js src/loading.js src/encounter-connection.js src/encounters-ui.js src/styles/loading.css tests/loading.test.js tests/style-assets.test.js
+git diff --cached --stat
+git commit -m "fix: Carga progresiva y nombres de sesiones"
+git push origin main
+```
+
+   Espera a Ready en Vercel y recarga la dirección estable. No hay configuración remota
+   adicional. El ZIP es incremental sobre 0.3.0 y no incluye dependencias, compilados,
+   secretos ni un lockfile generado por el asistente.
+
+### Aceptación a cargo del usuario
+
+1. Navega entre Campañas, Personajes, una ficha y Cuenta: esqueleto inicial, barra bajo
+   el header y entrada breve por grupos, conservando foco de teclado y distribución.
+2. Prueba con red lenta y red desconectada desde las herramientas del navegador. El
+   indicador debe mantenerse mientras se espera, y mostrar error/reintento al fallar;
+   no debe quedarse una pantalla vacía o una barra perpetua después del timeout.
+3. Abre una campaña: antes de recibir su estado no deben verse simultáneamente Iniciar,
+   Entrar, Salir, Pausar, Reanudar y Finalizar. Tras cargar, solo las acciones pertinentes.
+4. Pulsa Entrar: debe aparecer «Entrando…», evitar doble pulsación y cambiar a los
+   controles de conexión solo después de confirmarse. Verifica pausa y reconexión previas.
+5. Comprueba que «Sesiones abiertas · X / 3» corresponda a campañas. En una campaña
+   de cinco integrantes deben figurar cinco integrantes, aunque haya menos conectados.
+6. Deja la página abierta: los heartbeats no deben disparar animaciones repetidas ni
+   prolongar la sesión de acceso. Pausar y finalizar conservan las reglas de 0.3.0.
+7. Abre fichas con retratos, comprueba las imágenes con red lenta y cambia rápidamente
+   de vista mientras carga. No debe aparecer contenido de una navegación anterior.
+8. Activa reducir movimiento y navega con teclado: contenido accesible, carga indicada,
+   sin barrido ni secuencia animada. Revisa también móvil y zoom.
+9. Comprueba una acción fallida, Reintentar y dos cargas simultáneas: no debe anunciarse
+   una confirmación falsa ni ocultarse la barra mientras sigue otra solicitud pendiente.
+
+### Registro y verificación
+
+- 0.3.0: funcionamiento confirmado por el usuario; mantiene las comprobaciones técnicas
+  de concurrencia, latencia, seguridad y consumo que aún no se hayan realizado.
+- 0.3.1: barra de carga, esqueleto, aparición progresiva, estados de botones y panel,
+  terminología Sesión y separación clara entre reservas de campañas y participantes.
+- Pruebas añadidas para cargas concurrentes, finalización repetida y exclusión de
+  señales automáticas del indicador. La prueba de estilos exige el nuevo CSS importado.
+- Se revisaron fuentes y composición del ZIP. **Sin compilación, pruebas ni navegador
+  ejecutados por el asistente**, conforme al reparto acordado. La revisión visual y
+  las pruebas de funcionamiento quedan a cargo del usuario. No se aplicó SQL ni se
+  modificaron GitHub, Vercel o Supabase. El hash del commit real lo registrarás al crearlo.

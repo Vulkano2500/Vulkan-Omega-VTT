@@ -146,7 +146,7 @@ route('post', '/campaigns/:id/update', async (db, actor, req) => {
   const c = await campaign(db, actor, req.params.id, true);
   R.checkVersion(c, req.body.version);
   if (typeof req.body.archived !== 'boolean') throw new HttpError(400, 'Estado de campaña no válido.');
-  if(req.body.archived && await E.current(db,c.id)) throw conflict('Finaliza el encuentro abierto antes de archivar la campaña.');
+  if(req.body.archived && await E.current(db,c.id)) throw conflict('Finaliza la sesión abierta antes de archivar la campaña.');
   if (c.archived && req.body.archived) throw conflict('Reactiva la campaña antes de editar sus datos.');
   await db.query(`UPDATE vulkan_game.campaigns SET name=$2,description=$3,archived=$4,version=version+1 WHERE id=$1`,
   [c.id, R.text(req.body.name, 'Nombre', 100, true).trim(), R.text(req.body.description, 'Descripción', 4000), req.body.archived]);

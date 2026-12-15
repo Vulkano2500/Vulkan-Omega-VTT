@@ -6,6 +6,7 @@ import { attackRows,formatAttacks } from './attack-rows.js';
 import { portraitPicker,portraitImage } from './portrait-picker.js';
 import { createEncounterConnection,savedEncounter } from './encounter-connection.js';
 import { encounterPanel,adminEncounters,encounterState } from './encounters-ui.js';
+import {beginLoading,pageSkeleton,revealContent} from './loading.js';
 
 const STRUCTURAL = ['race', 'class_level', 'level'];
 const labels = Object.fromEntries(fields.map(([, key, label]) => [key, label]));
@@ -64,12 +65,12 @@ export function createWorkspace({ api, expired }) {
   const connection=createEncounterConnection({api,onState(data,target){
     if(!user)return;
     liveBar.hidden=false;liveBar.dataset.state=data.current?.state || 'idle';
-    liveText.textContent=`${target.name} · Encuentro #${data.current.number} · ${encounterState(data.current)}`;
+    liveText.textContent=`${target.name} · Sesión #${data.current.number} · ${encounterState(data.current)}`;
     if(activeCharacter?.campaignId===target.campaignId){activeCharacter.encounter=data.current;setGameplayGate(data.current);}
     if(view.type==='campaign' && view.id===target.campaignId)encounterView?.update(data);
   },async onError(error,target){
     if(user && connection.current()?.campaignId===target.campaignId){
-      liveBar.hidden=false;liveBar.dataset.state='offline';liveText.textContent='Conexión sin confirmar · recuperando el estado del encuentro…';
+      liveBar.hidden=false;liveBar.dataset.state='offline';liveText.textContent='Conexión sin confirmar · recuperando el estado de la sesión…';
       if(activeCharacter?.campaignId===target.campaignId)setGameplayGate(activeCharacter.encounter,true);
     }
     if(error.status===401)await fail(error);
@@ -82,11 +83,11 @@ export function createWorkspace({ api, expired }) {
     for(const fields of content.querySelectorAll('.encounter-game-fields'))fields.disabled=blocked;
     for(const notice of content.querySelectorAll('[data-game-gate]')) {
       notice.hidden=!blocked;notice.textContent=unavailable?'Conexión sin confirmar. Conservamos tus campos; los cambios de juego esperan al servidor.':
-        'Encuentro pausado. Puedes consultar la ficha y usar Notas privadas. El GM debe reanudar antes de guardar cambios de juego.';
+        'Sesión pausada. Puedes consultar la ficha y usar Notas privadas. El GM debe reanudar antes de guardar cambios de juego.';
     }
   }
   const dirtyForms = new Set();
-  let nav; let content; let feedback; let retry; let activeCampaign; let activeCharacter;
+  let nav; let skeletonArea; let content; let feedback; let retry; let activeCampaign; let activeCharacter;
   let sheetLocation = { id: null, tab: 'overview' }; let searchHome; let searchScope = 'all'; let searchGeneration = 0;
   const menu = document.getElementById('user-menu');
   const menuToggle = document.getElementById('user-menu-toggle');
@@ -184,7 +185,12 @@ export function createWorkspace({ api, expired }) {
     if (!pending || pending.running) return;
     const operation = pending; const current = generation;
     operation.running = true;
-    if (operation.trigger) operation.trigger.disabled = true;
+    const triggerLabel=operation.trigger?.textContent;
+    if (operation.trigger) {
+      operation.trigger.disabled=true;operation.trigger.setAttribute('aria-busy','true');
+      const labels={start:'Iniciando sesión…',pause:'Pausando…',resume:'Reanudando…',end:'Finalizando sesión…','emergency-end':'Finalizando sesión…'};
+      operation.trigger.textContent=labels[operation.path.split('/').at(-1)] || 'Guardando…';
+    }
     retry.hidden = true; tell('Guardando…');
     try {
       const result = await api(`/game${operation.path}`, operation.body, operation.id);
@@ -202,7 +208,7 @@ export function createWorkspace({ api, expired }) {
       }
     } finally {
       operation.running = false;
-      if (operation.trigger) operation.trigger.disabled = false;
+      if(operation.trigger){operation.trigger.disabled=false;operation.trigger.textContent=triggerLabel;operation.trigger.removeAttribute('aria-busy');}
       creator?.setBusy(Boolean(pending));
     }
   }
@@ -232,15 +238,19 @@ export function createWorkspace({ api, expired }) {
     retry = button('Reintentar la misma operación', () => void runMutation()); retry.hidden = true;
     content = node('div', undefined, 'workspace-content');
     content.addEventListener('input', event => { dirty = true; const form = event.target.closest('form'); if (form) dirtyForms.add(form); tell('Cambios sin guardar.'); });
-    liveBar=node('aside',undefined,'encounter-live-bar');liveBar.hidden=true;liveBar.setAttribute('aria-label','Encuentro conectado');
+    liveBar=node('aside',undefined,'encounter-live-bar');liveBar.hidden=true;liveBar.setAttribute('aria-label','Sesión conectada');
     liveText=node('span');const controls=actions(liveBar);
-    controls.append(button('Abrir campaña',()=>{const target=connection.current();if(target)navigate({type:'campaign',id:target.campaignId});}),button('Salir del encuentro',()=>connection.stop()));
-    liveBar.prepend(liveText);root.append(liveBar,feedback, retry, content);
+    controls.append(button('Abrir campaña',()=>{const target=connection.current();if(target)navigate({type:'campaign',id:target.campaignId});}),button('Salir de la sesión',()=>connection.stop({foreground:true})));
+    liveBar.prepend(liveText);skeletonArea=node('div');skeletonArea.hidden=true;root.append(liveBar,feedback, retry,skeletonArea, content);
   }
   async function load() {
     const current = ++generation;
     if (!user) return;
-    loading = true;
+    const finishLoading=beginLoading('Cargando página…');
+    loading=true;content.setAttribute('aria-busy','true');content.hidden=true;
+    encounterView?.destroy();encounterView=null;creator?.destroy();creator=null;portraitEditor?.destroy();portraitEditor=null;
+    activeCampaign=null;activeCharacter=null;dirtyForms.clear();content.replaceChildren();
+    skeletonArea.hidden=false;pageSkeleton(skeletonArea,view.type);
     content.inert = true;
     for (const item of nav.children) {
       const tab = view.type === 'campaign' ? 'campaigns' : ['character','creator'].includes(view.type) ? 'characters' : view.type;
@@ -277,9 +287,8 @@ export function createWorkspace({ api, expired }) {
         if (user?.role === 'admin') paragraph(recovery, 'La gestión de invitaciones y recuperación de cuentas aparece debajo. Tu rol técnico no concede acceso a campañas ajenas.', 'note');
       }
       if (current === generation) {
-        tell('Actualizado.'); dirty = false;
+        revealContent(content);tell('Actualizado.'); dirty = false;
         content.inert = false;
-        if (focusView) { const title = content.querySelector('.section-heading h2'); if (title) { title.tabIndex = -1; title.focus(); } focusView = false; }
       }
     } catch (error) {
       if (current !== generation) return;
@@ -287,8 +296,18 @@ export function createWorkspace({ api, expired }) {
         encounterView?.destroy();encounterView=null;creator?.destroy();portraitEditor?.destroy();
         content.replaceChildren(); activeCampaign = null; activeCharacter = null;
         tell('El contenido ya no está disponible para tu cuenta.');
-      } else await fail(error);
-    } finally { if (current === generation) { loading = false; content.inert = false; } }
+      } else {
+        encounterView?.destroy();encounterView=null;creator?.destroy();creator=null;portraitEditor?.destroy();portraitEditor=null;
+        content.replaceChildren();const errorBox=card(content,'No se pudo cargar esta página');
+        paragraph(errorBox,'Comprueba la conexión y vuelve a intentarlo.');actions(errorBox).append(button('Reintentar',()=>void load()));
+        await fail(error);
+      }
+    } finally {
+      finishLoading();
+      if (current === generation) {loading=false;content.inert=false;content.hidden=false;content.removeAttribute('aria-busy');skeletonArea.hidden=true;
+        if(focusView){const title=content.querySelector('.section-heading h2');if(title){title.tabIndex=-1;title.focus();}focusView=false;}
+      }
+    }
   }
   function renderCampaigns() {
     heading('Campañas', 'Tu grupo, tus mundos y las historias que siguen encendidas.');
@@ -340,7 +359,7 @@ export function createWorkspace({ api, expired }) {
       for (const accept of [true, false]) group.append(button(accept ? 'Aceptar dirección' : 'Rechazar', trigger => void mutate(`/campaigns/${c.id}/transfer/respond`, { version: c.version, accept }, () => load(), trigger)));
     }
     const layout = overviewLayout();
-    encounterView=encounterPanel(layout.main,{campaign:c,api,mutate,connection,onError:fail,reload:load});
+    encounterView=encounterPanel(layout.main,{campaign:c,participantCount:data.members.length,api,mutate,connection,onError:fail,reload:load});
     const participants = card(layout.aside, 'Participantes'); const list = node('ul', undefined, 'compact-list'); participants.append(list);
     for (const member of data.members) {
       const li = node('li', `${member.username} · ${member.is_gm ? 'GM' : 'Jugador'}`);

@@ -1,7 +1,7 @@
 const {HttpError}=require('./security');
 const R=require('./game-rules');
 const {LEASE_MS,GRACE_MS,presenceTransition,firstFreeSlot,assertGameplay}=require('./encounter-rules');
-const unavailable=()=>new HttpError(404,'Encuentro no disponible o sin permiso.');
+const unavailable=()=>new HttpError(404,'Sesión no disponible o sin permiso.');
 const conflict=message=>new HttpError(409,message);
 // Solo cuentan conexiones con membresía y acceso vigentes; un heartbeat no renueva la inactividad.
 const validConnections=`SELECT ec.user_id,u.username,LEAST(ec.expires_at,s.last_activity+interval '2 hours') AS valid_until
@@ -87,9 +87,9 @@ function install({route,campaign}) {
   });
   route('post','/campaigns/:id/encounter/start',async(db,actor,req)=>{
     const c=await campaign(db,actor,req.params.id,true,true);R.exact(req.body,['title','connectionId']);R.id(req.body.connectionId);
-    if(await current(db,c.id))throw conflict('Esta campaña ya tiene un encuentro abierto.');
+    if(await current(db,c.id))throw conflict('Esta campaña ya tiene una sesión abierta.');
     const occupied=(await db.query("SELECT slot FROM vulkan_game.encounters WHERE state<>'ended'")).rows.map(row=>row.slot);
-    const slot=firstFreeSlot(occupied);if(!slot)throw conflict('Las tres plazas están ocupadas. Finaliza otro encuentro antes de iniciar este.');
+    const slot=firstFreeSlot(occupied);if(!slot)throw conflict('Hay tres campañas con sesión abierta. Finaliza una de esas sesiones antes de iniciar otra.');
     const row=(await db.query(`INSERT INTO vulkan_game.encounters(campaign_id,number,title,slot,gm_id,gm_valid_until,started_by)
       VALUES($1,(SELECT COALESCE(max(number),0)+1 FROM vulkan_game.encounters WHERE campaign_id=$1),$2,$3,$4,clock_timestamp()+interval '30 seconds',$4) RETURNING *`,
     [c.id,R.text(req.body.title??'','Título',100).trim(),slot,actor.id])).rows[0];
@@ -110,12 +110,12 @@ function install({route,campaign}) {
     const row=await current(db,c.id);if(!row || row.id!==R.id(req.body.encounterId))throw unavailable();R.checkVersion(row,req.body.version);
     if(action==='end')await finish(db,row,actor.id);
     else {
-      if((action==='pause' && row.state!=='active') || (action==='resume' && row.state!=='paused'))throw conflict('El estado del encuentro cambió. Actualiza antes de continuar.');
+      if((action==='pause' && row.state!=='active') || (action==='resume' && row.state!=='paused'))throw conflict('El estado de la sesión cambió. Actualiza antes de continuar.');
       if(action==='resume') {
         const exists=await db.query(`SELECT 1 FROM vulkan_game.encounter_connections ec JOIN vulkan_auth.access_sessions s ON s.sid_hash=ec.sid_hash
           WHERE ec.encounter_id=$1 AND ec.connection_id=$2 AND ec.user_id=$3 AND ec.sid_hash=$4 AND NOT ec.closed
           AND LEAST(ec.expires_at,s.last_activity+interval '2 hours')>clock_timestamp()`,[row.id,R.id(req.body.connectionId),actor.id,actor.sessionHash]);
-        if(!exists.rowCount)throw conflict('Entra al encuentro con esta pestaña antes de reanudar.');
+        if(!exists.rowCount)throw conflict('Entra a la sesión con esta pestaña antes de reanudar.');
       }
       await db.query('UPDATE vulkan_game.encounters SET state=$2,pause_reason=$3,version=version+1 WHERE id=$1',[row.id,action==='pause'?'paused':'active',action==='pause'?'manual':null]);
       await db.query('UPDATE vulkan_game.campaigns SET version=version+1 WHERE id=$1',[c.id]);
@@ -123,14 +123,14 @@ function install({route,campaign}) {
     return {ok:true,id:c.id,encounterId:row.id};
   });
   route('get','/encounters/admin',async(db,actor)=>{
-    if(actor.role!=='admin')throw new HttpError(403,'Solo el administrador puede consultar las plazas globales.');
+    if(actor.role!=='admin')throw new HttpError(403,'Solo el administrador puede consultar las sesiones abiertas de la instalación.');
     const items=(await db.query(`SELECT e.id,e.campaign_id,e.number,e.title,e.state,e.version,e.started_at,c.name AS campaign_name,u.username AS gm
       FROM vulkan_game.encounters e JOIN vulkan_game.campaigns c ON c.id=e.campaign_id JOIN vulkan_auth.users u ON u.id=c.gm_id
       WHERE e.state<>'ended' ORDER BY e.slot`)).rows;
     return {items};
   });
   route('post','/encounters/:id/emergency-end',async(db,actor,req)=>{
-    if(actor.role!=='admin')throw new HttpError(403,'Solo el administrador puede liberar una plaza olvidada.');R.exact(req.body,['version']);
+    if(actor.role!=='admin')throw new HttpError(403,'Solo el administrador puede liberar una sesión olvidada.');R.exact(req.body,['version']);
     const row=(await db.query("SELECT * FROM vulkan_game.encounters WHERE id=$1 AND state<>'ended'",[R.id(req.params.id)])).rows[0];
     if(!row)throw unavailable();R.checkVersion(row,req.body.version);await finish(db,row,actor.id);return {ok:true,id:row.id};
   });

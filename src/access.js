@@ -4,6 +4,9 @@ import './styles/workspace.css';
 import './styles/desktop.css';
 import './styles/creator.css';
 import './styles/encounters.css';
+import './styles/loading.css';
+import {beginLoading} from './loading.js';
+import {foregroundRequest} from '../shared/loading-model.mjs';
 import { createWorkspace } from './game.js';
 const $ = id => document.getElementById(id);
 const fragment = new URLSearchParams(location.hash.slice(1));
@@ -26,22 +29,25 @@ const date = value => formatter.format(new Date(value));
 const workspace = createWorkspace({ api, expired: refreshAfterExpiry });
 
 async function api(path, body, operationId, options = {}) {
-  const response = await fetch(`/api${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
-    credentials: 'same-origin',
-    cache: 'no-store',
-    keepalive: Boolean(options.keepalive),
-    headers: body === undefined ? {} : { 'Content-Type': body instanceof Blob ? body.type : 'application/json', 'X-CSRF-Token': csrf || '', ...(operationId ? { 'X-Operation-Id': operationId } : {}) },
-    ...(body === undefined ? {} : { body: body instanceof Blob ? body : JSON.stringify(body) }),
-    signal: AbortSignal.timeout(body instanceof Blob ? 25000 : 15000),
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error(result.error || 'No se pudo completar la operación.');
-    error.status = response.status;
-    throw error;
-  }
-  return result;
+  const finish=foregroundRequest(path,body,options)?beginLoading(options.label || (body===undefined?'Cargando contenido…':'Procesando…')):()=>{};
+  try {
+    const response = await fetch(`/api${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      keepalive: Boolean(options.keepalive),
+      headers: body === undefined ? {} : { 'Content-Type': body instanceof Blob ? body.type : 'application/json', 'X-CSRF-Token': csrf || '', ...(operationId ? { 'X-Operation-Id': operationId } : {}) },
+      ...(body === undefined ? {} : { body: body instanceof Blob ? body : JSON.stringify(body) }),
+      signal: AbortSignal.timeout(body instanceof Blob ? 25000 : 15000),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(result.error || 'No se pudo completar la operación.');
+      error.status = response.status;
+      throw error;
+    }
+    return result;
+  } finally { finish(); }
 }
 function message(target, error) {
   $(target).textContent = error instanceof Error && error.name !== 'TimeoutError' && error.name !== 'TypeError'
