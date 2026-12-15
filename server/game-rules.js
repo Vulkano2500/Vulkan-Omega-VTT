@@ -12,6 +12,17 @@ function exact(value, allowed) {
   if (Object.keys(value).some(key => !allowed.includes(key))) throw new HttpError(400, 'La solicitud contiene campos no permitidos.');
   return value;
 }
+function query(req, allowed, vercel = Boolean(process.env.VERCEL)) {
+  const value = { ...object(req.query) };
+  if (vercel && Object.hasOwn(value, 'path')) {
+    // :path* pertenece al transporte; nunca determina campaña, permisos o datos.
+    const expected = `${req.baseUrl}${req.path}`.replace(/^\/api\//, '');
+    const path = Array.isArray(value.path) && value.path.every(part => typeof part === 'string') ? value.path.join('/') : value.path;
+    if (typeof path !== 'string' || path.replace(/^\/+/, '') !== expected) throw new HttpError(400, 'La ruta de consulta no coincide con la solicitada.');
+    delete value.path;
+  }
+  return exact(value, allowed);
+}
 function text(value, label, max, required = false) {
   if (typeof value !== 'string' || value.length > max || (required && !value.trim())) throw new HttpError(400, `${label}: revisa el texto y su longitud máxima (${max}).`);
   return value;
@@ -103,4 +114,4 @@ function sharedView(row) {
   // El identificador es opaco y solo se utiliza para conciliar el listado.
   return { id: row.id, owner: row.owner_name, portrait: row.portrait, description: row.description };
 }
-module.exports = { fields, STRUCTURAL, object, exact, text, id, version, checkVersion, sheetPatch, newSheet, mergeSheet, reviewStructure, characterView, sharedView };
+module.exports = { fields, STRUCTURAL, object, exact, query, text, id, version, checkVersion, sheetPatch, newSheet, mergeSheet, reviewStructure, characterView, sharedView };

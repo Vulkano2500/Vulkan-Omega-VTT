@@ -87,14 +87,14 @@ async function detach(db, campaignId, userId) {
 }
 
 route('get', '/access', async (db, actor, req) => {
-  R.exact(req.query, ['campaignId','characterId']);
+  const query=R.query(req,['campaignId','characterId']);
   const result = {};
-  if (req.query.campaignId) {
-    const c = await campaign(db, actor, req.query.campaignId);
+  if (query.campaignId) {
+    const c = await campaign(db, actor, query.campaignId);
     result.campaign = { version: c.version, archived: c.archived, gmId: c.gm_id };
   }
-  if (req.query.characterId) {
-    const { row, context, owner } = await character(db, actor, req.query.characterId);
+  if (query.characterId) {
+    const { row, context, owner } = await character(db, actor, query.characterId);
     result.character = { version: row.version, archived: Boolean(context?.archived), isOwner: owner,
       gmId: context?.gm_id ?? null, campaignId: row.campaign_id };
     result.character.encounter=await E.current(db,row.campaign_id);

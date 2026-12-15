@@ -2,8 +2,8 @@
 
 ## Estado de la entrega
 
-**15 de diciembre de 2026 · 0.2.4 validada por el usuario. Funcionamiento de 0.3.0
-confirmado por el usuario; ajustes 0.3.1 «Carga progresiva y sesiones» pendientes de sus pruebas.**
+**15 de diciembre de 2026 · Interfaz 0.3.1 confirmada por el usuario.
+Corrección 0.3.2 «Consulta de sesión en Vercel», pendiente de validación en producción.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -23,9 +23,9 @@ Las instrucciones son para que tú las ejecutes. Ahora se entrega la etapa 3 par
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
 Esta guía conserva el adelanto del retrato de 0.2.4 y documenta ahora la etapa 3; este ZIP no vuelve a incluir esos seis documentos.
-La versión 0.3.1 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.3.2 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para esta entrega lee «0.3.1: carga progresiva y sesiones», al final. No ejecutes SQL: se conserva la migración 004 ya aplicada, sin variables, buckets ni dependencias nuevas.**
+**Para esta entrega lee «0.3.2: consulta de sesión en Vercel», al final. No ejecutes SQL ni cambies variables. Se conserva toda la interfaz 0.3.1.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -1479,3 +1479,82 @@ git push origin main
   ejecutados por el asistente**, conforme al reparto acordado. La revisión visual y
   las pruebas de funcionamiento quedan a cargo del usuario. No se aplicó SQL ni se
   modificaron GitHub, Vercel o Supabase. El hash del commit real lo registrarás al crearlo.
+
+
+## 0.3.2: consulta de sesión en Vercel
+
+El usuario confirmó que los cambios visuales de 0.3.1 funcionan y notificó el fallo
+«La solicitud contiene campos no permitidos» al consultar la sesión. Confirmó que
+**ocurre solo en Vercel**. El panel 0.3.1 muestra correctamente la consulta fallida y
+oculta las acciones hasta conocer su estado; no es una ausencia de permisos del GM.
+
+La revisión localiza la validación estricta `R.exact(req.query, ['before'])` en la
+lectura de sesión y otra equivalente en /game/access. El proyecto reescribe
+/api/:path* hacia /api; un parámetro de enrutamiento path puede llegar junto a los
+filtros de la consulta y causar ese rechazo. La combinación del código y el fallo
+exclusivo de Vercel respalda este diagnóstico, pendiente de confirmar con el despliegue
+corregido; el asistente no inspeccionó una captura del objeto req.query real ni ejecutó
+la aplicación.
+
+### Corrección
+
+- Lectura común de parámetros de consulta para sesión e inspección de permisos.
+- Solo en el entorno Vercel se admite el metadato path de la reescritura, y únicamente
+  si coincide exactamente con la ruta /api atendida por Express. Nunca se usa para
+  elegir campaña, usuario ni permisos. La membresía sigue validándose por req.params
+  y por la cuenta autenticada.
+- Se conservan before, campaignId y characterId según el contrato de cada endpoint.
+  Cualquier otro parámetro desconocido sigue rechazándose; no se desactiva R.exact.
+- Los cuerpos de iniciar, pausar, reanudar y finalizar mantienen sus validaciones,
+  protección CSRF y permisos. No cambian las tres reservas ni el guardado.
+- Se conserva íntegramente la interfaz 0.3.1: barra carmesí, esqueletos, transiciones,
+  nombres de Sesión, integrantes y retratos. No hay cambios de base de datos.
+
+### Aplicar
+
+1. Extrae el ZIP 0.3.2 sobre la raíz del proyecto, sustituyendo solo sus archivos.
+   No ejecutes SQL ni cambies .env, APP_ORIGIN, claves, buckets o vercel.json.
+2. Desde esa raíz ejecuta tú:
+
+```text
+npm install --package-lock-only --ignore-scripts
+npm test
+npm run build
+```
+
+   El primer comando actualiza tu lockfile a 0.3.2; no hay dependencias nuevas. El
+   asistente no generó un lockfile ni ejecutó las pruebas/compilación.
+3. Registra y sube la corrección, incluyendo tu package-lock.json actualizado:
+
+```text
+git check-ignore .env
+git add package.json package-lock.json GUIA_DEL_PROYECTO.md server/game-rules.js server/game.js server/encounters.js tests/query.test.js
+git diff --cached --stat
+git commit -m "fix: Consulta de sesion compatible con Vercel"
+git push origin main
+```
+
+4. Espera a que **el nuevo despliegue** aparezca Ready. Abre la dirección estable de
+   Production y recarga. No basta con recargar un despliegue anterior o conservar una
+   pestaña con la versión antigua del servidor.
+5. Abre la campaña: debe resolverse la carga del panel sin «campos no permitidos».
+   Si no hay sesión abierta, el GM debe ver Iniciar sesión. Si ya existe una, debe ver
+   sus acciones correspondientes, sin crear otra reserva por accidente.
+6. Comprueba Iniciar, Entrar, Pausar, Reanudar y Finalizar, más la consulta de ficha y
+   el refresco de permisos. Verifica también el historial y su página anterior si existe.
+   El comportamiento local debe conservarse.
+
+### Registro y límites
+
+- 0.3.1: presentación confirmada por el usuario; incidencia funcional de consulta en
+  Vercel registrada por separado, sin atribuirla a SQL o credenciales.
+- 0.3.2: compatibilidad de parámetros de transporte en dos consultas, con comprobación
+  de coincidencia de ruta y conservación de las validaciones del cuerpo y permisos.
+- Se añadieron pruebas de consultas locales, path de Vercel como cadena/lista, cursor,
+  comprobación de acceso, rutas ajenas y campos desconocidos. No ejecutadas.
+- Sin instalación, compilación, ejecución del proyecto, navegador, SQL, commit, push
+  o despliegue por el asistente. La confirmación definitiva queda a cargo del usuario
+  en Vercel. Si persiste, será necesario comprobar en Network la URL y respuesta de
+  la consulta fallida, sin compartir cookies, contraseñas ni claves.
+- Referencias consultadas: [reescrituras de Vercel](https://vercel.com/docs/routing/rewrites)
+  y [tratamiento de query en el adaptador Node de Vercel](https://github.com/vercel/vercel/blob/main/packages/node/src/serverless-functions/helpers.ts).

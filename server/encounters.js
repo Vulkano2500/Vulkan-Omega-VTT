@@ -78,8 +78,8 @@ async function connection(db,actor,req,encounter,action) {
 }
 function install({route,campaign}) {
   route('get','/campaigns/:id/encounter',async(db,actor,req)=>{
-    await campaign(db,actor,req.params.id);R.exact(req.query,['before']);
-    const before=req.query.before===undefined?2147483647:Number(req.query.before);
+    await campaign(db,actor,req.params.id);const query=R.query(req,['before']);
+    const before=query.before===undefined?2147483647:Number(query.before);
     if(!Number.isSafeInteger(before)||before<1||before>2147483647)throw new HttpError(400,'Página del historial no válida.');
     const history=(await db.query(`SELECT id,number,title,started_at,ended_at FROM vulkan_game.encounters
       WHERE campaign_id=$1 AND state='ended' AND number<$2 ORDER BY number DESC LIMIT 20`,[req.params.id,before])).rows;
