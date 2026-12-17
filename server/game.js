@@ -388,4 +388,5 @@ route('post', '/requests/:id/resolve', async (db, actor, req) => {
 E.install({route,campaign});
 router.use('/campaign-images',require('./campaign-images').createRouter({campaign}));
 require('./narrative').install({router,route,campaign});
+require('./room-tools').install({router,route,campaign});
 module.exports = { router };

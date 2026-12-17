@@ -2,8 +2,8 @@
 
 ## Estado de la entrega
 
-**15 de diciembre de 2026 · Versión 0.3.2 validada por el usuario en Vercel.
-Entrega 0.4.0 · Etapa 4: sala narrativa, imágenes, chat, dados y portadas. Pendiente de tus pruebas.**
+**17 de diciembre de 2026 · Versión 0.3.2 validada por el usuario en Vercel.
+Entrega 0.4.1 · Sala inmersiva, antesala, handouts, notas del GM y vista táctica básica. Pendiente de tus pruebas.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -23,9 +23,9 @@ Las instrucciones son para que tú las ejecutes. La etapa 3 queda validada por t
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 4; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
-La versión 0.4.0 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.4.1 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.4.0 · Sala narrativa, imágenes, chat, dados y portadas», al final. Requiere SQL 005 y un bucket privado nuevo; no requiere variables nuevas. Las secciones anteriores conservan el historial.**
+**Para aplicar esta entrega lee «0.4.1 · Sala inmersiva y antesala», al final. Se aplica sobre 0.4.0 y requiere ejecutar SQL 006 una vez. No requiere buckets, variables ni dependencias nuevos. Las secciones anteriores conservan el historial.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -1822,3 +1822,201 @@ Referencias técnicas de la implementación:
 [acceso privado a Storage](https://supabase.com/docs/guides/storage/security/access-control),
 [metadatos y validación de imágenes con Sharp](https://sharp.pixelplumbing.com/api-input/),
 [generación aleatoria de enteros de Node](https://nodejs.org/docs/latest-v24.x/api/crypto.html#cryptorandomintmin-max-callback).
+
+
+## 0.4.1 · Sala inmersiva y antesala
+
+### Motivo y comportamiento
+
+El usuario mostró la sala 0.4.0 funcionando y pidió cambiar su distribución: una
+superficie de escena completa con controles flotantes, tomando sus capturas como
+referencia y conservando la identidad de fuego de Vulkan. No confirmó todavía el
+cierre de todas las pruebas de la etapa 4: **0.4.0 no se marca como etapa cerrada**.
+Esta entrega integra interfaz y función en el mismo cambio.
+
+- **Sin header habitual ni pie de página en la sala o antesala.** Ocupan todo el
+  viewport del navegador. Al regresar a la campaña reaparecen navegación y controles
+  normales. La barra carmesí continúa en el borde superior de la superficie de sesión.
+- **Antesala:** portada de campaña, nombre y GM, retrato propio si está disponible,
+  participantes esperando y participantes dentro. «Entrar a la sesión» abre esta
+  pantalla; el jugador pulsa **Unirse a la sala** para confirmar su entrada. Recargar
+  un enlace de sesión también muestra la antesala; no entra automáticamente.
+- La presencia de espera es distinta de la presencia dentro de la sesión. Se agrupan
+  varias pestañas de la misma persona en un avatar; caduca a los 30 segundos sin señal.
+  Esperar no mantiene al GM conectado a la partida ni renueva las dos horas de acceso.
+  Iniciar sesión conserva la conexión inicial del GM para mantener las reglas de
+  ausencia existentes; el GM también ve la antesala antes de abrir la escena.
+- **Narrativa:** imagen de fondo completa, chat a la izquierda, mensajes y tiradas en
+  tarjetas translúcidas con avatar, autor real, personaje, fecha y total. Compositor
+  compacto con audiencia/personaje desplegables; dados d4, d6, d8, d10, d12, d20, d100
+  y fórmula personalizada en una barra inferior central. No se añaden audio ni micrófono.
+- **Panel lateral:** Escenas, Personajes y PNJ, Handouts, Notas privadas y Mapa.
+  Solo se ofrecen al jugador los paneles que puede consultar. El GM tiene las acciones
+  de preparación, publicación y gestión. Los controles de la barra vertical muestran
+  etiquetas y se pueden recorrer con teclado.
+- **Minimizar interfaz** oculta chat, panel y títulos para centrarse en el fondo;
+  conserva los controles de modo, dados y restauración. Cerrar panel solo oculta el
+  lateral. Chat se oculta/reabre por separado. En pantallas estrechas los paneles se
+  superponen y el botón Chat cierra el lateral para evitar mostrar ambos encima.
+- **Salir de la sala** devuelve a la antesala y abandona la conexión de esa pestaña.
+  Los cambios locales sin guardar piden confirmación. Volver a Campaña mantiene el
+  funcionamiento existente de navegación y advertencia de borradores.
+
+### Escenas, handouts y privacidad de personajes
+
+Los **handouts reutilizan las presentaciones** ya guardadas en 0.4.0: título, contenido
+textual e imagen opcional. No se crean copias de archivos ni se pierden presentaciones
+anteriores. En el panel Handouts el GM prepara, guarda, edita y pulsa Mostrar. Guardar
+continúa siendo privado; Mostrar publica la copia vigente para la campaña. Los
+jugadores pueden reabrir la presentación publicada actual y ampliarla en un diálogo.
+Cerrar localmente y retirar para todos mantienen su diferencia. No se incorporan
+PDF, vídeo, música ni otros archivos a la biblioteca.
+
+La lista de personajes muestra las fichas incorporadas y permite abrir la ficha propia
+(o las autorizadas al GM). Respeta la decisión anterior sobre compartir: para los demás,
+un personaje no compartido aparece con nombre reservado y avatar de iniciales. No se
+exponen PG, recursos, ficha completa o notas privadas al resto de jugadores. El GM y
+el propietario conservan sus permisos anteriores. Los avatares de espera y del chat
+usan retratos que el espectador ya tiene permiso para consultar; si faltan, usan iniciales.
+
+Los PNJ de este panel son registros ligeros de campaña con nombre, descripción,
+imagen y visibilidad. Solo el GM los crea/edita/elimina. Se guardan inicialmente privados;
+«Visible en el elenco de jugadores» los comparte con la campaña. Las imágenes referidas
+por PNJ quedan protegidas del borrado hasta retirar esa referencia o eliminar el PNJ.
+Editar/eliminar un PNJ visible se considera un cambio publicado y se bloquea en pausa;
+se pueden preparar PNJ privados durante la pausa. Las fichas completas, mascotas o
+familiares controlados por jugadores y sus solicitudes de aprobación siguen para la
+etapa del tablero: este elenco no concede control a otro usuario.
+
+### Notas privadas persistentes del GM
+
+Abre Notas privadas: se carga tu documento de esa campaña. **Guardar notas** confirma
+su persistencia en Supabase. Una respuesta perdida se reintenta con el mismo identificador,
+sin duplicar operaciones. No se guardan silenciosamente notas en localStorage ni se
+transmiten borradores al resto de participantes. La interfaz señala cambios sin guardar.
+
+Cada documento pertenece al par campaña + usuario GM. Al transferir la campaña, el nuevo
+GM empieza con sus propias notas; **no hereda las notas del anterior**. El GM anterior
+pierde acceso mientras no dirija esa campaña. Si recupera la dirección más adelante,
+su documento guardado sigue existiendo. Jugadores y administradores técnicos sin ese
+rol no pueden leerlo ni enviando directamente la URL.
+
+Dos pestañas no sobrescriben a ciegas: el guardado comprueba la versión. Ante conflicto,
+conserva tu borrador, cópialo si necesitas combinarlo y usa Recargar notas guardadas
+para cargar la versión actual antes de editar. El límite es 30000 caracteres. Las notas
+pueden guardarse durante una pausa; una campaña archivada permanece en consulta.
+
+### Selector Narrativa / Táctico
+
+El modo es compartido y persistente. Solo el GM cambia de modo; los jugadores siguen
+el estado que confirma el servidor. No se permite cambiarlo durante la pausa.
+
+1. En Mapa, el GM selecciona/sube una imagen, define píxeles por casilla (16–200) y
+   marca si desea cuadrícula. Pulsa Guardar mapa y cuadrícula.
+2. Mientras se esté en **Narrativa**, el mapa preparado es privado del GM: no se incluye
+   su identificador en el estado de los jugadores ni se les permite descargarlo.
+3. Pulsa **Táctico** para compartir el mapa. Los demás reciben modo, mapa y cuadrícula.
+   Guardar una modificación mientras Táctico está activo modifica esa vista compartida.
+4. En Táctico aparecen Desplazar, Medir, zoom −/+, porcentaje y Ajustar. Arrastra para
+   desplazar. En Medir, arrastra una línea y se informa de distancia euclídea en casillas,
+   sin aplicar reglas de diagonales o pies de D&D. El teclado admite flechas, +, − y 0
+   (ajustar) al enfocar el mapa. Cada participante controla su encuadre; no mueve el ajeno.
+5. Regresa a Narrativa para recuperar el fondo narrativo. El chat y las tiradas no se
+   reinician y las notas/preparaciones sin guardar se conservan dentro de esa sala.
+
+**Es una vista táctica básica funcional, no el cierre de la etapa 5.** No incluye todavía
+movimiento de tokens, iniciativa, ataques automatizados, niebla o protección por regiones.
+No aparecen botones que finjan hacer esas acciones. Los mapas de esta vista usan el
+bucket de imágenes actual y su límite **4 MB / 2560 píxeles**; el flujo específico de
+mapas de 8 MB / 4096 píxeles de la etapa 5 sigue pendiente. No cambies el límite del bucket.
+La cuadrícula parte de la esquina superior izquierda; calibración por puntos y reglas de
+escala avanzadas no se han añadido. El zoom/encuadre y las mediciones son locales.
+
+### Aplicar 0.4.1 sobre 0.4.0
+
+1. Conserva una copia manual de tu proyecto y datos. Extrae este ZIP en la raíz donde
+   está package.json, respetando carpetas. Sustituye solo sus archivos. Requiere la
+   entrega 0.4.0 aplicada, incluido SQL 005 y el bucket privado vulkan-campaign-images.
+2. En SQL Editor ejecuta **sql/006_sala_inmersiva.sql completo una sola vez**. Añade
+   notas privadas, PNJ, presencia de espera y columnas de modo/mapa/cuadrícula. No borra
+   ni reinicia personajes, sesiones, mensajes, dados o presentaciones existentes.
+3. Si Supabase muestra el aviso genérico RLS, elige **Run without RLS** para respetar
+   el script original: el propio script activa RLS, revoca PUBLIC/anon/authenticated y
+   concede acceso a vulkan_app. No desactives RLS ni publiques el esquema en Data API.
+4. **No hay buckets, variables, claves ni dependencias nuevos.** Conserva la configuración
+   que ya funciona. Ejecuta tú, en la raíz del proyecto:
+
+```text
+npm install --package-lock-only --ignore-scripts
+npm test
+npm run build
+```
+
+   El primer comando alinea tu lockfile a 0.4.1. El asistente no lo genera ni ejecuta
+   npm. Reinicia servidor local/Vite para cargar los nuevos módulos.
+5. Haz las comprobaciones de abajo. Aplica SQL 006 **antes del nuevo despliegue**:
+   la consulta de sala y de imágenes necesita las tablas nuevas. No basta con subir CSS.
+6. Después de tus pruebas, registra los cambios y el lockfile actualizado:
+
+```text
+git check-ignore .env
+git add GUIA_DEL_PROYECTO.md package.json package-lock.json server/game.js server/narrative.js server/room-tools.js server/campaign-images.js sql/006_sala_inmersiva.sql src/access.js src/game.js src/encounters-ui.js src/narrative-room.js src/room-lobby.js src/tactical-view.js src/styles/immersive.css tests/style-assets.test.js tests/narrative.integration.js
+git diff --cached --stat
+git commit -m "feat: Sala inmersiva con antesala handouts y notas privadas"
+git push origin main
+```
+
+   El commit es una sugerencia de mensaje, no un commit ni hash creado por el asistente.
+   Espera Ready en el nuevo despliegue y repite las pruebas principales con dos cuentas
+   en la dirección gratuita estable. No cambies APP_ORIGIN ni credenciales.
+
+### Comprobaciones a tu cargo
+
+- **Antesala:** dos cuentas y varias pestañas; avatares sin duplicar personas, diferencia
+  entre esperando y dentro, entrada solo al pulsar Unirse, recarga volviendo a antesala,
+  salida regresando a ella, expiración de espera al cerrar la pestaña y sesión nueva tras
+  terminar la anterior. Esperar sin entrar no mantiene al GM presente dentro de la sesión.
+- **Sin header:** sala y antesala llenan la pantalla a 1366×620, escritorio grande, móvil
+  y zoom 125/200 %. No se ve la barra de navegación ni el pie; al volver a Campaña sí.
+  La barra carmesí sigue mostrando cargas de usuario, sin parpadear por las consultas de fondo.
+- **Layout:** chat y tiradas con avatares a la izquierda, dados abajo, paneles a la derecha,
+  controles con foco visible; cerrar lateral, minimizar/restaurar y mostrar/ocultar chat.
+  En móvil Chat debe cerrar el panel lateral; ambos contenidos deben poder recorrerse.
+- **Handouts:** los de 0.4.0 siguen disponibles. Guardar no publica, Mostrar sí; editar
+  borrador no altera la publicación, ampliar/cerrar/reabrir funcionan, y retirar afecta a todos.
+- **Notas:** guardar, recargar página, salir y reingresar; se conserva el texto. Jugador
+  sin acceso directo, administrador sin privilegio implícito, cambio de GM sin heredar notas,
+  conflicto entre dos pestañas sin sobrescritura, y reintento tras respuesta perdida.
+- **PNJ:** guardar privado, comprobar que el jugador no lo ve, compartirlo, editarlo,
+  retirarlo/eliminarlo y comprobar que su imagen usada no se puede borrar. No se permiten
+  escrituras de jugadores ni publicación/cambio de PNJ visible durante una pausa.
+- **Táctico:** preparar mapa en Narrativa sin exponerlo al jugador, activar Táctico,
+  comprobar mismo mapa/cuadrícula en ambas cuentas, zoom/desplazamiento independientes,
+  regla en casillas, teclado, regreso a Narrativa sin perder chat/dados/notas.
+- **Permisos y continuidad:** pérdida de dirección o membresía retira contenido privado;
+  notas, archivos y cambios compartidos bloqueados donde corresponda al pausar/archivar;
+  las consultas de antesala y sala no renuevan la autenticación por sí solas. Conserva las
+  comprobaciones de acceso, personajes y sesiones de entregas anteriores.
+
+Se amplían las pruebas escritas de `test:narrative` para presencia de espera y secuencias
+atrasadas, notas privadas/versiones/idempotencia, PNJ visibles/privados, mapa oculto antes
+de Táctico, permisos de cambio de modo, pausa y revocación de GM. El control de estilos
+incluye el noveno CSS obligatorio. **No se han ejecutado esas pruebas.**
+Para ejecutarlas usa únicamente el servidor y proyecto de pruebas descartables descritos
+en 0.4.0, con migraciones 001–006 y los buckets anteriores. No ejecutes la integración
+contra producción. Esta suite añade un tercer archivo de imagen y conserva registros
+para inspección en el proyecto descartable; no borra tu información real.
+
+La sincronización sigue consultando cada tres segundos en pestaña visible. El objetivo
+p95 menor de 500 ms y la capacidad/coste con 30 participantes siguen sin validar. Esta
+entrega no cambia esa limitación ni afirma cerrar toda la etapa 4 o 5. Las imágenes,
+la interacción real en navegador y el diseño a todos los tamaños quedan pendientes de
+tus comprobaciones, como acordamos.
+
+**Registro:** 0.4.1 — Sala inmersiva sin header, antesala con avatares, paneles de escenas,
+personajes/PNJ y handouts, notas privadas persistentes y vista de mapa táctico básica.
+Estado: entregada para pruebas. Sin instalación, ejecución del proyecto, compilación,
+pruebas, SQL, commit, push ni despliegue ejecutados por el asistente.
+
+La migración mantiene RLS y acceso desde el servidor siguiendo la
+[documentación de RLS de Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security).

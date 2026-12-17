@@ -278,7 +278,7 @@ export function createWorkspace({ api, expired }) {
       else if (view.type === 'campaign') { activeCampaign = data.campaign; renderCampaign(data); }
       else if(view.type==='narrative'){
         activeCampaign=data.campaign;
-        room=narrativeRoom(content,{campaign:data.campaign,userId:user.id,characters:home.characters.filter(ch=>ch.campaign_id===view.id),api,connection,expectedSession:view.encounterId,onNavigate:navigate,
+        room=narrativeRoom(content,{campaign:data.campaign,userId:user.id,username:user.username,characters:home.characters.filter(ch=>ch.campaign_id===view.id),api,connection,expectedSession:view.encounterId,onNavigate:navigate,
           onDraft:value=>{if(current===generation)dirty=value;},onCampaign:c=>{if(current===generation&&activeCampaign?.id===c.id)Object.assign(activeCampaign,c);},onError:async error=>{
             if(current!==generation)return;
             if([403,404].includes(error.status)){room?.destroy();room=null;content.replaceChildren();activeCampaign=null;dirty=false;generation++;loading=false;content.hidden=false;content.inert=false;skeletonArea.hidden=true;content.removeAttribute('aria-busy');if(connection.current()?.campaignId===view.id)connection.stop({notify:false});}await fail(error);
@@ -725,6 +725,6 @@ export function createWorkspace({ api, expired }) {
     const restore=savedEncounter();reset(); user = account; view = restore?{type:'narrative',id:restore.campaignId,encounterId:restore.encounterId}:{ type: 'campaigns' }; document.body.classList.add('is-authenticated');
     document.getElementById('primary-navigation').hidden = false;
     document.getElementById('header-controls').hidden = false;
-    build();if(restore)void connection.join(restore.campaignId,restore.encounterId); void load();
+    build();void load();
   } };
 }

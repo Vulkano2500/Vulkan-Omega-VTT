@@ -1,4 +1,4 @@
-// EJECUCIÓN MANUAL: servidor local + base/Storage DESCARTABLES con migraciones 001–005.
+// EJECUCIÓN MANUAL: servidor local + base/Storage DESCARTABLES con migraciones 001–006.
 const test=require('node:test'),assert=require('node:assert/strict');const {randomUUID}=require('node:crypto');
 test('narración, imágenes privadas, chat, audiencias, dados y continuidad',async()=>{
  assert.equal(process.env.VULKAN_TEST_ISOLATED,'YES');const origin=process.env.APP_ORIGIN,url=new URL(origin);assert.equal(url.hostname,'127.0.0.1');assert.equal(url.protocol,'http:');
@@ -40,7 +40,7 @@ test('narración, imágenes privadas, chat, audiencias, dados y continuidad',asy
   const draft=(await ok(gm,`/campaigns/${campaignId}/narrative/scenes`,{kind:'scene',title:'Ubicación privada',description:'Antes de confirmar',imageId:b})).id;
   await denied(player,`/campaigns/${campaignId}/narrative/scenes`);assert.equal((await room(player)).state.scene,null);
   await denied(player,`/campaign-images/${campaignId}/${b}`);
-  let snapshot=await room(gm);assert.equal((await ok(gm,`/campaigns/${campaignId}/narrative?stateVersion=${snapshot.state.version}`)).state,null,'No retransmite escenas sin cambios.');
+  let snapshot=await room(gm);assert.equal((await ok(gm,`/campaigns/${campaignId}/narrative?stateVersion=${snapshot.state.version}&stateRole=gm`)).state,null,'No retransmite escenas sin cambios.');
   await ok(gm,`/campaigns/${campaignId}/narrative/publish`,{version:snapshot.state.version,sceneId:draft,target:'scene'});
   snapshot=await room(player);assert.equal(snapshot.state.scene.title,'Ubicación privada');assert.ok(Buffer.isBuffer(await ok(player,`/campaign-images/${campaignId}/${b}`)));
   await ok(gm,`/campaigns/${campaignId}/narrative/scenes`,{id:draft,version:1,kind:'scene',title:'Preparación siguiente secreta',description:'No publicada',imageId:a});
@@ -83,8 +83,41 @@ test('narración, imágenes privadas, chat, audiencias, dados y continuidad',asy
   const typingId=randomUUID();await ok(player,`/campaigns/${campaignId}/narrative/typing`,{connectionId:typingId,sequence:1,active:true,audience:'gm'});
   assert.ok((await room(gm)).typing.some(item=>item.user_id===player.user.id));assert.equal((await room(admin)).typing.some(item=>item.user_id===player.user.id),false);
   await ok(player,`/campaigns/${campaignId}/narrative/typing`,{connectionId:typingId,sequence:2,active:false,audience:'gm'});assert.equal((await room(gm)).typing.some(item=>item.user_id===player.user.id),false);
+  // Antesala independiente: esperar no equivale a entrar ni renueva la autenticación.
+  const waitingActivity=(await pool.query('SELECT last_activity FROM vulkan_auth.access_sessions WHERE user_id=$1',[player.user.id])).rows.map(row=>row.last_activity.toISOString()).sort();
+  const waitingConnection=randomUUID();await ok(player,`/campaigns/${campaignId}/narrative/waiting`,{connectionId:waitingConnection,encounterId:sessionId,sequence:1,active:true});
+  let lobby=await ok(gm,`/campaigns/${campaignId}/narrative/lobby`);assert.ok(lobby.people.some(person=>person.id===player.user.id&&person.waiting));
+  await ok(player,`/campaigns/${campaignId}/narrative/waiting`,{connectionId:waitingConnection,encounterId:sessionId,sequence:2,active:false});
+  lobby=await ok(gm,`/campaigns/${campaignId}/narrative/lobby`);assert.equal(lobby.people.some(person=>person.id===player.user.id&&person.waiting),false);
+  await ok(player,`/campaigns/${campaignId}/narrative/waiting`,{connectionId:waitingConnection,encounterId:sessionId,sequence:1,active:true});assert.equal((await ok(gm,`/campaigns/${campaignId}/narrative/lobby`)).people.some(person=>person.id===player.user.id&&person.waiting),false,'Una señal antigua no resucita presencia.');
+  assert.deepEqual((await pool.query('SELECT last_activity FROM vulkan_auth.access_sessions WHERE user_id=$1',[player.user.id])).rows.map(row=>row.last_activity.toISOString()).sort(),waitingActivity,'Esperar no renueva la autenticación.');
+  await denied(player,`/campaigns/${campaignId}/narrative/notes`);
+  const originalNotes=await ok(gm,`/campaigns/${campaignId}/narrative/notes`),noteOperation=randomUUID();
+  const noteBody={version:originalNotes.version,content:'Secreto persistente del GM original'};
+  const savedNotes=await ok(gm,`/campaigns/${campaignId}/narrative/notes`,noteBody,noteOperation);
+  assert.deepEqual(await ok(gm,`/campaigns/${campaignId}/narrative/notes`,noteBody,noteOperation),savedNotes);
+  assert.equal((await ok(gm,`/campaigns/${campaignId}/narrative/notes`)).content,noteBody.content);
+  await denied(gm,`/campaigns/${campaignId}/narrative/notes`,{...noteBody,content:'Pestaña antigua'},409);
+  await denied(player,`/campaigns/${campaignId}/narrative/npcs`,{name:'PNJ ajeno',description:'',imageId:null,visible:true});
+  const npc=(await ok(gm,`/campaigns/${campaignId}/narrative/npcs`,{name:'PNJ reservado',description:'Secreto',imageId:a,visible:false})).id;
+  assert.equal((await room(player)).roster.npcs.some(item=>item.id===npc),false);
+  await ok(gm,`/campaigns/${campaignId}/narrative/npcs`,{id:npc,version:1,name:'PNJ presentado',description:'Visible',imageId:a,visible:true});
+  assert.ok((await room(player)).roster.npcs.some(item=>item.id===npc));
+  await denied(gm,`/campaigns/${campaignId}/narrative/npcs`,{id:npc,version:1,name:'Cambio antiguo',description:'',imageId:a,visible:true},409);
+  await ok(gm,`/campaigns/${campaignId}/narrative/npcs/${npc}/delete`,{version:2});
+  assert.equal((await room(player)).roster.npcs.some(item=>item.id===npc),false);
+  const map=(await ok(gm,`/campaign-images/${campaignId}/upload`,image,randomUUID(),true)).id;
+  snapshot=await room(gm);await ok(gm,`/campaigns/${campaignId}/narrative/board`,{version:snapshot.state.version,mode:'narrative',imageId:map,gridSize:50,gridVisible:true});
+  assert.equal((await room(player)).state.mapImageId,null);await denied(player,`/campaign-images/${campaignId}/${map}`);
+  snapshot=await room(gm);await denied(player,`/campaigns/${campaignId}/narrative/board`,{version:snapshot.state.version,mode:'tactical',imageId:map,gridSize:50,gridVisible:true});
+  await ok(gm,`/campaigns/${campaignId}/narrative/board`,{version:snapshot.state.version,mode:'tactical',imageId:map,gridSize:50,gridVisible:true});
+  const board=await room(player);assert.equal(board.state.mode,'tactical');assert.equal(board.state.mapImageId,map);assert.equal(board.state.gridSize,50);assert.ok(Buffer.isBuffer(await ok(player,`/campaign-images/${campaignId}/${map}`)));
+  await denied(gm,`/campaign-images/${campaignId}/${map}/delete`,{},409);
+  await sessionAction('pause');snapshot=await room(gm);await denied(gm,`/campaigns/${campaignId}/narrative/board`,{version:snapshot.state.version,mode:'narrative',imageId:map,gridSize:50,gridVisible:false},409);
+  const duringPause=await ok(gm,`/campaigns/${campaignId}/narrative/notes`);await ok(gm,`/campaigns/${campaignId}/narrative/notes`,{version:duringPause.version,content:noteBody.content});await sessionAction('resume');
+  snapshot=await room(gm);await ok(gm,`/campaigns/${campaignId}/narrative/board`,{version:snapshot.state.version,mode:'narrative',imageId:map,gridSize:50,gridVisible:false});
   c=(await ok(gm,`/campaigns/${campaignId}`)).campaign;await ok(gm,`/campaigns/${campaignId}/transfer`,{version:c.version,userId:admin.user.id});c=(await ok(admin,`/campaigns/${campaignId}`)).campaign;
-  await ok(admin,`/campaigns/${campaignId}/transfer/respond`,{version:c.version,accept:true});await denied(gm,`/campaigns/${campaignId}/narrative/scenes`);assert.ok((await ok(admin,`/campaigns/${campaignId}/narrative/scenes`)).items.length);
+  await ok(admin,`/campaigns/${campaignId}/transfer/respond`,{version:c.version,accept:true});await denied(gm,`/campaigns/${campaignId}/narrative/scenes`);await denied(gm,`/campaigns/${campaignId}/narrative/notes`);assert.equal((await ok(admin,`/campaigns/${campaignId}/narrative/notes`)).content,'','El nuevo GM no hereda notas privadas.');const roleRefresh=await ok(gm,`/campaigns/${campaignId}/narrative?stateVersion=${(await room(gm)).state.version}&stateRole=gm`);assert.ok(roleRefresh.state);assert.equal(roleRefresh.state.mapImageId,null);assert.ok((await ok(admin,`/campaigns/${campaignId}/narrative/scenes`)).items.length);
   await ok(admin,`/campaigns/${campaignId}/remove`,{userId:player.user.id});await denied(player,`/campaigns/${campaignId}/narrative`);await denied(player,`/campaign-images/${campaignId}/${b}`);
   const active=(await ok(admin,`/campaigns/${campaignId}/encounter`)).current;await ok(admin,`/campaigns/${campaignId}/encounter/end`,{encounterId:active.id,version:active.version});const retained=await room(admin);assert.equal(retained.session,null);assert.ok(retained.messages.some(item=>item.id===pub),'Finalizar no elimina la crónica.');assert.equal(retained.messages.some(item=>item.id===whisper||item.id===privateRoll),false,'Un GM nuevo no hereda mensajes privados dirigidos al anterior.');
  }finally{

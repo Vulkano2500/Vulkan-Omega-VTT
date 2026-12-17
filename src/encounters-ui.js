@@ -9,7 +9,7 @@ export const encounterState=encounter=>!encounter?'Sin sesión abierta':encounte
 const pauseReason={manual:'Pausa del GM',absence:'El GM perdió todas sus conexiones',gm_changed:'Cambió la dirección de la campaña'};
 const date=value=>new Intl.DateTimeFormat('es',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
 export function encounterPanel(parent,{campaign,participantCount,api,mutate,connection,onError,reload,onEnter=()=>{}}) {
-  let data=null,disposed=false,refreshing=false,before=null;let historyLoaded=false,historyLoading=false,joining=false;
+  let data=null,disposed=false,refreshing=false,before=null;let historyLoaded=false,historyLoading=false;
   const box=node('section',undefined,'encounter-panel glass');box.setAttribute('aria-busy','true');parent.append(box);
   const header=node('div',undefined,'encounter-heading');const identity=node('div');identity.append(node('p','EL FUEGO NOS REÚNE','eyebrow'),node('h3','Sesión de campaña'));
   const capacity=node('span','Cargando…','encounter-capacity numbers');capacity.title='Máximo de tres campañas con sesión abierta en esta instalación; no es un límite de personas.';header.append(identity,capacity);box.append(header);
@@ -23,14 +23,7 @@ export function encounterPanel(parent,{campaign,participantCount,api,mutate,conn
     await connection.join(campaign.id,result.encounterId,campaign.name);if(connection.isJoined())onEnter();else await reload();
   },start);});
   const actions=node('div',undefined,'encounter-actions');box.append(actions);
-  const enter=button('Entrar a la sesión',async()=>{
-    if(!data?.current || joining)return;joining=true;enter.disabled=true;enter.textContent='Entrando…';enter.setAttribute('aria-busy','true');note.textContent='Conectando con la sesión…';
-    try {
-      const connected=await connection.join(campaign.id,data.current.id,campaign.name);if(disposed)return;
-      if(connected){onEnter();return;}
-      note.textContent=connected?(data.current?.state==='paused'?'Conectado. La sesión continúa en pausa.':'Conectado a la sesión.'):'No se pudo confirmar la conexión. Puedes reintentar.';
-    }finally{joining=false;enter.disabled=false;enter.removeAttribute('aria-busy');if(!disposed&&data){update(data);if(data.current&&!connection.isJoined())note.textContent='No se pudo confirmar la conexión. Puedes reintentar.';}}
-  },'primary');
+  const enter=button('Entrar a la sesión',()=>{if(data?.current)onEnter();},'primary');
   const leave=button('Salir de la sesión',()=>connection.stop({foreground:true}));
   const change=action=>trigger=>{
     const current=data?.current;if(!current)return;
@@ -73,7 +66,7 @@ export function encounterPanel(parent,{campaign,participantCount,api,mutate,conn
     people.replaceChildren();for(const person of value.people){const entry=node('li');entry.append(node('span',person.username),node('small',`${person.isGm?'GM':'Jugador'}${person.connections>1?` · ${person.connections} conexiones`:''}`));people.append(entry);}
     form.hidden=!campaign.isGm||Boolean(current)||campaign.archived;start.disabled=value.capacity.used>=value.capacity.limit;
     if(!current&&start.disabled&&!campaign.archived)note.textContent='Hay tres campañas con sesión abierta. Puedes seguir preparando esta campaña.';
-    enter.hidden=!current||joined||campaign.archived;if(!joining)enter.textContent=same?'Reconectar':'Entrar a la sesión';leave.hidden=!same;
+    enter.hidden=!current||joined||campaign.archived;enter.textContent=same?'Reconectar':'Entrar a la sesión';leave.hidden=!same;
     pause.hidden=!campaign.isGm||current?.state!=='active';resume.hidden=!campaign.isGm||current?.state!=='paused';resume.disabled=!joined;
     end.hidden=!campaign.isGm||!current;actions.hidden=!current;
     if(first)revealContent(box);

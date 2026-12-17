@@ -5,7 +5,9 @@ const pathOf=row=>`vulkan-campaign-images/${row.campaign_id}/${row.id}.webp`;
 async function references(db,id){return (await db.query(`SELECT 'Portada de campaña' AS name FROM vulkan_game.campaigns WHERE cover_image_id=$1
  UNION ALL SELECT title FROM vulkan_game.narrative_scenes WHERE image_id=$1
  UNION ALL SELECT 'Fondo publicado' FROM vulkan_game.narrative_state WHERE scene_image_id=$1
- UNION ALL SELECT 'Presentación publicada' FROM vulkan_game.narrative_state WHERE presentation_image_id=$1`,[id])).rows.map(row=>row.name);}
+ UNION ALL SELECT 'Presentación publicada' FROM vulkan_game.narrative_state WHERE presentation_image_id=$1
+ UNION ALL SELECT 'Mapa táctico' FROM vulkan_game.narrative_state WHERE map_image_id=$1
+ UNION ALL SELECT name FROM vulkan_game.campaign_npcs WHERE image_id=$1`,[id])).rows.map(row=>row.name);}
 function createRouter({campaign}) {
  const router=express.Router();
  router.post('/:campaignId/upload',express.raw({type:'image/webp',limit:MAX}),async(req,res)=>{
@@ -39,6 +41,8 @@ function createRouter({campaign}) {
    UNION ALL SELECT title FROM vulkan_game.narrative_scenes WHERE image_id=i.id
    UNION ALL SELECT 'Fondo publicado' FROM vulkan_game.narrative_state WHERE scene_image_id=i.id
    UNION ALL SELECT 'Presentación publicada' FROM vulkan_game.narrative_state WHERE presentation_image_id=i.id
+   UNION ALL SELECT 'Mapa táctico' FROM vulkan_game.narrative_state WHERE map_image_id=i.id
+   UNION ALL SELECT name FROM vulkan_game.campaign_npcs WHERE image_id=i.id
    ) AS "references" FROM vulkan_game.campaign_images i WHERE i.campaign_id=$1 AND i.state<>'deleted' ORDER BY i.created_at DESC`,[req.params.campaignId])).rows;
   const global=(await db.query("SELECT (SELECT COALESCE(sum(bytes),0) FROM vulkan_game.campaign_images WHERE state<>'deleted')+(SELECT COALESCE(sum(bytes),0) FROM vulkan_game.portraits WHERE state<>'deleted') AS bytes")).rows[0].bytes;
   return {items,bytes:items.reduce((sum,item)=>sum+item.bytes,0),limit:CAMPAIGN,global:Number(global),globalLimit:GLOBAL};
@@ -63,7 +67,8 @@ function createRouter({campaign}) {
    const c=await campaign(db,req.user,req.params.campaignId),id=R.id(req.params.id);
    const row=(await db.query(`SELECT i.* FROM vulkan_game.campaign_images i WHERE i.id=$1 AND i.campaign_id=$2 AND i.state='ready'
     AND ($3 OR EXISTS(SELECT 1 FROM vulkan_game.campaigns WHERE id=$2 AND cover_image_id=i.id)
-    OR EXISTS(SELECT 1 FROM vulkan_game.narrative_state WHERE campaign_id=$2 AND (scene_image_id=i.id OR presentation_image_id=i.id)))`,[id,c.id,c.gm_id===req.user.id])).rows[0];
+    OR EXISTS(SELECT 1 FROM vulkan_game.narrative_state WHERE campaign_id=$2 AND (scene_image_id=i.id OR presentation_image_id=i.id OR (mode='tactical' AND map_image_id=i.id)))
+    OR EXISTS(SELECT 1 FROM vulkan_game.campaign_npcs WHERE campaign_id=$2 AND image_id=i.id AND visible))`,[id,c.id,c.gm_id===req.user.id])).rows[0];
    if(!row)throw new HttpError(404,'Imagen no disponible.');return Buffer.from(await(await storage('GET',`authenticated/${pathOf(row)}`)).arrayBuffer());
   });res.set('Cache-Control','no-store').type('image/webp').send(buffer);
  });return router;

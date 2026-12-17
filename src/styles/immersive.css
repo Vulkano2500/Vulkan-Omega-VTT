@@ -1,0 +1,184 @@
+/* La sesión ocupa el viewport; los estilos de gestión siguen fuera de esta superficie. */
+body.has-session-room { overflow: hidden; }
+body.has-session-room .brand-bar, body.has-session-room footer { display: none; }
+.session-shell { position: fixed; inset: 0; z-index: 80; height: 100dvh; color: #f3e7de; background: #110e0d; isolation: isolate; }
+.session-shell > .header-progress { position: fixed; top: 0; bottom: auto; height: 3px; z-index: 200; }
+.session-shell button { min-height: 40px; font-size: .78rem; }
+.session-shell button:disabled { cursor: default; }
+.session-shell :is(button,summary,textarea,input,select):focus-visible { outline: 2px solid #ffc18b; outline-offset: 3px; }
+.session-shell .room-lobby { position: relative; display: grid; grid-template-rows: auto 1fr auto auto; gap: 12px; height: 100%; overflow-y: auto; padding: 28px 24px 18px; }
+.session-shell .lobby-backdrop { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
+.session-shell .lobby-backdrop img { width: 100%; height: 100%; object-fit: cover; opacity: .6; }
+.session-shell .room-lobby::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at center,#120d0d22,#080606ed); }
+.session-shell .room-return { position: absolute; top: 22px; left: 24px; z-index: 1; background: #201916be; border: 1px solid #bb73584d; border-radius: 22px; }
+.session-shell .lobby-heading { text-align: center; max-width: min(650px,calc(100% - 380px)); margin: 0 auto; }
+.session-shell .lobby-heading h1 { font: bold clamp(1.1rem,2.4vw,1.9rem) Georgia,serif; color: #ffe1bd; margin: 4px 0; }
+.session-shell .lobby-heading p { font-size: .7rem; color: #dfc9b6; margin: 6px 0; }
+.session-shell .lobby-card { align-self: center; justify-self: center; display: grid; justify-items: center; gap: 10px; width: min(640px,100%); padding: clamp(20px,4dvh,40px); margin: 10px 0; background: #251e1cce; border: 1px solid #e19b6144; border-radius: 22px; box-shadow: inset 0 1px 0 #ffddbd15,0 20px 80px #0006; backdrop-filter: blur(12px); }
+.session-shell .lobby-card h2 { font: 1.55rem Georgia,serif; margin: 0; color: #ffe1bd; }
+.session-shell .lobby-card .eyebrow { font-size: .62rem; color: #e5a37a; margin: 0; }
+.session-shell .lobby-emblem { width: clamp(72px,16dvh,125px); height: clamp(72px,16dvh,125px); object-fit: contain; padding: 14px; margin: 4px; border: 1px solid #eb784999; border-radius: 50%; background: #22171288; box-shadow: 0 0 40px #b8151444,inset 0 0 20px #f26a2715; }
+.session-shell .lobby-notice { text-align: center; font-size: .8rem; margin: 0; color: #decec3; max-width: 460px; }
+.session-shell .lobby-join { min-width: 200px; margin-top: 4px; border-radius: 24px; border: 1px solid #faac75; background: linear-gradient(#bd2428,#8d141c); box-shadow: 0 0 25px #d42b2733; }
+.session-shell .lobby-people { display: flex; justify-content: center; align-items: start; gap: 40px; width: min(900px,100%); margin: 0 auto; }
+.session-shell .lobby-people > section { flex: 1; min-width: 0; text-align: center; }
+.session-shell .lobby-people h3 { font-size: .65rem; letter-spacing: .1em; text-transform: uppercase; color: #e1bda1; }
+.session-shell .lobby-avatar-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; max-height: 125px; overflow-y: auto; }
+.session-shell .lobby-avatar-list figure { margin: 0; width: 90px; display: grid; justify-items: center; gap: 5px; }
+.session-shell .lobby-avatar-list figcaption { font-size: .65rem; overflow-wrap: anywhere; }
+.session-shell .room-avatar { flex-shrink: 0; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle at 30% 20%,#744124,#291b16); border: 1px solid #e0a16d77; color: #ffe1b6; font: 700 .9rem Georgia,serif; overflow: hidden; box-shadow: 0 0 15px #d73b221a; }
+.session-shell .room-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.session-shell .lobby-error { color: #ffc4a2; font-size: .8rem; text-align: center; margin: 0; }
+.session-shell .room-lobby > button:last-child { justify-self: center; }
+.session-shell .immersive-room { --chat-space: 330px; --panel-space: 390px; position: absolute; inset: 0; height: 100%; min-height: 0; border: 0; border-radius: 0; overflow: hidden; background: #100e0d; }
+.session-shell .immersive-room .narrative-backdrop { z-index: -2; }
+.session-shell .immersive-room .narrative-backdrop:empty { background: url('/landing-bg.jpg') center/cover; }
+.session-shell .immersive-room .narrative-backdrop img { opacity: .88; }
+.session-shell .immersive-room::before { background: linear-gradient(90deg,#0d0909aa,transparent 40%,transparent 65%,#100d0d66),linear-gradient(0deg,#0c0808a6,transparent 45%,#110a0a33); }
+.session-shell .immersive-room .narrative-toolbar { position: absolute; top: 22px; left: 24px; z-index: 12; padding: 0; border: 0; background: transparent; display: block; }
+.session-shell .immersive-room .narrative-toolbar > div:first-child { display: none; }
+.session-shell .immersive-room .narrative-toolbar .actions { gap: 6px; margin: 0; }
+.session-shell .immersive-room .narrative-toolbar button { padding: 8px 12px; border-radius: 22px; background: #211a17d6; border: 1px solid #d49b6c44; }
+.session-shell .immersive-room .narrative-session { position: fixed; left: 50%; top: 78px; transform: translateX(-50%); text-align: center; color: #f3d8bf; font-size: .65rem; text-shadow: 0 1px 5px #000; }
+.session-shell .room-modes { position: absolute; top: 22px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; border-radius: 28px; padding: 4px; z-index: 13; background: #241d19cc; border: 1px solid #e0a47344; backdrop-filter: blur(10px); }
+.session-shell .room-modes button { border-radius: 22px; background: transparent; padding: 8px 16px; color: #d1b9a5; }
+.session-shell .room-modes button[aria-pressed=true] { background: #7c3029; color: #ffe6cf; border: 1px solid #e7ae7955; }
+.session-shell .room-modes button:disabled { opacity: .85; }
+.session-shell .immersive-room .narrative-status { position: absolute; top: 94px; left: 24px; z-index: 16; max-width: min(420px,calc(100% - 48px)); min-height: 0; padding: 0; font-size: .7rem; text-shadow: 0 1px 8px #000; pointer-events: none; }
+.session-shell .immersive-room > .secondary { position: absolute; top: 116px; left: 24px; z-index: 17; }
+.session-shell .immersive-room .narrative-layout { display: contents; }
+.session-shell .immersive-room .narrative-chat.glass { position: absolute; z-index: 10; top: 144px; left: 24px; bottom: 24px; width: 288px; height: auto; min-height: 0; margin: 0; padding: 0; display: flex; gap: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; }
+.session-shell .immersive-room .narrative-chat > h3 { font-size: .6rem; text-transform: uppercase; letter-spacing: .1em; color: #f0c19a; text-shadow: 0 1px 5px #000; margin-bottom: 12px; }
+.session-shell .immersive-room .narrative-chat-log { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 4px 0 0; scrollbar-gutter: auto; }
+.session-shell .immersive-room .narrative-chat-log > :first-child { margin-top: auto; }
+.session-shell .immersive-room .chat-entry { flex: 0 0 auto; position: relative; margin: 7px 0 12px; padding: 15px 13px 12px; border-radius: 16px; background: #241b1cbd; border: 1px solid #dab0892b; box-shadow: inset 0 1px 0 #ffe1c608,0 4px 15px #0002; backdrop-filter: blur(12px); }
+.session-shell .immersive-room .chat-entry header { justify-content: center; text-align: center; }
+.session-shell .immersive-room .chat-entry header strong { color: #f6a978; font-size: .69rem; letter-spacing: .03em; }
+.session-shell .immersive-room .chat-entry header span { font-size: .68rem; color: #f0d4b7; }
+.session-shell .immersive-room .chat-entry header small { font-size: .6rem; margin-top: 3px; }
+.session-shell .immersive-room .chat-roll { text-align: center; background: #2b1f1bc9; border-color: #dc976748; }
+.session-shell .immersive-room .roll-total { display: grid; place-items: center; width: 62px; height: 62px; margin: 12px auto; border: 1px solid #dfa16b66; border-radius: 50%; font-size: 1.7rem; background: #15110f7a; }
+.session-shell .immersive-room .roll-badge { margin: 5px 0; }
+.session-shell .immersive-room .narrative-typing { font-size: .65rem; margin: 0; min-height: 18px; text-shadow: 0 1px 5px #000; }
+.session-shell .immersive-room .narrative-composer { flex: 0 0 auto; position: relative; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px; border: 1px solid #d33331; border-radius: 12px; background: #151110e6; padding: 8px; box-shadow: 0 0 18px #b8151417; }
+.session-shell .immersive-room .chat-options { grid-column: 1/-1; margin: 0; }
+.session-shell .immersive-room .chat-options > summary { padding: 2px 0; font-size: .65rem; color: #d1b69f; }
+.session-shell .immersive-room .chat-options[open] { max-height: 180px; overflow-y: auto; }
+.session-shell .immersive-room .narrative-composer-options { margin: 7px 0; }
+.session-shell .immersive-room .narrative-composer label { font-size: .65rem; }
+.session-shell .immersive-room .narrative-composer > label { font-size: 0; }
+.session-shell .immersive-room .narrative-composer textarea { min-height: 48px; height: 48px; max-height: 110px; padding: 6px 2px; border: 0; border-radius: 0; background: transparent; font-size: .8rem; margin: 0; resize: vertical; }
+.session-shell .immersive-room .narrative-composer > button { align-self: end; padding: 8px; min-height: 40px; font-size: .7rem; }
+.session-shell .room-dice-dock { position: absolute; z-index: 14; bottom: 24px; left: calc((100% + var(--chat-space) - var(--panel-space))/2); transform: translateX(-50%); width: min(460px,calc(100% - var(--chat-space) - var(--panel-space) - 24px)); min-width: 180px; display: grid; gap: 8px; padding: 10px 14px; background: #241c19c9; border: 1px solid #d8ad7c44; border-radius: 25px; box-shadow: inset 0 1px 0 #ffe5bd14,0 8px 30px #0003; backdrop-filter: blur(14px); }
+.session-shell .room-quick-dice { display: flex; justify-content: center; flex-wrap: wrap; gap: 3px; }
+.session-shell .room-quick-dice button { border-radius: 10px; min-width: 40px; padding: 6px; background: transparent; color: #f3d2af; font-variant-numeric: tabular-nums; }
+.session-shell .room-quick-dice button:hover:not(:disabled) { background: #81413077; color: #fff1e0; }
+.session-shell .immersive-room .narrative-dice { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+.session-shell .immersive-room .narrative-dice label { font-size: .6rem; }
+.session-shell .immersive-room .narrative-dice input { margin-top: 3px; padding: 7px 10px; min-height: 34px; font-size: .75rem; font-variant-numeric: tabular-nums; }
+.session-shell .immersive-room .narrative-dice button { align-self: end; min-height: 34px; padding: 7px 12px; }
+.session-shell .immersive-room .narrative-stage { position: absolute; z-index: 3; top: 132px; bottom: 170px; left: var(--chat-space); right: var(--panel-space); padding: 20px; min-height: 0; display: flex; pointer-events: none; }
+.session-shell .immersive-room .narrative-scene-heading { pointer-events: auto; margin: 0; max-height: 100%; overflow-y: auto; padding: 14px; text-shadow: 0 2px 14px #000; }
+.session-shell .immersive-room .narrative-scene-heading h3 { font-size: clamp(1.3rem,2.5vw,2.2rem); }
+.session-shell .immersive-room .narrative-scene-heading p { font-size: .85rem; }
+.session-shell .immersive-room .narrative-stage-controls { bottom: -35px; pointer-events: auto; }
+.session-shell .immersive-room .narrative-stage-controls button:last-child { display: none; }
+.session-shell .immersive-room .narrative-presentation.glass { z-index: 3; pointer-events: auto; width: 100%; max-height: 100%; padding: 18px; margin: 0; background: #211817e8; border-color: #c8916655; }
+.session-shell .immersive-room .narrative-presentation img { max-height: 32dvh; }
+.session-shell .immersive-room .narrative-presentation h3 { font-size: 1.4rem; margin: 12px 0; }
+.session-shell .immersive-room .narrative-presentation p { font-size: .85rem; }
+.session-shell .room-panel.glass { position: absolute; top: 24px; bottom: 24px; right: 24px; z-index: 20; width: 320px; display: flex; flex-direction: column; padding: 0; margin: 0; border-radius: 18px; border: 1px solid #ca976c44; background: #211a18eb; box-shadow: inset 0 1px 0 #ffe5bd14,0 20px 60px #0004; backdrop-filter: blur(16px); overflow: hidden; }
+.session-shell .room-profile { display: flex; gap: 12px; align-items: center; flex-shrink: 0; padding: 18px 16px; background: #34251f66; border-bottom: 1px solid #c58e5e22; }
+.session-shell .room-profile > div { min-width: 0; }
+.session-shell .room-profile strong { font: 700 1rem Georgia,serif; color: #ffe0bb; display: block; overflow-wrap: anywhere; }
+.session-shell .room-profile small { color: #e78967; font-size: .65rem; }
+.session-shell .room-panel-title { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: #edc098; margin: 0; padding: 14px 16px; border-bottom: 1px solid #d5a57833; }
+.session-shell .room-panel-body { padding: 0 16px 18px; overflow-y: auto; flex: 1; min-height: 0; scrollbar-gutter: stable; }
+.session-shell .room-rail { display: flex; flex-direction: column; align-items: center; gap: 5px; position: absolute; z-index: 24; top: 32px; right: 358px; width: 44px; padding: 5px 2px; border: 1px solid #c8936744; border-radius: 24px; background: #201916d1; backdrop-filter: blur(14px); }
+.session-shell .room-tool { position: relative; display: grid; place-items: center; padding: 0; width: 40px; height: 40px; border-radius: 50%; background: transparent; font-size: 1.1rem; color: #e9d3c1; }
+.session-shell .room-tool[aria-pressed=true] { color: #ff9f6f; background: #a4352633; box-shadow: inset 0 0 0 1px #d27c5144; }
+.session-shell .room-tool:hover::after,.session-shell .room-tool:focus-visible::after { content: attr(aria-label); position: absolute; right: 48px; padding: 7px 10px; border-radius: 10px; border: 1px solid #ac785444; background: #211714ef; color: #ffe1bd; font-size: .7rem; white-space: nowrap; pointer-events: none; }
+.session-shell .room-chat-toggle { position: absolute; left: 24px; top: 92px; z-index: 18; padding: 6px 10px; border-radius: 22px; background: #211714cc; border: 1px solid #ba835844; }
+.session-shell .immersive-room .narrative-status { top: 124px; }
+.session-shell .immersive-room .narrative-gm { position: static; padding: 0; margin: 0; max-height: none; width: 100%; border: 0; background: transparent; box-shadow: none; }
+.session-shell .immersive-room .narrative-gm .narrative-editor-fields,.session-shell .room-npc-editor fieldset { margin: 0; border: 0; border-radius: 0; padding: 0; }
+.session-shell .immersive-room .narrative-editor { margin-top: 16px; }
+.session-shell .immersive-room .narrative-gm .actions button { flex: 1; min-width: 0; }
+.session-shell .room-panel :is(input,select,textarea) { font-size: .8rem; }
+.session-shell .room-panel label { font-size: .72rem; }
+.session-shell .room-panel textarea { min-height: 90px; }
+.session-shell .room-panel .note { font-size: .72rem; margin-top: 12px; }
+.session-shell .room-panel details { margin-top: 14px; }
+.session-shell .room-panel summary { padding: 8px 0; font-size: .75rem; color: #e7b68f; }
+.session-shell .room-panel button { min-height: 40px; padding: 8px 10px; margin: 4px 4px 0 0; font-size: .72rem; }
+.session-shell .room-panel h4 { font-size: .76rem; color: #edbe96; margin: 20px 0 12px; }
+.session-shell .room-notes textarea { min-height: clamp(180px,40dvh,550px); font-size: .85rem; }
+.session-shell .room-roster-card { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 14px 0; border-bottom: 1px solid #cd95652b; }
+.session-shell .room-roster-card > div:not(.room-avatar) { flex: 1; min-width: 0; }
+.session-shell .room-roster-card strong { display: block; font: bold .95rem Georgia,serif; color: #ffe2c4; overflow-wrap: anywhere; }
+.session-shell .room-roster-card small { font-size: .65rem; }
+.session-shell .room-roster-card p { flex-basis: 100%; font-size: .78rem; white-space: pre-wrap; margin: 0; }
+.session-shell .immersive-room.panel-collapsed,.session-shell .immersive-room.ui-minimized { --panel-space: 80px; }
+.session-shell .panel-collapsed .room-panel,.session-shell .ui-minimized .room-panel { display: none; }
+.session-shell .panel-collapsed .room-rail,.session-shell .ui-minimized .room-rail { right: 24px; }
+.session-shell .immersive-room.chat-hidden,.session-shell .immersive-room.ui-minimized { --chat-space: 24px; }
+.session-shell .chat-hidden .narrative-chat.glass,.session-shell .ui-minimized .narrative-chat.glass { display: none; }
+.session-shell .ui-minimized .narrative-scene-heading,.session-shell .ui-minimized .narrative-toolbar,.session-shell .ui-minimized .room-chat-toggle,.session-shell .ui-minimized .narrative-status { display: none; }
+.session-shell .is-tactical .narrative-scene-heading { display: none; }
+.session-shell .is-tactical .narrative-backdrop { opacity: .25; }
+.session-shell .tactical-viewport { position: absolute; inset: 0; z-index: 1; overflow: hidden; touch-action: none; background: radial-gradient(ellipse,#241d19,#0b0a09); cursor: grab; }
+.session-shell .tactical-viewport:active { cursor: grabbing; }
+.session-shell .tactical-surface { position: absolute; top: 0; left: 0; transform-origin: 0 0; user-select: none; }
+.session-shell .tactical-surface > img { display: block; width: 100%; height: 100%; pointer-events: none; }
+.session-shell .tactical-grid { position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(to right,#fae2b847 1px,transparent 1px),linear-gradient(to bottom,#fae2b847 1px,transparent 1px); }
+.session-shell .tactical-ruler { position: absolute; height: 3px; background: #ffb26f; transform-origin: left center; pointer-events: none; box-shadow: 0 0 8px #f76736; }
+.session-shell .tactical-tools { position: absolute; top: 86px; right: calc(var(--panel-space) + 10px); z-index: 16; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; max-width: 310px; padding: 6px; border-radius: 18px; background: #201916dc; border: 1px solid #b9825944; }
+.session-shell .tactical-tools button { background: transparent; padding: 6px 8px; }
+.session-shell .tactical-tools button[aria-pressed=true] { background: #8e392655; color: #ffd5b1; }
+.session-shell .tactical-tools output { font-size: .7rem; padding: 0 6px; font-variant-numeric: tabular-nums; }
+.session-shell .tactical-measure:not(:empty) { flex-basis: 100%; color: #ffce9c; }
+.narrative-dialog.handout-fullscreen { width: min(1100px,95vw); max-height: 94dvh; padding: 24px; }
+.narrative-dialog.handout-fullscreen img { width: 100%; height: auto; aspect-ratio: auto; max-height: 72dvh; object-fit: contain; }
+.narrative-dialog { z-index: 250; }
+@media(max-width:1100px) {
+ .session-shell .immersive-room { --chat-space: 280px; --panel-space: 350px; }
+ .session-shell .room-panel.glass { width: 280px; }
+ .session-shell .room-rail { right: 318px; }
+ .session-shell .immersive-room .narrative-chat.glass { width: 242px; }
+ .session-shell .immersive-room .narrative-toolbar .actions > button:last-child { display: none; }
+ .session-shell .room-dice-dock { padding: 8px; }
+ .session-shell .room-modes { left: 45%; }
+ .session-shell .immersive-room .narrative-session { left: 45%; }
+}
+@media(max-width:800px) {
+ .session-shell .immersive-room { --chat-space: 24px; --panel-space: 24px; }
+ .session-shell .room-panel.glass { right: 72px; width: min(320px,calc(100% - 96px)); top: 92px; bottom: 18px; }
+ .session-shell .room-rail { right: 16px; top: 92px; }
+ .session-shell .panel-collapsed .room-rail,.session-shell .ui-minimized .room-rail { right: 16px; }
+ .session-shell .immersive-room .narrative-chat.glass { left: 16px; top: 144px; bottom: 18px; width: min(290px,calc(100% - 96px)); }
+ .session-shell .immersive-room:not(.panel-collapsed):not(.ui-minimized) .narrative-chat.glass { visibility: hidden; }
+ .session-shell .immersive-room .narrative-toolbar { top: 16px; left: 16px; }
+ .session-shell .immersive-room .narrative-toolbar .actions > button:not(:first-child) { display: none; }
+ .session-shell .room-modes { top: 16px; left: auto; right: 16px; transform: none; }
+ .session-shell .room-modes button { padding: 7px 12px; font-size: .7rem; }
+ .session-shell .immersive-room .narrative-session { top: 70px; left: 50%; }
+ .session-shell .room-dice-dock { left: 50%; bottom: 18px; width: min(400px,calc(100% - 110px)); }
+ .session-shell .immersive-room:not(.chat-hidden):not(.ui-minimized) .room-dice-dock { display: none; }
+ .session-shell .immersive-room .narrative-stage { inset: 110px 72px 150px 20px; padding: 0; }
+ .session-shell .immersive-room .narrative-presentation.glass { position: fixed; top: 50%; left: 50%; width: calc(100% - 40px); max-height: 75dvh; z-index: 30; }
+ .session-shell .tactical-tools { top: auto; bottom: 150px; right: 74px; }
+ .session-shell .lobby-heading { max-width: 100%; padding-top: 48px; }
+ .session-shell .lobby-card h2 { font-size: 1.3rem; }
+ .session-shell .lobby-people { gap: 16px; }
+}
+@media(prefers-reduced-motion:reduce) { .session-shell button { transition: none; } }
+.session-shell .immersive-room .chat-entry { padding-top: 26px; margin-top: 20px; }
+.session-shell .immersive-room .message-avatar { position: absolute; top: -18px; left: calc(50% - 18px); width: 36px; height: 36px; font-size: .65rem; background-color: #35241b; }
+.session-shell .lobby-emblem.is-portrait { padding: 0; object-fit: cover; }
+
+body.has-session-room .encounter-live-bar { display: none; }
+.session-shell .immersive-room .narrative-toolbar button { display: inline-flex; align-items: center; gap: 6px; }
+.session-shell .immersive-room .narrative-toolbar button img { width: 18px; height: 22px; object-fit: contain; }
+
+.session-shell .immersive-room .narrative-scene-heading h3 { font-size: clamp(1.1rem,1.6vw,1.5rem); margin-bottom: 8px; }
+.session-shell .immersive-room .narrative-scene-heading p { max-height: 120px; overflow-y: auto; }

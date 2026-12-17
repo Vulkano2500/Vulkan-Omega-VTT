@@ -1,5 +1,5 @@
 const {HttpError}=require('./security');const R=require('./game-rules');const E=require('./encounters');
-const {locked}=require('./media-storage');const {readyImage}=require('./campaign-images');const {rollDice}=require('./dice');
+const {roster}=require('./room-tools');const {locked}=require('./media-storage');const {readyImage}=require('./campaign-images');const {rollDice}=require('./dice');
 const unavailable=()=>new HttpError(404,'Contenido no disponible o sin permiso.');
 const visible="(m.audience='campaign' OR m.author_id=$2 OR (m.audience='gm' AND m.recipient_id=$2))";
 function cursor(value,zero=false){if(typeof value!=='string'||!/^\d{1,19}$/.test(value)||BigInt(value)>9223372036854775807n||(!zero&&BigInt(value)<1n))throw new HttpError(400,'Cursor de historial no válido.');return value;}
@@ -10,9 +10,10 @@ async function playing(db,campaignId){const session=await E.current(db,campaignI
 async function scene(db,campaignId,id){const row=(await db.query('SELECT * FROM vulkan_game.narrative_scenes WHERE id=$1 AND campaign_id=$2',[R.id(id),campaignId])).rows[0];if(!row)throw unavailable();return row;}
 function install({router,route,campaign}) {
  router.get('/campaigns/:id/narrative',async(req,res)=>res.json(await locked(req,false,async db=>{
-  const c=await campaign(db,req.user,req.params.id),query=R.query(req,['after','before','stateVersion']);
+  const c=await campaign(db,req.user,req.params.id),query=R.query(req,['after','before','stateVersion','stateRole']);
   if(query.after!==undefined&&query.before!==undefined)throw new HttpError(400,'Utiliza un único cursor de actividad.');
   if(query.stateVersion!==undefined)R.version(Number(query.stateVersion));
+  if(query.stateRole!==undefined&&!['gm','member'].includes(query.stateRole))throw new HttpError(400,'Ámbito de estado no válido.');
   const s=await state(db,c.id),after=query.after===undefined?null:cursor(query.after,true),before=query.before===undefined?null:cursor(query.before);
   const values=[c.id,req.user.id];let suffix='ORDER BY m.id DESC LIMIT 50';
   if(after!==null){values.push(after);suffix='AND m.revision>$3::bigint ORDER BY m.revision ASC LIMIT 100';}
@@ -26,10 +27,10 @@ function install({router,route,campaign}) {
    AND a.last_activity>clock_timestamp()-interval '2 hours' AND (t.audience='campaign' OR (t.audience='gm' AND t.recipient_id=$2))`,[c.id,req.user.id])).rows;
   const session=await E.current(db,c.id);
   return {campaign:{id:c.id,name:c.name,archived:c.archived,isGm:c.gm_id===req.user.id,coverImageId:c.cover_image_id,version:c.version,gmId:c.gm_id},
-   state:Number(query.stateVersion)===s.version?null:{version:s.version,scene:s.scene,presentation:s.presentation,presentationRevision:s.presentation_revision},session:session?{id:session.id,number:session.number,state:session.state,version:session.version}:null,
+   state:Number(query.stateVersion)===s.version&&query.stateRole===(c.gm_id===req.user.id?'gm':'member')?null:{version:s.version,scene:s.scene,presentation:s.presentation,presentationRevision:s.presentation_revision,mode:s.mode,mapImageId:c.gm_id===req.user.id||s.mode==='tactical'?s.map_image_id:null,gridSize:s.grid_size,gridVisible:s.grid_visible},session:session?{id:session.id,number:session.number,state:session.state,version:session.version}:null,
    messages:messages.map(m=>({id:m.id,authorId:m.author_id,username:m.username,character:m.character_name,audience:m.audience,
     kind:m.kind,content:m.content,roll:m.roll,deleted:m.deleted,editedAt:m.edited_at,createdAt:m.created_at,version:m.version,revision:m.revision,sessionId:m.encounter_id,sessionNumber:m.session_number})),
-   cursor:next,older:after===null&&messages.length===50?messages.at(-1).id:null,typing};
+   roster:await roster(db,c,req.user),cursor:next,older:after===null&&messages.length===50?messages.at(-1).id:null,typing};
  })));
  route('post','/campaigns/:id/cover',async(db,actor,req)=>{
   const c=await campaign(db,actor,req.params.id,true,true);R.exact(req.body,['version','imageId']);R.checkVersion(c,req.body.version);
