@@ -9,6 +9,8 @@ import { encounterPanel,adminEncounters,encounterState } from './encounters-ui.j
 import {beginLoading,pageSkeleton,revealContent} from './loading.js';
 import {narrativeRoom} from './narrative-room.js';
 import {campaignImages,imageUrl} from './campaign-images.js';
+import {campaignCard} from './campaign-card.js';
+import {campaignWizard} from './campaign-wizard.js';
 
 const STRUCTURAL = ['race', 'class_level', 'level'];
 const labels = Object.fromEntries(fields.map(([, key, label]) => [key, label]));
@@ -63,7 +65,7 @@ export function createWorkspace({ api, expired }) {
   const root = document.getElementById('workspace');
   let user; let generation = 0; let view = { type: 'campaigns' }; let home;
   let dirty = false; let loading = false; let pending = null; let checking = false; let focusView = false; let creator = null; let portraitEditor = null;
-  let encounterView=null,liveBar=null,liveText=null,room=null,coverLibrary=null;
+  let encounterView=null,liveBar=null,liveText=null,room=null,coverLibrary=null,campaignCreator=null;
   const connection=createEncounterConnection({api,onState(data,target){
     if(!user)return;
     liveBar.hidden=false;liveBar.dataset.state=data.current?.state || 'idle';
@@ -155,7 +157,7 @@ export function createWorkspace({ api, expired }) {
   searchInput.addEventListener('input', renderSearch);
   function tell(text) { if (feedback) feedback.textContent = text; }
   function reset() {
-    room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;
+    room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;campaignCreator?.destroy();campaignCreator=null;
     connection.stop();encounterView?.destroy();encounterView=null;
     generation++; user = null; home = null; pending = null; dirty = false; loading = false; focusView = false;
     creator?.destroy(); portraitEditor?.destroy(); portraitEditor=null; creator = null;
@@ -233,7 +235,7 @@ export function createWorkspace({ api, expired }) {
     const header = node('div', undefined, 'section-heading'); const text = node('div');
     text.append(node('p', view.type === 'character' ? 'FICHA DE PERSONAJE' : view.type === 'campaign' ? 'MESA DE CAMPAÑA' : 'TU ESPACIO EN VULKAN', 'eyebrow'), node('h2', title)); if (subtitle) paragraph(text, subtitle);
     header.append(text, button('Actualizar', () => { if (pending) return tell('Reintenta la operación pendiente antes de actualizar.'); if (unsaved()) { dirty = false; void load(); } }));
-    content.append(header);
+    content.append(header);return header;
   }
   function empty(parent, text) { paragraph(parent, text, 'empty'); }
   function build() {
@@ -254,7 +256,7 @@ export function createWorkspace({ api, expired }) {
     const finishLoading=beginLoading('Cargando página…');
     loading=true;content.setAttribute('aria-busy','true');content.hidden=true;
     encounterView?.destroy();encounterView=null;creator?.destroy();creator=null;portraitEditor?.destroy();portraitEditor=null;
-    room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;
+    room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;campaignCreator?.destroy();campaignCreator=null;
     activeCampaign=null;activeCharacter=null;dirtyForms.clear();content.replaceChildren();
     skeletonArea.hidden=false;pageSkeleton(skeletonArea,view.type);
     content.inert = true;
@@ -324,30 +326,15 @@ export function createWorkspace({ api, expired }) {
     }
   }
   function renderCampaigns() {
-    heading('Campañas', 'Tu grupo, tus mundos y las historias que siguen encendidas.');
-    const layout = overviewLayout();
-    if (home.invitations.length) {
-      const box = card(layout.main, 'Invitaciones recibidas');
-      for (const i of home.invitations) {
-        const entry = card(box, i.name); paragraph(entry, `GM: ${i.gm} · Vence ${date(i.expires_at)}`); paragraph(entry, i.description, 'description');
-        const group = actions(entry);
-        if (!i.archived) group.append(button('Aceptar', trigger => void mutate(`/invitations/${i.id}/respond`, { accept: true }, () => load(), trigger), 'primary'));
-        group.append(button('Rechazar', trigger => void mutate(`/invitations/${i.id}/respond`, { accept: false }, () => load(), trigger)));
-      }
-    }
-    const grid = node('div', undefined, 'card-grid campaign-card-grid'); layout.main.append(grid);
-    for (const c of home.campaigns) {
-      const box=card(grid);box.classList.add('campaign-card');
-      if(c.cover_image_id){const image=node('img',undefined,'campaign-card-cover');image.src=imageUrl(c.id,c.cover_image_id);image.alt='';image.loading='lazy';box.append(image);}else box.classList.add('no-cover');
-      const body=node('div',undefined,'campaign-card-body');box.append(body);body.append(node('h3',c.name));paragraph(body,`${c.is_gm?'GM':'Jugador'} · ${c.archived?'Archivada · solo consulta':'Activa'}`);
-      paragraph(body,c.description,'description');actions(body).append(button('Abrir campaña',()=>navigate({type:'campaign',id:c.id})));
-    }
-    if (!home.campaigns.length) empty(grid, 'Todavía no tienes campañas. Crea una o acepta la invitación de tu GM.');
-    const create = card(layout.aside, 'Nueva campaña'); const form = node('form');
-    const name = input(form, 'Nombre de la campaña', { required: true });
-    const description = input(form, 'Descripción para los participantes', { type: 'textarea', max: 4000 });
-    submit(form, 'Crear campaña como GM'); create.append(form);
-    bind(form, '/campaigns', () => ({ name: name.value, description: description.value }), result => { view = { type: 'campaign', id: result.id }; return load(); });
+    const title=heading('Campañas','Tu grupo, tus mundos y las historias que siguen encendidas.');const refreshButton=title.lastElementChild;const controls=actions(title);controls.append(refreshButton);
+    const create=button('Nueva campaña',()=>{
+      if(campaignCreator)return;const current=generation;
+      campaignCreator=campaignWizard({api,onDraft:value=>{if(current===generation)dirty=value;},onError:fail,onClose:id=>{campaignCreator=null;if(current!==generation)return;dirty=false;if(id)void load();else create.focus();},onComplete:async id=>{campaignCreator=null;if(current!==generation)return;dirty=false;view={type:'campaign',id};await load();}});
+    },'primary');controls.append(create);
+    if(home.invitations.length){const box=card(content,'Invitaciones recibidas');for(const i of home.invitations){const entry=card(box,i.name);paragraph(entry,`GM: ${i.gm} · Vence ${date(i.expires_at)}`);paragraph(entry,i.description,'description');const group=actions(entry);if(!i.archived)group.append(button('Aceptar',trigger=>void mutate(`/invitations/${i.id}/respond`,{accept:true},()=>load(),trigger),'primary'));group.append(button('Rechazar',trigger=>void mutate(`/invitations/${i.id}/respond`,{accept:false},()=>load(),trigger)));}}
+    const grid=node('div',undefined,'campaign-tiles');content.append(grid);
+    for(const c of home.campaigns)campaignCard(grid,{name:c.name,description:c.description,ruleset:c.ruleset,capacity:c.player_capacity,count:c.player_count,color:c.card_color,cover:c.cover_image_id?imageUrl(c.id,c.cover_image_id):null,role:c.is_gm?'GM':'Jugador',archived:c.archived,onOpen:()=>navigate({type:'campaign',id:c.id})});
+    if(!home.campaigns.length)empty(grid,'Todavía no tienes campañas. Crea una o acepta la invitación de tu GM.');
   }
   function renderCharacters() {
     heading('Mis personajes', 'Tus fichas permanecen contigo, incluso al abandonar una mesa.');
@@ -421,7 +408,10 @@ export function createWorkspace({ api, expired }) {
     const manage = card(parent, 'Cuidar la campaña'); const form = node('form');
     const name = input(form, 'Nombre', { value: c.name, required: true, disabled: c.archived });
     const description = input(form, 'Descripción', { type: 'textarea', value: c.description, max: 4000, disabled: c.archived });
-    if (!c.archived) { submit(form, 'Guardar campaña'); bind(form, `/campaigns/${c.id}/update`, () => ({ version: c.version, name: name.value, description: description.value, archived: false })); }
+    const capacity=input(form,'Capacidad de jugadores (sin GM)',{type:'number',value:c.playerCapacity,disabled:c.archived});capacity.min='1';capacity.max='8';capacity.step='1';capacity.required=true;
+    const color=input(form,'Color de la tarjeta',{type:'color',value:c.cardColor,disabled:c.archived});
+    paragraph(form,'Reglas: D&D 5E · 2014. Entre 1 y 8 jugadores, más el GM.','note');
+    if (!c.archived) { submit(form, 'Guardar campaña'); bind(form, `/campaigns/${c.id}/update`, () => ({ version: c.version, name: name.value, description: description.value, archived: false, playerCapacity:Number(capacity.value),cardColor:color.value })); }
     manage.append(form);
     actions(manage).append(button(c.archived ? 'Reactivar campaña' : 'Archivar campaña', confirmation(c.archived ? '¿Reactivar la campaña?' : '¿Archivar la campaña? Se conservarán los datos y solo se permitirá consulta.', `/campaigns/${c.id}/update`, { version: c.version, name: c.name, description: c.description, archived: !c.archived })));
     if (!c.archived) {
@@ -708,7 +698,7 @@ export function createWorkspace({ api, expired }) {
       if (error.status === 403 || error.status === 404) {
         closeSearch();
         encounterView?.destroy();encounterView=null;creator?.destroy();portraitEditor?.destroy();
-        room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;
+        room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;campaignCreator?.destroy();campaignCreator=null;
         generation++; content.replaceChildren(); activeCharacter = null; activeCampaign = null; dirty = false;
         pending = null; retry.hidden = true;
         tell('El permiso de consulta terminó. El contenido privado se retiró de esta vista.');

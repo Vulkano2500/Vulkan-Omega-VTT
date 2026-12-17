@@ -193,3 +193,13 @@ body.has-session-room .encounter-live-bar { display: none; }
 .session-shell .immersive-room .chat-activity-info { flex: 0 0 auto; margin: 4px 0 8px; padding: 7px 9px; border-radius: 8px; color: #efd1b7; background: #1d1512cc; font-size: .68rem; line-height: 1.5; }
 .session-shell .immersive-room .chat-activity-action { flex: 0 0 auto; margin: 0 0 8px; min-height: 40px; }
 .session-shell .room-dice-dock { width: max-content; max-width: calc(100% - var(--chat-space) - var(--panel-space) - 24px); }
+/* 0.4.3: chat independiente y controles tácticos plegables. */
+.session-shell .room-chat-tool { font-size: .65rem; }
+.session-shell .tactical-surface { pointer-events: none; }
+.session-shell .tactical-viewport.is-dragging { cursor: grabbing; }
+.session-shell .tactical-viewport.is-measuring:not(.is-dragging) { cursor: crosshair; }
+.session-shell .ui-minimized .room-dice-dock,.session-shell .ui-minimized .room-modes,.session-shell .ui-minimized .narrative-session,.session-shell .ui-minimized .tactical-tools,.session-shell .ui-minimized .narrative-stage-controls { display: none; }
+.session-shell .ui-minimized.minimized-chat .narrative-chat.glass { display: flex; visibility: visible; }
+.session-shell .ui-minimized.minimized-chat .narrative-status { display: block; }
+.session-shell .room-rail { max-height: calc(100dvh - 56px); overflow-y: auto; overflow-x: clip; scrollbar-width: thin; }
+@media(max-width:800px) { .session-shell .room-rail { max-height: calc(100dvh - 110px); } }

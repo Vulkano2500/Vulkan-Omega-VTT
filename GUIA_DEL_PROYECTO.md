@@ -2,8 +2,8 @@
 
 ## Estado de la entrega
 
-**17 de diciembre de 2026 · Versión 0.3.2 validada por el usuario en Vercel.
-Entrega 0.4.2 · Dados con formulario contextual y corrección del envío del chat. Pendiente de tus pruebas.**
+**17 de diciembre de 2026 · Chat y dados 0.4.2 confirmados por el usuario.
+Entrega 0.4.3 · Controles de sala/mapa y creador de campañas por pasos. Pendiente de tus pruebas.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -23,9 +23,9 @@ Las instrucciones son para que tú las ejecutes. La etapa 3 queda validada por t
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 4; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
-La versión 0.4.2 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.4.3 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.4.2 · Chat y dados contextuales», al final. Se aplica sobre 0.4.1. No requiere SQL, buckets, variables ni dependencias nuevos. Las secciones anteriores conservan el historial.**
+**Para aplicar esta entrega lee «0.4.3 · Controles de sala y campañas por pasos», al final. Se aplica sobre 0.4.2 y requiere SQL 007 una vez. No requiere buckets, variables ni dependencias nuevos. Las secciones anteriores conservan el historial.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -2141,3 +2141,215 @@ dados con fórmula contextual editable, sin formulario fijo ni lanzamiento al se
 Mensaje de commit sugerido: «fix: Chat con Enter y dados con formulario contextual».
 Estado: entregada para tus pruebas. Revisión estática, sin reproducción en navegador,
 instalaciones, compilación, tests, SQL, commits, push ni despliegue realizados por el asistente.
+
+
+## 0.4.3 · Controles de sala y campañas por pasos
+
+### Estado confirmado y alcance
+
+El usuario confirmó que chat y dados de 0.4.2 funcionan. Comunicó nuevas correcciones:
+reubicar Chat, mostrarlo con la UI minimizada, rueda y arrastre del mapa, ocultar sus
+herramientas y rediseñar la lista y la creación de campañas. Se registra la confirmación
+del usuario sobre esas funciones anteriores, **sin declarar cerradas las etapas 4 o 5**.
+
+Esta entrega contiene funcionalidad e interfaz juntas, con la paleta de fuego y los
+archivos nuevos/modificados únicamente. No sustituye las entregas anteriores completas.
+
+### Sala: Chat y UI minimizada
+
+- Se elimina el botón situado encima del chat. **Chat aparece en la barra vertical
+  lateral**, con etiqueta accesible y estado de apertura.
+- En modo normal permite mostrar/ocultar el chat sin cambiar de sesión ni borrar mensajes.
+- Minimizar UI oculta paneles, títulos, barra de dados, selector de modo y herramientas
+  tácticas. Permanece la barra lateral para poder restaurarla o actuar sobre Chat.
+- Con la UI minimizada, pulsar **Chat muestra solo el chat** sobre el fondo/mapa, sin
+  restaurar los demás paneles. Pulsarlo otra vez lo oculta. Los controles de restauración
+  de la barra lateral permanecen accesibles. Restaurar devuelve la disposición normal.
+- En móvil se mantiene la alternancia del chat y del panel lateral para que no se tapen.
+  Estos controles de presentación son locales; no cambian la vista de otros participantes.
+
+### Mapa: zoom, arrastre y herramientas plegables
+
+Se añade un manejador de rueda sobre el mapa: **rueda hacia arriba acerca y hacia abajo
+aleja**, manteniendo bajo el cursor el mismo punto del mapa. Se normalizan ratones y
+trackpads que informan desplazamientos en píxeles, líneas o páginas. El zoom está acotado
+entre 5 % y 400 %. La rueda sobre formularios, chat o paneles no manipula el mapa.
+
+**Clic izquierdo y arrastrar** desplaza el mapa cuando está seleccionado Desplazar.
+La interacción captura el puntero en el viewport y las imágenes/capas no interceptan el
+arrastre. La cámara se modifica en píxeles de pantalla, evitando multiplicar el desplazamiento
+por el zoom. En Medir, el botón izquierdo dibuja la medición; para desplazar sin cambiar
+la herramienta puedes usar **botón central** o **Espacio + arrastre**. Escape termina la
+interacción y vuelve a Desplazar. Las flechas, +, − y 0 (ajustar) siguen disponibles al
+enfocar el mapa. Ajustar y un cambio real de tamaño de la ventana pueden recalcular encuadre.
+Las consultas periódicas no deben restablecer manualmente tu desplazamiento o zoom.
+
+El pequeño panel táctico tiene **Ocultar**. El botón lateral de herramientas del mapa
+(⋯) lo vuelve a abrir o cerrar; solo aparece en Táctico. Al ocultarlo vuelve a Desplazar,
+para que el mapa siga siendo manejable sin tener que ver una herramienta de medición activa.
+Una actualización de datos no debe abrir por sí sola ese panel. Su visibilidad y el
+encuadre son locales, sin guardar preferencias en la base ni imponerlas a otras personas.
+
+El evento de rueda faltaba en 0.4.2. El arrastre ya tenía manejadores, pero se comunicó
+que no respondía; se ha reforzado la captura, el destino de eventos y la geometría de
+cámara. **El asistente no reprodujo el fallo en navegador**, por lo que su verificación
+real sigue a cargo del usuario.
+
+### Herramientas del proyecto original: etapa 5
+
+La referencia original conserva niebla en `referencia/vulkan-online/src/pages/board/fog.js`,
+medición con `metersPerSquare` en `viewport.js` y figuras con escala en `shapes.js`.
+No se han perdido esos archivos de referencia, pero **todavía no están portados a esta
+arquitectura**. La vista táctica actual mide distancia euclídea en casillas y no automatiza combate.
+
+Quedan para la etapa 5: escala editable en metros por casilla, resultados en metros,
+círculos/conos/líneas y demás áreas, niebla visual, tokens, control de mascotas/familiares
+con aprobación y herramientas completas del battlemap. La protección segura por regiones
+sigue diferida según el acuerdo previo. Esta entrega no añade botones que finjan tener
+esas funciones ni declara completo el tablero original. Se mantienen mapas de hasta
+4 MB / 2560 píxeles en el flujo actual; el flujo específico de mapas de mayor tamaño
+continúa pendiente de esa etapa.
+
+### Campañas: cuadrícula y tarjeta 16:9
+
+La página usa todo el ancho para una cuadrícula de **dos columnas** en escritorio y las
+filas que necesite. En móvil pasa a una columna para mantener controles legibles. Cada
+tarjeta mantiene proporción **16:9**; título, estado, descripción y Abrir campaña quedan
+a la izquierda y la portada conserva el desvanecido en el 50 % derecho. Sin portada el
+texto utiliza el ancho disponible. La descripción y el título pueden abreviarse visualmente
+para respetar la proporción; se consultan completos al abrir la campaña.
+
+Se muestra ocupación/capacidad y reglas. El fondo de cada tarjeta es personalizable con
+un color; se conserva una capa oscura para mantener legibilidad, además de los bordes y
+acentos de fuego. Se puede cambiar después desde **Cuidar la campaña**, junto con la
+capacidad, el título y la descripción. Las portadas anteriores se conservan.
+
+### Crear campaña: tres pasos
+
+Se retira el formulario fijo de la página. **Nueva campaña**, junto a Actualizar, abre
+un panel completo con stepper horizontal, sin doble numeración:
+
+1. **Reglas y título:** solo está disponible **D&D 5E · 2014**; los sistemas futuros
+   aparecerán cuando se incorporen. Introduce el título (máximo 100 caracteres).
+2. **Jugadores y diseño:** capacidad entera de **1 a 8 jugadores, sin contar al GM**,
+   descripción (hasta 4000 caracteres), color de fondo y portada opcional. La imagen
+   se prepara y previsualiza localmente, con la optimización existente a WebP.
+3. **Revisar y crear:** se muestra la tarjeta con título, descripción, imagen, color y
+   capacidad. El componente es el mismo que usa la cuadrícula. Puedes volver atrás.
+   **Crear campaña ocupa el lugar de Siguiente**, con la misma posición en el pie.
+
+No se crean registros al avanzar entre los primeros pasos. Al confirmar el tercero,
+se crea la campaña y después, si hay portada, se sube al bucket privado de esa campaña y
+se vincula. Se reutilizan las validaciones, cuotas y permisos existentes; no se envía
+una imagen base64 dentro del JSON de la campaña.
+
+Cada fase de guardado mantiene su identificador de operación. Si una respuesta no se
+confirma, **Reintentar comprueba/completa la misma campaña**, sin crear otra. Cuando la
+campaña existe y falla la portada, se informa de esa situación y se ofrece Continuar con
+la campaña creada. Puede quedar una imagen/reserva sin vincular que se revisa en su
+galería; sigue contando para la cuota hasta confirmar el borrado. No se promete una
+transacción única entre PostgreSQL y Storage ni se elimina una campaña creada por un
+fallo posterior de imagen. Mantén el panel abierto para resolver resultados sin confirmar.
+
+La portada es opcional; las imágenes solo se suben tras pulsar Crear campaña. Cerrar
+antes pide descartar cambios, sin crear una campaña. Los tres pasos conservan sus campos
+al volver atrás. Las entradas se validan también en servidor.
+
+### Qué significa capacidad
+
+Una capacidad de 4 significa **4 jugadores más 1 GM**. Cuenta personas con membresía,
+no personajes, pestañas, conexiones ni reservas de sesión. Se respeta al invitar y al
+aceptar: las invitaciones pendientes **no reservan plaza**; al aceptar se comprueba de
+nuevo el espacio, dentro de la transacción y el bloqueo existentes. Dos aceptaciones
+simultáneas no deben ocupar la última plaza. Si está llena, el GM debe liberar una plaza
+o ampliar la capacidad, hasta 8. Una invitación que falla por capacidad no se consume.
+
+No se permite reducir una capacidad por debajo de los jugadores actuales. Un cambio
+solo de título/archivo conserva la capacidad/color existentes. Transferir el rol GM no
+agrega un miembro nuevo y el conteo excluye siempre al GM vigente.
+
+La migración asigna a las campañas anteriores D&D 5E 2014, capacidad 8 y el color de
+fondo de Vulkan. **No expulsa a nadie**: si excepcionalmente una campaña anterior ya
+superaba 8 jugadores, conserva sus miembros y queda bloqueada para altas adicionales
+hasta liberar plazas. El máximo de **tres campañas con sesión abierta** continúa siendo
+un límite diferente y no cambia con esta entrega.
+
+### Aplicación sobre 0.4.2
+
+1. Conserva tu copia manual de proyecto/datos. Extrae este ZIP sobre la raíz de tu
+   proyecto 0.4.2, respetando carpetas. No borres los archivos no incluidos.
+2. En SQL Editor ejecuta **sql/007_presentacion_campanas.sql completo, una sola vez**,
+   después de tener 001–006 aplicadas. Añade columnas con valores por defecto y
+   restricciones a campaigns; no recrea tablas ni borra mensajes, personajes o miembros.
+   Mantiene los permisos y RLS existentes; no publiques el esquema ni cambies políticas.
+3. Aplica SQL 007 **antes de desplegar** el nuevo código: las consultas de campañas
+   necesitan esas columnas. **No hay buckets, variables, claves ni dependencias nuevas.**
+4. Desde la raíz del proyecto, ejecuta tú:
+
+```text
+npm install --package-lock-only --ignore-scripts
+npm test
+npm run build
+```
+
+   Actualiza tu lockfile a 0.4.3. Reinicia servidor local y Vite si estaban abiertos.
+   El asistente no ejecutó esos comandos ni generó el lockfile.
+5. Haz las comprobaciones de abajo. Después registra y sube los cambios:
+
+```text
+git check-ignore .env
+git add GUIA_DEL_PROYECTO.md package.json package-lock.json server/game.js server/campaign-options.js shared/campaign-options.json shared/tactical-camera.mjs sql/007_presentacion_campanas.sql src/access.js src/game.js src/campaign-card.js src/campaign-wizard.js src/campaign-images.js src/narrative-room.js src/tactical-view.js src/styles/campaigns.css src/styles/immersive.css tests/style-assets.test.js tests/campaign-options.test.js tests/tactical-camera.test.js tests/game.integration.js
+git diff --cached --stat
+git commit -m "feat: Campanas por pasos y controles de chat y mapa"
+git push origin main
+```
+
+   El mensaje es sugerido, no un commit ni hash creado por el asistente. Espera Ready
+   en el nuevo despliegue y prueba la dirección gratuita estable con dos cuentas. Recarga
+   para usar los módulos nuevos; no conserves solo el JavaScript de la pestaña anterior.
+
+### Comprobaciones a tu cargo
+
+1. **Chat:** botón solo en barra lateral; abrir/cerrar normalmente. Minimizar UI, abrir
+   solo Chat, enviar texto y dados por `/roll` si corresponde, cerrarlo y restaurar.
+   No deben abrirse paneles, selector de modo ni barra de dados al pulsar Chat minimizado.
+2. **Herramientas tácticas:** Ocultar y reabrir con ⋯. Esperar varias consultas, cambiar
+   entre Narrativa/Táctico y confirmar que no se abre sola. Minimizar UI también la oculta.
+3. **Rueda y arrastre:** acercar/alejar en el punto bajo el cursor, ratón/trackpad,
+   clic izquierdo y arrastre en Desplazar, botón central/Espacio en Medir, soltar fuera del
+   mapa y volver; límites de zoom y Ajustar. No debe volver al encuadre inicial cada 3 s.
+   Verifica también flechas/+/-/0 y que la rueda sobre chat/paneles no acerque el mapa.
+4. **Cuadrícula:** 1, 2, 3 y más campañas en dos columnas y sus filas; una columna en móvil.
+   Tarjetas 16:9, portadas anteriores y nuevas, color, desvanecido y título largo/descripcion
+   extensa. Abrir campaña debe seguir siendo accesible con zoom de navegador 125/200 %.
+5. **Asistente:** Nueva campaña junto a Actualizar, tres pasos y una sola numeración,
+   volver conservando datos, validación de título/capacidad, vista previa igual a tarjeta,
+   Crear en el lugar de Siguiente. Cerrar antes de crear no debe añadir una campaña.
+6. **Guardado:** crear sin portada y con portada, recargar y volver a entrar; reglas,
+   capacidad y color persistentes. Prueba respuesta perdida en creación, carga y vínculo
+   solo en entorno descartable: reintentar no duplica campañas/archivos. Verifica la
+   continuación si ya se creó la campaña pero falta portada; revisa reservas en la galería.
+7. **Capacidad:** 1 y 8 aceptados; 0, 9, fracciones o sistemas no disponibles rechazados.
+   GM no cuenta; dos invitaciones para una plaza solo permiten una aceptación. Al ampliar
+   capacidad, la invitación aún pendiente puede aceptarse. No se permite reducir por
+   debajo de la ocupación. Perfil técnico admin sin membresía no obtiene acceso especial.
+8. **Continuidad:** chat/dados 0.4.2, notas privadas, handouts, imágenes protegidas,
+   permisos al transferir/expulsar, pausa, archivo, expiración de acceso y máximo de tres
+   sesiones abiertas. Esta entrega no sustituye esas comprobaciones anteriores.
+
+Se añaden pruebas escritas de validación de campaña, valores por defecto y compatibilidad,
+zoom anclado al cursor, desplazamiento a escala, normalización de rueda y límites. Se
+amplía `test:game` con persistencia de reglas/color/capacidad, reducción inválida,
+invitaciones sin reserva y aceptación concurrente. `style-assets` incluye el décimo CSS.
+**No se han ejecutado**. La integración sigue reservada a servidor/proyecto descartables,
+con migraciones 001–007 y las cuentas de pruebas anteriores; conserva los registros
+creados y no debe ejecutarse sobre producción.
+
+**Registro:** 0.4.3 — Chat en barra lateral e independiente de UI minimizada; rueda,
+arrastre y herramientas de mapa plegables; campañas en tarjetas 16:9 de dos columnas,
+fondo configurable y creación de tres pasos con portada y límite de jugadores.
+Estado: entregada para tus pruebas. Sin ejecutar proyecto, instalar dependencias,
+compilar, correr tests, aplicar SQL, crear commits, subir ni desplegar por el asistente.
+
+La migración conserva el control de acceso del esquema privado siguiendo las
+[políticas y permisos de Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security).

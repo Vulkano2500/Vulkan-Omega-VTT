@@ -3,6 +3,7 @@ const { transaction } = require('./db');
 const { HttpError, digest } = require('./security');
 const R = require('./game-rules');
 const E = require('./encounters');
+const {campaignOptions,playerCount,assertCapacity}=require('./campaign-options');
 const router = express.Router();
 router.use('/portraits', require('./portraits').router);
 const unavailable = () => new HttpError(404, 'Contenido no disponible o sin permiso.');
@@ -103,7 +104,8 @@ route('get', '/access', async (db, actor, req) => {
   return result;
 });
 route('get', '/home', async (db, actor) => {
-  const campaigns = await db.query(`SELECT c.id,c.name,c.description,c.cover_image_id,c.archived,c.version,(c.gm_id=$1) AS is_gm FROM vulkan_game.campaigns c
+  const campaigns = await db.query(`SELECT c.id,c.name,c.description,c.cover_image_id,c.ruleset,c.player_capacity,c.card_color,
+    (SELECT count(*)::int FROM vulkan_game.members p WHERE p.campaign_id=c.id AND p.user_id<>c.gm_id) AS player_count,c.archived,c.version,(c.gm_id=$1) AS is_gm FROM vulkan_game.campaigns c
     JOIN vulkan_game.members m ON m.campaign_id=c.id WHERE m.user_id=$1 ORDER BY c.created_at DESC`, [actor.id]);
   const invitations = await db.query(`SELECT i.id,c.name,c.description,u.username AS gm,i.expires_at,c.archived FROM vulkan_game.invitations i
     JOIN vulkan_game.campaigns c ON c.id=i.campaign_id JOIN vulkan_auth.users u ON u.id=c.gm_id
@@ -114,10 +116,11 @@ route('get', '/home', async (db, actor) => {
   return { campaigns: campaigns.rows, invitations: invitations.rows, characters: characters.rows };
 });
 route('post', '/campaigns', async (db, actor, req) => {
-  R.exact(req.body, ['name', 'description']);
+  R.exact(req.body, ['name','description','ruleset','playerCapacity','cardColor']);
   const name = R.text(req.body.name, 'Nombre', 100, true).trim();
   const description = R.text(req.body.description ?? '', 'Descripción', 4000);
-  const { rows } = await db.query('INSERT INTO vulkan_game.campaigns(name,description,gm_id) VALUES ($1,$2,$3) RETURNING id', [name, description, actor.id]);
+  const options=campaignOptions(req.body);
+  const { rows } = await db.query('INSERT INTO vulkan_game.campaigns(name,description,gm_id,ruleset,player_capacity,card_color) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [name,description,actor.id,options.ruleset,options.playerCapacity,options.cardColor]);
   await db.query('INSERT INTO vulkan_game.members(campaign_id,user_id) VALUES ($1,$2)', [rows[0].id, actor.id]);
   return { ok: true, id: rows[0].id };
 });
@@ -138,18 +141,20 @@ route('get', '/campaigns/:id', async (db, actor, req) => {
   const invitations = gm ? await db.query(`SELECT i.id,u.username,i.expires_at,i.state,(i.expires_at<=clock_timestamp()) AS expired FROM vulkan_game.invitations i
     JOIN vulkan_auth.users u ON u.id=i.user_id WHERE campaign_id=$1 ORDER BY i.created_at DESC LIMIT 100`, [c.id]) : { rows: [] };
   return { campaign: { id: c.id, name: c.name, description: c.description, archived: c.archived, version: c.version,
-    coverImageId:c.cover_image_id, gmId: c.gm_id, isGm: gm, pendingGmId: c.pending_gm_id }, members: members.rows, roster: roster.rows,
+    ruleset:c.ruleset,playerCapacity:c.player_capacity,cardColor:c.card_color,coverImageId:c.cover_image_id, gmId: c.gm_id, isGm: gm, pendingGmId: c.pending_gm_id }, members: members.rows, roster: roster.rows,
   shared: shared.rows.map(R.sharedView), requests: requests.rows, invitations: invitations.rows };
 });
 route('post', '/campaigns/:id/update', async (db, actor, req) => {
-  R.exact(req.body, ['version','name','description','archived']);
+  R.exact(req.body, ['version','name','description','archived','ruleset','playerCapacity','cardColor']);
   const c = await campaign(db, actor, req.params.id, true);
   R.checkVersion(c, req.body.version);
   if (typeof req.body.archived !== 'boolean') throw new HttpError(400, 'Estado de campaña no válido.');
   if(req.body.archived && await E.current(db,c.id)) throw conflict('Finaliza la sesión abierta antes de archivar la campaña.');
   if (c.archived && req.body.archived) throw conflict('Reactiva la campaña antes de editar sus datos.');
-  await db.query(`UPDATE vulkan_game.campaigns SET name=$2,description=$3,archived=$4,version=version+1 WHERE id=$1`,
-  [c.id, R.text(req.body.name, 'Nombre', 100, true).trim(), R.text(req.body.description, 'Descripción', 4000), req.body.archived]);
+  const options=campaignOptions(req.body,c);
+  if(options.playerCapacity!==c.player_capacity&&options.playerCapacity<(await playerCount(db,c.id)))throw conflict('No puedes reducir la capacidad por debajo de los jugadores actuales.');
+  await db.query(`UPDATE vulkan_game.campaigns SET name=$2,description=$3,archived=$4,ruleset=$5,player_capacity=$6,card_color=$7,version=version+1 WHERE id=$1`,
+   [c.id,R.text(req.body.name,'Nombre',100,true).trim(),R.text(req.body.description,'Descripción',4000),req.body.archived,options.ruleset,options.playerCapacity,options.cardColor]);
   return { ok: true, id: c.id };
 });
 route('post', '/campaigns/:id/invite', async (db, actor, req) => {
@@ -161,6 +166,7 @@ route('post', '/campaigns/:id/invite', async (db, actor, req) => {
   if (!target) throw new HttpError(404, 'No existe una cuenta activa con ese usuario.');
   const member = await db.query('SELECT user_id FROM vulkan_game.members WHERE campaign_id=$1 AND user_id=$2', [c.id, target.id]);
   if (member.rowCount) throw conflict('Ese usuario ya pertenece a la campaña.');
+  await assertCapacity(db,c);
   await db.query(`UPDATE vulkan_game.invitations SET state='cancelled' WHERE campaign_id=$1 AND user_id=$2 AND state='pending' AND expires_at<=clock_timestamp()`, [c.id, target.id]);
   const pending = await db.query("SELECT id FROM vulkan_game.invitations WHERE campaign_id=$1 AND user_id=$2 AND state='pending'", [c.id, target.id]);
   if (pending.rowCount) throw conflict('Ya hay una invitación pendiente para esa cuenta.');
@@ -176,8 +182,9 @@ route('post', '/invitations/:id/respond', async (db, actor, req) => {
   if (!i) throw unavailable();
   const valid = await db.query("SELECT id FROM vulkan_game.invitations WHERE id=$1 AND state='pending' AND expires_at>clock_timestamp()", [i.id]);
   if (!valid.rowCount) throw conflict('La invitación ya no está disponible.');
-  const c = await db.query('SELECT archived FROM vulkan_game.campaigns WHERE id=$1', [i.campaign_id]);
+  const c = await db.query('SELECT id,archived,player_capacity FROM vulkan_game.campaigns WHERE id=$1', [i.campaign_id]);
   if (req.body.accept && c.rows[0].archived) throw conflict('La campaña está archivada.');
+  if(req.body.accept&&!(await db.query('SELECT 1 FROM vulkan_game.members WHERE campaign_id=$1 AND user_id=$2',[i.campaign_id,actor.id])).rowCount)await assertCapacity(db,c.rows[0]);
   const consumed = await db.query(`UPDATE vulkan_game.invitations SET state=$2
     WHERE id=$1 AND state='pending' AND expires_at>clock_timestamp() RETURNING id`, [i.id, req.body.accept ? 'accepted' : 'declined']);
   if (!consumed.rowCount) throw conflict('La invitación ya no está disponible.');

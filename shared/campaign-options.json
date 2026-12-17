@@ -1,0 +1,5 @@
+{
+  "rulesets": [{"id": "dnd5e-2014", "label": "D&D 5E · 2014"}],
+  "defaultCapacity": 8,
+  "defaultColor": "#2b201c"
+}

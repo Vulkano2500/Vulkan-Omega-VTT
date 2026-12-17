@@ -8,7 +8,7 @@ function animated(buffer){
  if(bytes[0]===137&&word(1)==='PNG\r'){for(let i=8;i+12<=bytes.length;){if(word(i+4)==='acTL')return true;const size=view.getUint32(i);i+=12+size;}}
  return false;
 }
-async function optimize(file){
+export async function optimizeCampaignImage(file){
  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>16000000)throw new Error('Selecciona JPEG, PNG o WebP estático de hasta 16 MB para optimizar.');
  if(animated(await file.arrayBuffer()))throw new Error('Las imágenes animadas no están permitidas.');
  const bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});
@@ -46,7 +46,7 @@ export function campaignImages(parent,{campaignId,api,onSelect,onError=()=>{},on
   catch(error){retry.hidden=false;discard.hidden=false;await failure(error);}finally{busy=false;choose.disabled=!writable;retry.disabled=false;}
  }
  async function select(source){if(!source||busy||!writable)return;if(pending){status.textContent='Resuelve primero la carga pendiente con Reintentar; también puedes eliminar su reserva desde la lista.';return;}busy=true;choose.disabled=true;status.textContent='Optimizando imagen…';
-  try{const blob=await optimize(source);if(disposed)return;pending={blob,id:crypto.randomUUID()};}catch(error){await failure(error);}finally{busy=false;choose.disabled=!writable;file.value='';}
+  try{const blob=await optimizeCampaignImage(source);if(disposed)return;pending={blob,id:crypto.randomUUID()};}catch(error){await failure(error);}finally{busy=false;choose.disabled=!writable;file.value='';}
   if(pending)await send();
  }
  file.addEventListener('change',()=>void select(file.files[0]));upload.addEventListener('dragover',event=>event.preventDefault());upload.addEventListener('drop',event=>{event.preventDefault();void select(event.dataTransfer.files[0]);});
