@@ -2,8 +2,8 @@
 
 ## Estado de la entrega
 
-**17 de diciembre de 2026 · Entrega 0.4.4 confirmada por el usuario.
-Entrega 0.4.5 · Galería, NPC y tarjetas de presentación. Pendiente de tus pruebas.**
+**17 de diciembre de 2026 · Entrega 0.4.5 confirmada funcionalmente por el usuario.
+Entrega 0.4.6 · Panel NPC panorámico y jerarquía de espaciado. Pendiente de tus pruebas visuales.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -23,9 +23,9 @@ Las instrucciones son para que tú las ejecutes. La etapa 3 queda validada por t
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 4; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
-La versión 0.4.5 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.4.6 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.4.5 · Galería y NPC», al final. Se aplica sobre 0.4.4 y requiere ejecutar una vez el SQL 008 antes de desplegar. No necesita buckets, variables ni dependencias nuevos. Las secciones anteriores conservan el historial.**
+**Para aplicar esta entrega lee «0.4.6 · Panel panorámico y espaciado», al final. Se aplica sobre 0.4.5 con el SQL 008 ya aplicado. Esta corrección no requiere SQL, buckets, variables ni dependencias nuevos. Las secciones anteriores conservan el historial.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -2653,3 +2653,94 @@ La referencia de seguridad consultada es la documentación oficial de
 opcional de cuatro pasos, retrato recortado y handouts 16:9 por clasificación.
 0.4.4 validada por el usuario; 0.4.5 entregada para pruebas. No se ejecutó el proyecto,
 SQL, instalación, compilación, pruebas, commit, push ni despliegue.
+
+
+## 0.4.6 · Panel panorámico y espaciado
+
+**0.4.5 confirmada funcionalmente por el usuario; se corrige su presentación.
+0.4.6 pendiente de sus pruebas visuales y de regresión.**
+
+### Correcciones
+
+La regla general `dialog` seguía limitando el ancho a 520 px. El panel NPC tenía
+un `width` mayor, pero no anulaba ese `max-width`. Por ello la ficha de escritorio
+se comprimía y sus barras sticky cubrían campos.
+
+- Panel de crear, consultar y editar NPC **16:9 en escritorio**, limitado por el
+  ancho y alto disponibles, con máximo de 1440 × 810 px. Se elimina para este panel
+  el límite heredado de 520 px. En móvil se adapta a la pantalla en vez de forzar
+  una proporción que haría ilegibles los campos.
+- Cabecera, stepper, mensajes y acciones ocupan sus propias filas. El desplazamiento
+  queda dentro de las hojas; Siguiente/Crear/Anterior no se superponen al contenido.
+  Al cambiar de paso se vuelve al inicio de la hoja. El stepper se mantiene horizontal
+  en escritorio; en móvil puede usar dos filas.
+- Las columnas del NPC responden al **ancho real del panel**, no solo al del navegador:
+  tres columnas cuando hay espacio, dos en paneles intermedios y una en tamaños pequeños.
+  Los títulos y etiquetas pueden envolver sin invadir campos vecinos. Se elimina el
+  resumen duplicado encima de la ficha de consulta del GM.
+- Escala compartida: 8 px entre controles relacionados, 12 px entre acciones/campos,
+  16 px entre bloques internos, 24 px entre secciones y 32 px para separación de regiones.
+  Las páginas de campañas, personajes, creación y ficha usan una separación explícita
+  entre sus bloques principales. **Abrir sala narrativa** deja espacio antes de la
+  tarjeta de sesión; las columnas laterales, NPC, Galería y acciones siguen esa jerarquía.
+  Se conservan la paleta de fuego, los bordes cálidos y la carga progresiva existentes.
+
+### Aplicar sobre 0.4.5
+
+1. Conserva una copia manual y extrae el ZIP en la raíz del proyecto, respetando las
+   rutas y sustituyendo solo los archivos incluidos.
+2. **No ejecutes SQL.** El 008 aplicado para 0.4.5 sigue vigente. No se modifican tablas,
+   permisos, buckets, claves, variables de entorno ni dependencias.
+3. Ejecuta tú desde la raíz:
+
+```text
+npm install --package-lock-only --ignore-scripts
+npm test
+npm run build
+```
+
+El primer comando actualiza únicamente la versión del lockfile. Reinicia servidor
+local y Vite si estaban abiertos. Después de comprobar la entrega:
+
+```text
+git check-ignore .env
+git add GUIA_DEL_PROYECTO.md package.json package-lock.json src/character-creator.js src/npc-workspace.js src/styles/variables.css src/styles/desktop.css src/styles/npcs.css
+git diff --cached --stat
+git commit -m "fix: Panel NPC panoramico y jerarquia de espaciado"
+git push origin main
+```
+
+Es un mensaje de commit sugerido, sin hash: el asistente no ha creado el commit ni
+hecho push. Espera Ready en Vercel y recarga Production para tomar los módulos y
+estilos nuevos. Entrega incremental de siete archivos, sin `.env`, `dist` ni dependencias.
+
+### Comprobaciones a tu cargo
+
+- Escritorio 1366×768 y 1920×1080: panel 16:9, ancho superior a 520 px, cuatro pasos
+  legibles y acciones fuera de los campos. Probar también ventanas de poca altura.
+- Los cuatro pasos del NPC: desplazarse hasta el último campo y enfocarlo con Tab;
+  ninguna barra debe taparlo. Comprobar ambos botones del paso inicial y Crear en
+  el último. Retroceder conserva datos y muestra la hoja desde el principio.
+- Ficha de consulta y edición del GM, consulta pública del jugador, recortador de
+  retrato encima del panel, mensajes de error y reintento. Mantener la privacidad.
+- Móvil 390×844, ventana de 768 px y zoom 125/200 %: columnas adaptables, etiquetas
+  completas, botones alcanzables y desplazamiento dentro de la hoja. El panel de
+  móvil se adapta a la altura disponible; no se fuerza 16:9.
+- Campañas: separación visible entre Abrir sala narrativa y la tarjeta de sesión,
+  entre tarjetas laterales y entre el bloque principal, NPC y Galería. Sin duplicar
+  márgenes ni dejar botones pegados a los bordes de tarjetas.
+- Personajes, creador de personaje y ficha: separación entre bloques, sin alterar
+  el guardado ni su distribución interior. Cuenta y sala inmersiva conservan su
+  composición propia; verificar chat, dados, modo táctico y carga progresiva.
+
+**Revisión estática con Ponytail y Make Interfaces Feel Better:** se inspeccionaron
+las reglas CSS generales, el panel NPC, la estructura del creador y los contenedores
+de página. Se corrigieron ancho heredado, superposición y separación. No se añadieron
+animaciones, iconos ni dependencias; se conservan los existentes. No se ejecutó el
+proyecto ni se inspeccionó el navegador: tamaño efectivo, foco, desbordamientos y
+apariencia quedan pendientes de las comprobaciones anteriores. No se añaden pruebas
+que se limiten a comprobar valores literales de CSS.
+
+**Registro / commit sugerido:** 0.4.6 — Panel NPC 16:9, contenido con desplazamiento
+independiente y jerarquía de espaciado entre controles, tarjetas y secciones.
+0.4.5 validada funcionalmente por el usuario; 0.4.6 entregada para sus pruebas.

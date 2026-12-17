@@ -66,6 +66,13 @@
   --enemy:#FF5C7A;
   --danger:var(--error);
 
+  /* Jerarquía de espaciado: controles, campos, bloques y secciones. */
+  --space-control:8px;
+  --space-field:12px;
+  --space-block:16px;
+  --space-section:24px;
+  --space-region:32px;
+
   --radius:8px;
   --radius-sm:5px;
   --shadow:0 8px 24px rgba(0,0,0,0.5);

@@ -17,10 +17,11 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=nul
   let current = 0; let visited = 0; let busy = false;
   const form = element('form',undefined,'character-creator'); form.noValidate = true; parent.append(form);
   const progress = element('nav',undefined,'creator-progress'); progress.setAttribute('aria-label',npc?'Pasos de la ficha del NPC':'Pasos para crear tu personaje'); form.append(progress);
+  const pageHost=npc?element('div',undefined,'creator-pages'):form;if(npc)form.append(pageHost);
   const stepNames=npc?['Retrato e identidad',...CREATOR_STEPS.slice(0,3)]:CREATOR_STEPS;
   const allPages = stepNames.map((name,index) => {
     const page = element('section',undefined,`creator-page creator-page-${index+1}`); page.dataset.step = index; page.hidden = index !== 0;
-    const title = element('h3',`${npc?'Paso '+(index+1):index < 3 ? 'Hoja '+(index+1) : 'Revisión final'} · ${name}`,'creator-page-title'); title.tabIndex = -1; page.append(title); form.append(page);
+    const title = element('h3',`${npc?'Paso '+(index+1):index < 3 ? 'Hoja '+(index+1) : 'Revisión final'} · ${name}`,'creator-page-title'); title.tabIndex = -1; page.append(title); pageHost.append(page);
     const item = element('div',undefined,'creator-step-item'); const target = element('button',undefined,'creator-step'); target.type='button';
     target.append(element('span',String(index+1),'step-number'),element('span',name)); target.addEventListener('click',()=>go(index)); item.append(target); progress.append(item);
     return page;
@@ -178,6 +179,7 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=nul
     allPages.forEach((page,index)=>{ page.hidden=index!==step; const target=progress.children[index].querySelector('button'); target.disabled=(!readOnly&&index>visited)||busy; if(index===step)target.setAttribute('aria-current','step');else target.removeAttribute('aria-current'); });
     previous.hidden=step===0; previous.textContent=!npc&&step===3?'Volver a editar':'Anterior'; next.hidden=step===3; create.hidden=readOnly||(npc?(step!==0&&step!==3):step!==3);create.className=npc&&step===0?'secondary':'primary';
     stepLabel.textContent=npc?`Paso ${step+1} de 4 · estadísticas opcionales`:step<3?`Hoja ${step+1} de 3`:'Comprueba todos los datos antes de crear';
+    if(npc&&focus)pageHost.scrollTop=0;
     if (focus) allPages[step].querySelector('.creator-page-title').focus();
   }
   function validateStep(step) {

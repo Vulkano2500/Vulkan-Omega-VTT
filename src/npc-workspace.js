@@ -37,7 +37,7 @@ export function npcWorkspace({campaignId,api,isGm,writable,onError=()=>{},onDraf
     body.addEventListener('input',()=>{changed=true;onDraft(true);});
    }else{
     if(!isGm&&item.image_id){const image=el('img',undefined,'npc-sheet-portrait');image.src=imageUrl(campaignId,item.image_id);image.alt=item.name;body.append(image);}
-    body.append(el('h3',item.name),el('span',NPC_TYPES[item.classification]?.label||'NPC'),el('p',item.description));
+    if(!isGm)body.append(el('h3',item.name),el('span',NPC_TYPES[item.classification]?.label||'NPC'),el('p',item.description));
     if(isGm){
      // Reuse the sheet layout in consultation mode; no implicit defaults or writes.
      wizard=createCharacterWizard(body,{user:{username:''},api,onError,npc:item,campaignId,readOnly:true,onCreate:async()=>{}});

@@ -175,3 +175,20 @@ body.is-authenticated footer { padding: 14px 24px; border-top: 1px solid #47362e
   .sheet-save-bar button { width: 100%; }
   .search-dialog { padding: 18px; }
 }
+
+/* One spacing hierarchy for document pages; the immersive room keeps its HUD layout. */
+.workspace-content:is(.view-campaign,.view-campaigns,.view-characters,.view-creator,.view-character) {
+ display: grid; grid-template-columns: minmax(0,1fr); align-content: start; gap: var(--space-section);
+}
+.workspace-content:is(.view-campaign,.view-campaigns,.view-characters,.view-creator,.view-character) > :is(.section-heading,.description,.actions,.overview-layout,.glass) { margin-block: 0; }
+.workspace-content:is(.view-campaign,.view-campaigns,.view-characters,.view-creator,.view-character) > .description:empty { display: none; }
+.workspace-content > .section-heading .actions { margin: 0; gap: var(--space-field); }
+.workspace-content .overview-layout { gap: var(--space-section); }
+.workspace-content .overview-layout > :is(.overview-main,.overview-aside) { display: grid; align-content: start; gap: var(--space-section); }
+.workspace-content .overview-layout > :is(.overview-main,.overview-aside) > .glass { margin: 0; display: flex; flex-direction: column; gap: var(--space-block); }
+.workspace-content .overview-layout > :is(.overview-main,.overview-aside) > .glass > :is(h3,h4,p,ul,details,form,.actions,.encounter-actions,.encounter-start,.encounter-people) { margin-block: 0; }
+.workspace-content .encounter-heading h3 { margin: 4px 0 0; }
+.workspace-content :is(.campaign-npcs,.campaign-gallery) { display: flex; flex-direction: column; gap: var(--space-block); }
+.workspace-content :is(.campaign-npcs,.campaign-gallery) > :is(header,h3,p) { margin: 0; }
+
+.workspace-content .encounter-panel > .encounter-state { align-self: flex-start; }
