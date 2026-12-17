@@ -1,3 +1,5 @@
+import {NPC_TYPES,sparseSheet,npcProficiency,npcSkillBonus} from '../shared/npc-model.mjs';
+import {imageUrl} from './campaign-images.js';
 import fields from '../shared/sheet.json';
 import { CREATOR_STEPS, PAPER_GROUPS, defaults, fieldStep, parseSpells } from '../shared/creator-model.mjs';
 import { modifier, proficiency, skillBonus } from '../shared/workspace-ui.mjs';
@@ -9,24 +11,26 @@ function element(tag,text,className) {
   const node = document.createElement(tag); if (text !== undefined) node.textContent = text;
   if (className) node.className = className; return node;
 }
-export function createCharacterWizard(parent,{ user,onCreate,api,onError }) {
+export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=null,campaignId=null,readOnly=false }) {
   const schema = new Map(fields.map(field => [field[1],field]));
-  const initial = defaults(fields,user.username); const controls = new Map(); const calculated = new Map();
+  const initial = npc ? {...Object.fromEntries(fields.map(([,key,,type])=>[key,type==='boolean'?false:type==='attacks'?[]:''])),...npc.sheet,char_name:npc.name||''} : defaults(fields,user.username); const controls = new Map(); const calculated = new Map();
   let current = 0; let visited = 0; let busy = false;
   const form = element('form',undefined,'character-creator'); form.noValidate = true; parent.append(form);
-  const progress = element('nav',undefined,'creator-progress'); progress.setAttribute('aria-label','Pasos para crear tu personaje'); form.append(progress);
-  const pages = CREATOR_STEPS.map((name,index) => {
+  const progress = element('nav',undefined,'creator-progress'); progress.setAttribute('aria-label',npc?'Pasos de la ficha del NPC':'Pasos para crear tu personaje'); form.append(progress);
+  const stepNames=npc?['Retrato e identidad',...CREATOR_STEPS.slice(0,3)]:CREATOR_STEPS;
+  const allPages = stepNames.map((name,index) => {
     const page = element('section',undefined,`creator-page creator-page-${index+1}`); page.dataset.step = index; page.hidden = index !== 0;
-    const title = element('h3',`${index < 3 ? 'Hoja '+(index+1) : 'Revisión final'} · ${name}`,'creator-page-title'); title.tabIndex = -1; page.append(title); form.append(page);
+    const title = element('h3',`${npc?'Paso '+(index+1):index < 3 ? 'Hoja '+(index+1) : 'Revisión final'} · ${name}`,'creator-page-title'); title.tabIndex = -1; page.append(title); form.append(page);
     const item = element('div',undefined,'creator-step-item'); const target = element('button',undefined,'creator-step'); target.type='button';
     target.append(element('span',String(index+1),'step-number'),element('span',name)); target.addEventListener('click',()=>go(index)); item.append(target); progress.append(item);
     return page;
   });
+  const pages=npc?allPages.slice(1):allPages;
   const feedback = element('p','','creator-feedback'); feedback.setAttribute('role','status'); form.append(feedback);
   const bar = element('div',undefined,'creator-actions');
   const previous = element('button','Anterior','secondary'); previous.type='button'; previous.addEventListener('click',()=>go(current-1));
   const next = element('button','Siguiente','primary'); next.type='button'; next.addEventListener('click',()=>go(current+1));
-  const create = element('button','Crear personaje','primary'); create.type='submit';
+  const create = element('button',npc?(npc.id?'Guardar NPC':'Crear NPC'):'Crear personaje','primary'); create.type='submit';
   const stepLabel = element('span','','note'); bar.append(previous,stepLabel,next,create); form.append(bar);
 
   function box(parent,title,className='') { const result=element('section',undefined,`paper-box ${className}`); result.append(element('h4',title)); parent.append(result); return result; }
@@ -41,12 +45,13 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError }) {
     if (key==='spell_ability') {
       control=element('select');
       for (const [value,title] of [['','Sin lanzamiento'],['int','Inteligencia'],['wis','Sabiduría'],['cha','Carisma']]) { const option=element('option',title); option.value=value; control.append(option); }
+      control.value=initial[key];
     } else {
       control=element(type==='textarea'?'textarea':'input');
       if (type==='boolean') { control.type='checkbox'; control.checked=initial[key]; }
       else {
         if (type!=='textarea') control.type=type;
-        if (type==='number') { control.min=min; control.max=max; control.step=1; control.required=true; }
+        if (type==='number') { control.min=min; control.max=max; control.step=1; control.required=!npc; }
         else control.maxLength=min;
         control.value=initial[key];
       }
@@ -62,11 +67,23 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError }) {
   }
   function repeatName(parent) { const title=box(parent,'Retrato del personaje','paper-name portrait-name'); computed(title,'repeat-name',''); return title; }
 
+  let npcDescription,npcType,npcVisible,npcPortrait;
+  if(npc){
+    const identity=box(allPages[0],'Identidad del NPC','npc-identity');
+    const portraitCard=box(identity,'Retrato cuadrado','npc-portrait-card');
+    npcPortrait=readOnly?{value:()=>npc.image_id??null,busy:()=>false,destroy(){}}:portraitPicker(portraitCard,{api,onError,initial:npc.image_id??null,personalLibrary:false,uploadPath:`/game/campaign-images/${campaignId}/upload?category=portrait`,imageSource:id=>imageUrl(campaignId,id),onChange:async()=>form.dispatchEvent(new Event('input',{bubbles:true}))});
+    if(readOnly&&npc.image_id){const image=element('img',undefined,'portrait-preview');image.src=imageUrl(campaignId,npc.image_id);image.alt=npc.name;portraitCard.append(image);}
+    const info=group(identity,'npc-identity-fields');field(info,'char_name','Nombre del NPC');
+    npcDescription=noteField(info,'Descripción para la presentación',4000);npcDescription.value=npc.description||'';
+    const caption=element('label','Clasificación');npcType=element('select');for(const [key,item]of Object.entries(NPC_TYPES)){const option=element('option',item.label);option.value=key;npcType.append(option);}npcType.value=npc.classification||'ally';caption.append(npcType);info.append(caption);
+    const visibleLabel=element('label','Visible en el elenco de jugadores','check');npcVisible=element('input');npcVisible.type='checkbox';npcVisible.checked=Boolean(npc.visible);visibleLabel.prepend(npcVisible);info.append(visibleLabel,element('p',readOnly?'Ficha completa · consulta privada del GM.':'Crea un NPC narrativo ahora o continúa para añadir estadísticas opcionales. La ficha completa solo la consulta el GM.','note'));
+  }
+
   // Hoja 1: cabecera, atributos/competencias a la izquierda, combate/equipo
   // en el centro, personalidad/rasgos a la derecha, como la referencia.
   const firstHeader=box(pages[0],'VULKAN · Identidad','paper-identity-header');
   const primary=group(firstHeader,'paper-primary-identity');
-  field(primary,'char_name','Nombre del personaje'); field(primary,'race','Raza'); field(primary,'class_level','Clase y especialización'); field(primary,'level','Nivel');
+  if(!npc)field(primary,'char_name','Nombre del personaje'); field(primary,'race','Raza'); field(primary,'class_level','Clase y especialización'); field(primary,'level','Nivel');
   const secondary=group(firstHeader,'paper-secondary-identity');
   for (const key of ['background','player_name','alignment','xp']) field(secondary,key);
   const firstBody=group(pages[0],'paper-first-body'); const left=group(firstBody,'paper-left'); const rail=group(left,'ability-rail');
@@ -75,7 +92,8 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError }) {
     input.setAttribute('aria-label',`Valor base de ${schema.get(key)[2]}`);
     const value=element('strong','','ability-modifier numbers'); input.parentElement.append(value); calculated.set(key,value);
   }
-  const checks=group(left,'paper-checks'); field(checks,'inspiration'); computed(checks,'proficiency','Bonificador de competencia');
+  const checks=group(left,'paper-checks'); field(checks,'inspiration');
+  if(npc){const label=element('label','Competencia manual (opcional)');const input=element('input');input.type='number';input.min=0;input.max=20;input.step=1;input.value=initial.proficiency_bonus??'';label.append(input);checks.append(label);controls.set('proficiency_bonus',{control:input,type:'number',step:0});} computed(checks,'proficiency','Bonificador de competencia');
   const saves=box(checks,'Tiradas de salvación','paper-check-list');
   for (const key of PAPER_GROUPS.saves) { const input=field(saves,key,schema.get(key)[2].replace('Salvación: ','')); const value=element('span','','skill-value numbers'); input.parentElement.append(value); calculated.set(key,value); }
   const skills=box(checks,'Habilidades','paper-check-list');
@@ -94,7 +112,7 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError }) {
   }
   field(combat,'death_saves','Anotaciones de salvaciones');
   const attacks=box(middle,'Ataques y conjuros');
-  const attackControl=attackRows(attacks,[]); controls.set('attacks',{control:attackControl,type:'attacks',step:0});
+  const attackControl=attackRows(attacks,initial.attacks); controls.set('attacks',{control:attackControl,type:'attacks',step:0});
   field(attacks,'attacks_notes','Anotaciones de ataques');
   const equipment=box(middle,'Equipo','paper-equipment'); const coins=group(equipment,'paper-coins');
   for (const [key,title] of [['coin_pc','PC'],['coin_pp','PP'],['coin_pe','PE'],['coin_po','PO'],['coin_ppi','PPI']]) field(coins,key,title);
@@ -104,19 +122,19 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError }) {
 
   // Hoja 2: apariencia e historia a la izquierda; aliados/símbolo,
   // rasgos adicionales y tesoro en el bloque ancho de la derecha.
-  const secondHeader=group(pages[1],'paper-header'); const portraitCard=repeatName(secondHeader);
-  const portrait=portraitPicker(portraitCard,{api,onError});
+  const secondHeader=group(pages[1],npc?'paper-header npc-history-header':'paper-header');
+  const portrait=npc?npcPortrait:portraitPicker(repeatName(secondHeader),{api,onError});
   const physical=group(secondHeader,'paper-header-fields');
   for (const key of ['age','height','weight','eyes','skin','hair']) field(physical,key);
   const secondBody=group(pages[1],'paper-second-body'); const secondLeft=group(secondBody,'paper-second-left');
   const appearance=box(secondLeft,'Apariencia del personaje','paper-appearance'); field(appearance,'appearance_description','Rasgos físicos');
-  const publicDescription=noteField(appearance,'Descripción para compartir con la campaña',4000);
+  const publicDescription=npc?npcDescription:noteField(appearance,'Descripción para compartir con la campaña',4000);
   const backstory=box(secondLeft,'Historia del personaje','paper-backstory'); field(backstory,'backstory','Historia');
   const secondRight=group(secondBody,'paper-second-right'); const allies=box(secondRight,'Aliados y organizaciones','paper-allies'); const allyColumns=group(allies,'paper-allies-columns');
   field(allyColumns,'allies_orgs','Aliados y organizaciones'); const symbol=box(allyColumns,'Símbolo'); field(symbol,'symbol_name','Nombre'); field(symbol,'symbol','Símbolo, deidad u orden');
   field(box(secondRight,'Rasgos y atributos adicionales','paper-additional'),'additional_features','Rasgos adicionales');
   field(box(secondRight,'Tesoro','paper-treasure'),'treasure','Tesoro');
-  const privateNotes=noteField(box(pages[1],'Notas privadas · solo para ti','paper-private'),'Notas privadas (no se comparten con el GM)',16000);
+  const privateNotes=npc?{value:''}:noteField(box(pages[1],'Notas privadas · solo para ti','paper-private'),'Notas privadas (no se comparten con el GM)',16000);
 
   // Hoja 3: 0–2 / 3–5 / 6–9, con espacios y preparación independientes.
   const thirdHeader=group(pages[2],'paper-header paper-casting-header'); const caster=box(thirdHeader,'Lanzamiento'); field(caster,'spell_class','Clase lanzadora de conjuros');
@@ -136,39 +154,42 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError }) {
   function draft() {
     const sheet={};
     for (const [key,{control,type}] of controls) sheet[key]=type==='boolean'?control.checked:type==='number'?control.valueAsNumber:type==='attacks'?JSON.parse(control.value):control.value;
+    if(npc){const {char_name,...stats}=sparseSheet(sheet);return {name:char_name||'',sheet:stats,description:npcDescription.value,classification:npcType.value,visible:npcVisible.checked,imageId:portrait.value()};}
     return {sheet,description:publicDescription.value,notes:privateNotes.value,portraitId:portrait.value()};
   }
   const signed=value=>Number.isFinite(value)?`${value>=0?'+':''}${value}`:'—';
   function updateCalculated() {
-    const {sheet}=draft();
+    const value=draft(),sheet=npc?{...value.sheet,char_name:value.name}:value.sheet;
     for (const [key,value] of calculated) {
       if (key.startsWith('score_')) value.textContent=signed(modifier(sheet[key]));
-      else if (key.startsWith('save_prof_')||key.startsWith('skill_prof_')) value.textContent=signed(skillBonus(sheet,key));
-      else if (key==='proficiency') value.textContent=signed(proficiency(sheet.level));
+      else if (key.startsWith('save_prof_')||key.startsWith('skill_prof_')) value.textContent=signed(npc?npcSkillBonus(sheet,key):skillBonus(sheet,key));
+      else if (key==='proficiency') value.textContent=signed(npc?npcProficiency(sheet):proficiency(sheet.level));
       else if (key==='initiative') value.textContent=signed(modifier(sheet.score_dex));
-      else if (key==='passive') value.textContent=10+skillBonus(sheet,'skill_prof_percepcion');
+      else if (key==='passive') {const passive=10+(npc?npcSkillBonus(sheet,'skill_prof_percepcion'):skillBonus(sheet,'skill_prof_percepcion'));value.textContent=Number.isFinite(passive)?String(passive):'—';}
       else if (key==='spell_dc'||key==='spell_attack') {
-        const bonus=sheet.spell_ability?modifier(sheet[`score_${sheet.spell_ability}`])+proficiency(sheet.level):NaN;
+        const bonus=sheet.spell_ability?modifier(sheet[`score_${sheet.spell_ability}`])+(npc?npcProficiency(sheet):proficiency(sheet.level)):NaN;
         value.textContent=key==='spell_dc'?(Number.isFinite(bonus)?8+bonus:'—'):signed(bonus);
       } else value.textContent=sheet.char_name||'Tu personaje';
     }
   }
-  form.addEventListener('input',event=>{ if (event.target.setCustomValidity) event.target.setCustomValidity(''); feedback.textContent='Borrador sin guardar. El personaje se crea al confirmar el resumen.'; updateCalculated(); });
+  form.addEventListener('input',event=>{ if (event.target.setCustomValidity) event.target.setCustomValidity(''); feedback.textContent=npc?'NPC sin guardar.':'Borrador sin guardar. El personaje se crea al confirmar el resumen.'; updateCalculated(); });
   function show(step,focus=true) {
     current=step; visited=Math.max(visited,step);
-    pages.forEach((page,index)=>{ page.hidden=index!==step; const target=progress.children[index].querySelector('button'); target.disabled=index>visited||busy; if(index===step)target.setAttribute('aria-current','step');else target.removeAttribute('aria-current'); });
-    previous.hidden=step===0; previous.textContent=step===3?'Volver a editar':'Anterior'; next.hidden=step===3; create.hidden=step!==3;
-    stepLabel.textContent=step<3?`Hoja ${step+1} de 3`:'Comprueba todos los datos antes de crear';
-    if (focus) pages[step].querySelector('.creator-page-title').focus();
+    allPages.forEach((page,index)=>{ page.hidden=index!==step; const target=progress.children[index].querySelector('button'); target.disabled=(!readOnly&&index>visited)||busy; if(index===step)target.setAttribute('aria-current','step');else target.removeAttribute('aria-current'); });
+    previous.hidden=step===0; previous.textContent=!npc&&step===3?'Volver a editar':'Anterior'; next.hidden=step===3; create.hidden=readOnly||(npc?(step!==0&&step!==3):step!==3);create.className=npc&&step===0?'secondary':'primary';
+    stepLabel.textContent=npc?`Paso ${step+1} de 4 · estadísticas opcionales`:step<3?`Hoja ${step+1} de 3`:'Comprueba todos los datos antes de crear';
+    if (focus) allPages[step].querySelector('.creator-page-title').focus();
   }
   function validateStep(step) {
-    const sheet=draft().sheet;
-    if (step===0) {
-      controls.get('char_name').control.setCustomValidity(!sheet.char_name.trim()?'Escribe un nombre para el personaje.':'');
+    if(readOnly)return true;
+    const sheet=draft().sheet;const sheetStep=npc?step-1:step;
+    if(npc&&step===0)controls.get('char_name').control.setCustomValidity(!draft().name.trim()?'Escribe un nombre para el NPC.':'');
+    if (sheetStep===0) {
+      if(!npc)controls.get('char_name').control.setCustomValidity(!sheet.char_name.trim()?'Escribe un nombre para el personaje.':'');
       controls.get('hp_current').control.setCustomValidity(sheet.hp_current>sheet.hp_max?'Los PG actuales no pueden superar los máximos.':'');
     }
-    if (step===2) for(let level=1;level<=9;level++) controls.get(`slot${level}_used`).control.setCustomValidity(sheet[`slot${level}_used`]>sheet[`slot${level}_total`]?'Los espacios gastados no pueden superar los totales.':'');
-    const invalid=[...pages[step].querySelectorAll('input,textarea,select')].find(control=>!control.checkValidity());
+    if (sheetStep===2) for(let level=1;level<=9;level++) controls.get(`slot${level}_used`).control.setCustomValidity(sheet[`slot${level}_used`]>sheet[`slot${level}_total`]?'Los espacios gastados no pueden superar los totales.':'');
+    const invalid=[...allPages[step].querySelectorAll('input,textarea,select')].find(control=>!control.checkValidity());
     if (invalid) { show(step); invalid.reportValidity(); feedback.textContent='Revisa el campo indicado antes de continuar.'; return false; }
     return true;
   }
@@ -197,13 +218,13 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError }) {
   function go(step) {
     if(busy||portrait.busy()||step<0||step>3) return;
     if(step>current) for(let index=0;index<step;index++) if(!validateStep(index)) return;
-    if(step===3) renderReview();
+    if(step===3&&!npc) renderReview();
     feedback.textContent=''; show(step);
   }
   form.addEventListener('submit',async event=>{
-    event.preventDefault(); if(busy||portrait.busy()) return;
-    if(current<3) { go(current+1); return; }
-    for(let index=0;index<3;index++) if(!validateStep(index)) return;
+    event.preventDefault(); if(readOnly||busy||portrait.busy()) return;
+    if(current<3&&!(npc&&current===0)) { go(current+1); return; }
+    for(let index=0;index<=(npc?current:2);index++) if(!validateStep(index)) return;
     await onCreate(draft(),create);
   });
   updateCalculated(); show(0,false);

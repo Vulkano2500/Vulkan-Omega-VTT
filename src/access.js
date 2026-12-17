@@ -8,6 +8,7 @@ import './styles/loading.css';
 import './styles/narrative.css';
 import './styles/immersive.css';
 import './styles/campaigns.css';
+import './styles/npcs.css';
 import {beginLoading} from './loading.js';
 import {foregroundRequest} from '../shared/loading-model.mjs';
 import { createWorkspace } from './game.js';

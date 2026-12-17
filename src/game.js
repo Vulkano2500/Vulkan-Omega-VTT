@@ -11,6 +11,7 @@ import {narrativeRoom} from './narrative-room.js';
 import {campaignImages,imageUrl} from './campaign-images.js';
 import {campaignCard} from './campaign-card.js';
 import {campaignWizard} from './campaign-wizard.js';
+import {npcCollection} from './npc-workspace.js';
 import {campaignEditor} from './campaign-editor.js';
 
 const STRUCTURAL = ['race', 'class_level', 'level'];
@@ -66,7 +67,7 @@ export function createWorkspace({ api, expired }) {
   const root = document.getElementById('workspace');
   let user; let generation = 0; let view = { type: 'campaigns' }; let home;
   let dirty = false; let loading = false; let pending = null; let checking = false; let focusView = false; let creator = null; let portraitEditor = null;
-  let encounterView=null,liveBar=null,liveText=null,room=null,coverLibrary=null,campaignCreator=null,campaignEdit=null;
+  let encounterView=null,liveBar=null,liveText=null,room=null,coverLibrary=null,campaignCreator=null,campaignEdit=null,campaignNpcs=null;
   const connection=createEncounterConnection({api,onState(data,target){
     if(!user)return;
     liveBar.hidden=false;liveBar.dataset.state=data.current?.state || 'idle';
@@ -158,7 +159,7 @@ export function createWorkspace({ api, expired }) {
   searchInput.addEventListener('input', renderSearch);
   function tell(text) { if (feedback) feedback.textContent = text; }
   function reset() {
-    room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;campaignCreator?.destroy();campaignCreator=null;campaignEdit?.destroy();campaignEdit=null;
+    campaignNpcs?.destroy();campaignNpcs=null;room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;campaignCreator?.destroy();campaignCreator=null;campaignEdit?.destroy();campaignEdit=null;
     connection.stop();encounterView?.destroy();encounterView=null;
     generation++; user = null; home = null; pending = null; dirty = false; loading = false; focusView = false;
     creator?.destroy(); portraitEditor?.destroy(); portraitEditor=null; creator = null;
@@ -257,7 +258,7 @@ export function createWorkspace({ api, expired }) {
     const finishLoading=beginLoading('Cargando página…');
     loading=true;content.setAttribute('aria-busy','true');content.hidden=true;
     encounterView?.destroy();encounterView=null;creator?.destroy();creator=null;portraitEditor?.destroy();portraitEditor=null;
-    room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;campaignCreator?.destroy();campaignCreator=null;campaignEdit?.destroy();campaignEdit=null;
+    campaignNpcs?.destroy();campaignNpcs=null;room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;campaignCreator?.destroy();campaignCreator=null;campaignEdit?.destroy();campaignEdit=null;
     activeCampaign=null;activeCharacter=null;dirtyForms.clear();content.replaceChildren();
     skeletonArea.hidden=false;pageSkeleton(skeletonArea,view.type);
     content.inert = true;
@@ -362,9 +363,6 @@ export function createWorkspace({ api, expired }) {
     });edit.disabled=c.archived;if(c.archived)edit.title='Reactiva la campaña para editarla.';group.append(edit);}
     paragraph(content, c.description, 'description');
     actions(content).append(button('Abrir sala narrativa',()=>navigate({type:'narrative',id:c.id}),'primary'));
-    if(c.isGm){const details=node('details',undefined,'campaign-cover-settings glass');details.append(node('summary','Imágenes de campaña'));const area=node('div');details.append(area);content.append(details);
-      details.addEventListener('toggle',()=>{if(details.open&&!coverLibrary)coverLibrary=campaignImages(area,{campaignId:c.id,api,writable:!c.archived,onError:fail});});
-    }
     if (c.pendingGmId === user.id) {
       const box = card(content, 'Te han propuesto dirigir esta campaña');
       const group = actions(box);
@@ -390,6 +388,10 @@ export function createWorkspace({ api, expired }) {
     if (!data.shared.length) empty(grid, 'Nadie ha compartido todavía su personaje.');
     renderRequests(data.requests, c, layout.main);
     if (c.isGm) renderCampaignManagement(data, layout.aside);
+    campaignNpcs=npcCollection(content,{campaign:c,api,onError:fail,onDraft:value=>{dirty=value||dirtyForms.size>0;}});
+    if(c.isGm){const gallery=card(content,'Galería');gallery.classList.add('campaign-gallery');paragraph(gallery,'Mapas, retratos, escenas y portadas. Filtra por categoría; una imagen puede aparecer en varios filtros según su uso.','note');
+      coverLibrary=campaignImages(gallery,{campaignId:c.id,api,writable:!c.archived,onError:fail});
+    }
   }
   function overviewLayout() {
     const layout = node('div', undefined, 'overview-layout'); const main = node('div', undefined, 'overview-main');
@@ -666,7 +668,7 @@ export function createWorkspace({ api, expired }) {
       if(activeCharacter && result.character){activeCharacter.encounter=result.character.encounter;setGameplayGate(result.character.encounter);}
       if(view.type==='narrative'){if(activeCampaign&&result.campaign){activeCampaign.version=result.campaign.version;activeCampaign.gmId=result.campaign.gmId;}await room?.refresh();return;}
       if (activeCampaign?.isGm && result.campaign.gmId !== user.id) {
-        campaignEdit?.destroy();campaignEdit=null;
+        campaignNpcs?.destroy();campaignNpcs=null;campaignEdit?.destroy();campaignEdit=null;
         encounterView?.destroy();encounterView=null;creator?.destroy();portraitEditor?.destroy();
         closeSearch();
         content.replaceChildren(); dirty = false;
@@ -678,6 +680,7 @@ export function createWorkspace({ api, expired }) {
       const changedCharacter = activeCharacter && (result.character.version !== activeCharacter.version || result.character.archived !== Boolean(activeCharacter.campaign?.archived)
         || result.character.campaignId !== activeCharacter.campaignId || (activeCharacter.isOwner && result.character.notesVersion !== activeCharacter.notesVersion)
         || (!result.character.isOwner && result.character.gmId !== user.id));
+      if(changedCampaign)void campaignNpcs?.refresh();
       if (changedCampaign || changedCharacter) {
         if (activeCampaign) {
           // La descripción compartida retirada no permanece visible por tener
@@ -696,7 +699,7 @@ export function createWorkspace({ api, expired }) {
       if (error.status === 403 || error.status === 404) {
         closeSearch();
         encounterView?.destroy();encounterView=null;creator?.destroy();portraitEditor?.destroy();
-        room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;campaignCreator?.destroy();campaignCreator=null;campaignEdit?.destroy();campaignEdit=null;
+        campaignNpcs?.destroy();campaignNpcs=null;room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;campaignCreator?.destroy();campaignCreator=null;campaignEdit?.destroy();campaignEdit=null;
         generation++; content.replaceChildren(); activeCharacter = null; activeCampaign = null; dirty = false;
         pending = null; retry.hidden = true;
         tell('El permiso de consulta terminó. El contenido privado se retiró de esta vista.');

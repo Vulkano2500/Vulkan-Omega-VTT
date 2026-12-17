@@ -1,0 +1,60 @@
+/* Campaign library and NPC sheets share Vulkan's existing fire surfaces. */
+.campaign-gallery,.campaign-npcs { margin-top: 26px; }
+.campaign-npcs > header { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.campaign-npcs > header h3 { margin: 0 auto 0 0; }
+.campaign-npcs > header button { min-height: 40px; padding: 8px 12px; font-size: .78rem; }
+.npc-carousel { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x proximity; padding: 4px 4px 16px; scrollbar-color: #9e5636 #211917; }
+.npc-carousel:focus-visible { outline: 2px solid #ffc18b; outline-offset: 3px; }
+.npc-carousel .npc-card { display: flex; flex: 0 0 220px; flex-direction: column; align-items: stretch; gap: 10px; min-width: 0; max-width: 80vw; min-height: 340px; text-align: left; padding: 10px; border: 1px solid #be805b66; border-radius: 18px; background: linear-gradient(155deg,var(--npc-color),#201a18 80%); color: #f8e9dc; scroll-snap-align: start; box-shadow: 0 6px 18px #0003; transition: border-color .15s,box-shadow .15s; }
+.npc-carousel .npc-card:hover { border-color: #f1b177; box-shadow: 0 8px 22px #0006; }
+.npc-card img,.npc-card-placeholder { width: 100%; aspect-ratio: 1; height: auto; object-fit: cover; border-radius: 9px; outline: 1px solid oklch(1 0 0 / .1); }
+.npc-card-placeholder { display: grid; place-items: center; font: 3rem Georgia,serif; background: #ffffff08; }
+.npc-carousel .npc-card strong { font-size: 1.04rem; overflow-wrap: anywhere; }
+.npc-carousel .npc-card small { color: #e4c5ae; font-size: .68rem; }
+.npc-carousel .npc-card p { margin: 0; color: #dccbc0; font-size: .77rem; line-height: 1.5; font-weight: 400; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.gallery-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.gallery-filters button { min-height: 40px; padding: 8px 12px; font-size: .75rem; }
+.gallery-filters button[aria-pressed=true] { color: #ffe6cf; background: #82251c; border-color: #da9a6a; }
+.campaign-image-library > label { display: flex; gap: 12px; align-items: center; margin: 14px 0; font-size: .78rem; }
+.campaign-image-library select { min-height: 40px; padding: 7px; border: 1px solid #967054; border-radius: 8px; background: #211b18; color: #f7dfcc; font: inherit; max-width: 100%; }
+.campaign-image-library .campaign-image-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(150px,1fr)); gap: 14px; }
+.campaign-image-library .campaign-image-item { min-width: 0; padding: 10px; border-radius: 14px; background: #17141388; border: 1px solid #ad765344; display: flex; flex-direction: column; gap: 8px; }
+.campaign-image-library .campaign-image-item > img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 5px; outline: 1px solid oklch(1 0 0 / .1); }
+.campaign-image-item label { font-size: .67rem; margin: 0; }
+.campaign-image-item select { width: 100%; font-size: .7rem; }
+.campaign-image-item small { overflow-wrap: anywhere; }
+.campaign-image-item button { min-height: 40px; padding: 7px 10px; font-size: .7rem; }
+.npc-dialog { width: min(1340px,96vw); max-height: 94dvh; padding: 0; border: 1px solid #be805b; border-radius: 24px; color: #f4e2d3; background: #211b19f5; box-shadow: 0 24px 100px #000b; overflow: auto; }
+.npc-dialog::backdrop { background: #080605bb; backdrop-filter: blur(5px); }
+.npc-dialog > header { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 22px; background: #231c19fa; border-bottom: 1px solid #b17b4e66; }
+.npc-dialog > header h2 { font-size: 1.3rem; margin: 0; }
+.npc-dialog-body { padding: 18px; }
+.npc-dialog .character-creator { border-radius: 16px; }
+.npc-dialog .creator-progress { position: sticky; top: 74px; z-index: 2; padding: 16px; border-radius: 16px 16px 0 0; background: #211b19f5; }
+.npc-dialog .creator-actions { position: sticky; bottom: 0; z-index: 3; background: #211b19fa; padding: 16px; border-top: 1px solid #b17b4e66; }
+.npc-dialog-status { padding: 0 22px 12px; margin: 0; font-size: .8rem; }
+.npc-dialog > button { margin: 0 22px 18px; }
+.npc-dialog .npc-identity { display: grid; grid-template-columns: minmax(220px,.8fr) minmax(0,1.5fr); gap: 24px; }
+.npc-dialog .npc-identity > h4 { grid-column: 1 / -1; }
+.npc-dialog .npc-identity-fields textarea { min-height: 140px; }
+.npc-dialog .npc-identity-fields .check { display: flex; align-items: center; gap: 8px; margin: 16px 0; }
+.npc-dialog .npc-portrait-card { align-self: start; }
+.npc-dialog .paper-primary-identity { grid-template-columns: minmax(0,1fr) minmax(0,1.5fr) minmax(70px,.5fr); }
+.npc-dialog .npc-history-header { grid-template-columns: minmax(0,1fr); }
+.npc-dialog .portrait-library[hidden] { display: none; }
+.npc-dialog .portrait-preview,.npc-sheet-portrait { width: min(256px,100%); height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 12px; }
+.npc-consultation :is(input,textarea,select):disabled { opacity: 1; color: #dfd2c7; -webkit-text-fill-color: #dfd2c7; }
+.npc-presentation { position: relative; isolation: isolate; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 16px; background: var(--npc-color,#132c48); color: #fff5e9; border: 1px solid #ffffff26; text-align: left; }
+.npc-presentation > img,.workspace-content .narrative-selected-image .npc-presentation > img,.session-shell .immersive-room .narrative-presentation .npc-presentation > img,.narrative-dialog.handout-fullscreen .npc-presentation > img { position: absolute; inset: 0 0 0 auto; width: 40%; height: 100%; max-height: none; aspect-ratio: auto; object-fit: cover; border-radius: 0; mask-image: linear-gradient(to right,transparent,#000 28%); }
+.npc-presentation .npc-presentation-text { position: absolute; inset: 0 auto 0 0; width: 60%; overflow-y: auto; padding: clamp(16px,3vw,36px); scrollbar-width: thin; }
+.npc-presentation .npc-presentation-text h3,.session-shell .immersive-room .narrative-presentation .npc-presentation h3 { margin: 10px 0; font: 700 clamp(1.1rem,2.5vw,2rem) Georgia,serif; color: #fff5e9; overflow-wrap: anywhere; }
+.npc-presentation .npc-presentation-text p { color: #f0e7de; font-size: clamp(.78rem,1.2vw,1rem); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.npc-presentation .npc-presentation-text small { color: #e5d6c7; font-size: .68rem; text-transform: uppercase; letter-spacing: .1em; }
+.narrative-selected-image .npc-presentation { min-height: 0; }
+.session-shell .immersive-room .narrative-presentation.has-npc-card { padding: 10px; }
+.session-shell .immersive-room .narrative-presentation.has-npc-card > button { margin: 10px 6px 0; }
+.npc-dialog :is(button,input,textarea,select):focus-visible,.gallery-filters button:focus-visible,.npc-card:focus-visible { outline: 2px solid #ffc18b; outline-offset: 3px; }
+@media(max-width:800px) { .npc-dialog .npc-identity { grid-template-columns: minmax(0,1fr); } .npc-dialog .npc-portrait-card { width: min(100%,320px); justify-self: center; } .npc-dialog-body { padding: 8px; } .npc-dialog .creator-progress { position: static; padding: 10px; gap: 6px; } .npc-dialog .creator-step { padding: 8px; font-size: .65rem; } .npc-dialog .step-number { width: 24px; height: 24px; } .npc-presentation .npc-presentation-text { padding: 12px; } .campaign-image-library > label { flex-wrap: wrap; } }
+@media(prefers-reduced-motion:reduce) { .npc-carousel { scroll-behavior: auto; } }
+
+.npc-presentation-text:focus-visible { outline: 2px solid #ffc18b; outline-offset: -4px; }

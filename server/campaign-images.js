@@ -1,6 +1,8 @@
 const express=require('express');const {randomUUID,createHash}=require('node:crypto');
 const {HttpError}=require('./security');const R=require('./game-rules');const {locked,storage,ensurePrivateBucket}=require('./media-storage');
 const {MAX,CAMPAIGN,GLOBAL,decodeImage,checkCampaignQuota}=require('./media-rules');
+const CATEGORIES=['map','portrait','scene','cover','other'];
+function category(value){if(!CATEGORIES.includes(value))throw new HttpError(400,'Categoría de imagen no válida.');return value;}
 const pathOf=row=>`vulkan-campaign-images/${row.campaign_id}/${row.id}.webp`;
 async function references(db,id){return (await db.query(`SELECT 'Portada de campaña' AS name FROM vulkan_game.campaigns WHERE cover_image_id=$1
  UNION ALL SELECT title FROM vulkan_game.narrative_scenes WHERE image_id=$1
@@ -12,6 +14,7 @@ function createRouter({campaign}) {
  const router=express.Router();
  router.post('/:campaignId/upload',express.raw({type:'image/webp',limit:MAX}),async(req,res)=>{
   const id=R.id(req.params.campaignId),operation=R.id(req.get('x-operation-id'));
+  const imageCategory=category(R.query(req,['category']).category??'other');
   // Autorizar antes de decodificar una carga potencialmente costosa.
   await locked(req,false,db=>campaign(db,req.user,id,true,true));
   await ensurePrivateBucket('vulkan-campaign-images');
@@ -24,8 +27,8 @@ function createRouter({campaign}) {
     COALESCE(sum(bytes),0)+(SELECT COALESCE(sum(bytes),0) FROM vulkan_game.portraits WHERE state<>'deleted') AS global
     FROM vulkan_game.campaign_images WHERE state<>'deleted'`,[id])).rows[0];
    checkCampaignQuota(usage.campaign,usage.global,buffer.length);
-   return (await db.query(`INSERT INTO vulkan_game.campaign_images(id,campaign_id,owner_id,operation_id,fingerprint,bytes,state)
-    VALUES($1,$2,$3,$4,$5,$6,'reserved') RETURNING *`,[randomUUID(),id,req.user.id,operation,fingerprint,buffer.length])).rows[0];
+   return (await db.query(`INSERT INTO vulkan_game.campaign_images(id,campaign_id,owner_id,operation_id,fingerprint,bytes,state,category)
+    VALUES($1,$2,$3,$4,$5,$6,'reserved',$7) RETURNING *`,[randomUUID(),id,req.user.id,operation,fingerprint,buffer.length,imageCategory])).rows[0];
   });
   await locked(req,true,async db=>{
    await campaign(db,req.user,id,true,true);const current=(await db.query('SELECT * FROM vulkan_game.campaign_images WHERE id=$1',[row.id])).rows[0];
@@ -36,7 +39,13 @@ function createRouter({campaign}) {
  });
  router.get('/:campaignId',async(req,res)=>res.json(await locked(req,false,async db=>{
   await campaign(db,req.user,req.params.campaignId,true);
-  const items=(await db.query(`SELECT i.id,i.bytes,i.state,ARRAY(
+  const items=(await db.query(`SELECT i.id,i.bytes,i.state,i.category,ARRAY(
+   SELECT i.category
+   UNION SELECT 'map' WHERE EXISTS(SELECT 1 FROM vulkan_game.narrative_state WHERE map_image_id=i.id)
+   UNION SELECT 'portrait' WHERE EXISTS(SELECT 1 FROM vulkan_game.campaign_npcs WHERE image_id=i.id)
+   UNION SELECT 'cover' WHERE EXISTS(SELECT 1 FROM vulkan_game.campaigns WHERE cover_image_id=i.id)
+   UNION SELECT 'scene' WHERE EXISTS(SELECT 1 FROM vulkan_game.narrative_scenes WHERE image_id=i.id)
+   ) AS categories,ARRAY(
    SELECT 'Portada de campaña' WHERE EXISTS(SELECT 1 FROM vulkan_game.campaigns WHERE cover_image_id=i.id)
    UNION ALL SELECT title FROM vulkan_game.narrative_scenes WHERE image_id=i.id
    UNION ALL SELECT 'Fondo publicado' FROM vulkan_game.narrative_state WHERE scene_image_id=i.id
@@ -47,6 +56,14 @@ function createRouter({campaign}) {
   const global=(await db.query("SELECT (SELECT COALESCE(sum(bytes),0) FROM vulkan_game.campaign_images WHERE state<>'deleted')+(SELECT COALESCE(sum(bytes),0) FROM vulkan_game.portraits WHERE state<>'deleted') AS bytes")).rows[0].bytes;
   return {items,bytes:items.reduce((sum,item)=>sum+item.bytes,0),limit:CAMPAIGN,global:Number(global),globalLimit:GLOBAL};
  })));
+ router.post('/:campaignId/:id/category',async(req,res)=>{
+  R.exact(req.body,['category']);const value=category(req.body.category);
+  await locked(req,true,async db=>{
+   await campaign(db,req.user,req.params.campaignId,true,true);
+   const result=await db.query("UPDATE vulkan_game.campaign_images SET category=$3 WHERE id=$1 AND campaign_id=$2 AND state='ready' RETURNING id",[R.id(req.params.id),req.params.campaignId,value]);
+   if(!result.rowCount)throw new HttpError(404,'Imagen no disponible.');
+  });res.json({ok:true});
+ });
  router.post('/:campaignId/:id/delete',async(req,res)=>{
   R.exact(req.body,[]);const id=R.id(req.params.id);
   await locked(req,true,async db=>{

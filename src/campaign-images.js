@@ -1,3 +1,4 @@
+import {IMAGE_CATEGORIES} from '../shared/npc-model.mjs';
 import {revealContent} from './loading.js';
 export const imageUrl=(campaignId,id)=>`/api/game/campaign-images/${campaignId}/${id}`;
 function el(tag,text,className){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;return node;}
@@ -19,9 +20,12 @@ export async function optimizeCampaignImage(file){
   throw new Error('No se pudo optimizar la imagen a 4 MB. Reduce sus dimensiones.');
  }finally{bitmap.close();}
 }
-export function campaignImages(parent,{campaignId,api,onSelect,onError=()=>{},onCover,writable=true}){
- let disposed=false,busy=false,pending=null;const root=el('section',undefined,'campaign-image-library');parent.append(root);
+export function campaignImages(parent,{campaignId,api,onSelect,onError=()=>{},onCover,writable=true,initialCategory='other'}){
+ let disposed=false,busy=false,pending=null,items=[],filter='all';const root=el('section',undefined,'campaign-image-library');parent.append(root);
  const status=el('p','Imágenes privadas de campaña.','note');status.setAttribute('role','status');root.append(status);
+ const filters=el('nav',undefined,'gallery-filters');filters.setAttribute('aria-label','Filtrar imágenes');root.append(filters);
+ for(const [key,title]of [['all','Todas'],...Object.entries(IMAGE_CATEGORIES)]){const control=button(title,()=>{filter=key;if(key!=='all')category.value=key;renderItems();});control.dataset.category=key;control.setAttribute('aria-pressed',String(key==='all'));filters.append(control);}
+ const categoryLabel=el('label','Categoría de la nueva imagen');const category=el('select');for(const [key,title]of Object.entries(IMAGE_CATEGORIES)){const option=el('option',title);option.value=key;category.append(option);}category.value=initialCategory;category.disabled=!writable;categoryLabel.append(category);root.append(categoryLabel);
  const upload=el('div',undefined,'campaign-image-drop');const file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.hidden=true;
  const choose=button('Subir imagen',()=>file.click());choose.disabled=!writable;upload.append(choose,el('span','o arrástrala aquí · máximo final 4 MB'),file);root.append(upload);
  const retry=button('Reintentar la misma carga',()=>void send());retry.hidden=true;root.append(retry);
@@ -29,24 +33,33 @@ export function campaignImages(parent,{campaignId,api,onSelect,onError=()=>{},on
  const list=el('div',undefined,'campaign-image-grid');root.append(list);
  async function failure(error){if(disposed)return;status.textContent=error.message;await onError(error);}
  async function refresh(){try{const data=await api(`/game/campaign-images/${campaignId}`);if(disposed)return;
-  list.replaceChildren();status.textContent=`${(data.bytes/1000000).toFixed(2)} / 200 MB · global ${(data.global/1000000).toFixed(2)} / 800 MB${data.bytes/data.limit>=.8||data.global/data.globalLimit>=.8?' · Cuota próxima a llenarse':''}`;
-  for(const item of data.items){const card=el('article',undefined,'campaign-image-item');list.append(card);
-   if(item.state==='ready'){const image=el('img');image.src=imageUrl(campaignId,item.id);image.alt='Imagen de campaña';image.loading='lazy';card.append(image);}
+  items=data.items;status.textContent=`${(data.bytes/1000000).toFixed(2)} / 200 MB · global ${(data.global/1000000).toFixed(2)} / 800 MB${data.bytes/data.limit>=.8||data.global/data.globalLimit>=.8?' · Cuota próxima a llenarse':''}`;renderItems();
+ }catch(error){await failure(error);}}
+ function renderItems(){
+  if(disposed)return;list.replaceChildren();for(const control of filters.children)control.setAttribute('aria-pressed',String(control.dataset.category===filter));
+  const visible=items.filter(item=>filter==='all'||(filter==='other'?(item.categories||[item.category]).every(key=>key==='other'):(item.categories||[item.category]).includes(filter)));
+  for(const item of visible){const card=el('article',undefined,'campaign-image-item');list.append(card);
+   if(item.state==='ready'){const image=el('img');image.src=imageUrl(campaignId,item.id);image.alt=(item.categories||[item.category]).map(key=>IMAGE_CATEGORIES[key]).join(' · ');image.loading='lazy';image.width=160;image.height=100;card.append(image);}
    card.append(el('small',`${(item.bytes/1000).toFixed(0)} KB · ${item.state==='ready'?'Disponible':'Carga pendiente'}`));
+   card.append(el('small',(item.categories||[item.category]).filter(key=>key!=='other'||item.categories?.length===1).map(key=>IMAGE_CATEGORIES[key]).join(' · ')));
+   if(item.state==='ready'&&writable){const label=el('label','Categoría');const select=el('select');for(const [key,title]of Object.entries(IMAGE_CATEGORIES)){const option=el('option',title);option.value=key;select.append(option);}select.value=item.category;label.append(select);card.append(label);
+    select.addEventListener('change',async()=>{if(busy){select.value=item.category;return;}busy=true;select.disabled=true;try{await api(`/game/campaign-images/${campaignId}/${item.id}/category`,{category:select.value},crypto.randomUUID());await refresh();}catch(error){select.value=item.category;await failure(error);}finally{busy=false;select.disabled=false;}});
+   }
    if(item.state==='ready'&&onSelect)card.append(button('Seleccionar',()=>onSelect(item.id)));
    if(onCover&&item.state==='ready'&&writable)card.append(button('Usar como portada',trigger=>onCover(item.id,trigger)));
    if(item.references.length)card.append(el('small',`En uso: ${item.references.join(', ')}`));
    else if(writable)card.append(button('Eliminar',async trigger=>{if(busy||!window.confirm(`¿Eliminar definitivamente ${(item.bytes/1000).toFixed(0)} KB? No hay papelera.`))return;busy=true;trigger.disabled=true;
     try{await api(`/game/campaign-images/${campaignId}/${item.id}/delete`,{},crypto.randomUUID());await refresh();}catch(error){await failure(error);}finally{busy=false;trigger.disabled=false;}
    }));
-  }revealContent(list);
- }catch(error){await failure(error);}}
+  }
+  if(!visible.length)list.append(el('p','No hay imágenes en este filtro.','note'));revealContent(list);
+ }
  async function send(){if(!pending||busy||disposed)return;busy=true;choose.disabled=true;retry.disabled=true;status.textContent='Subiendo imagen optimizada…';
-  try{const result=await api(`/game/campaign-images/${campaignId}/upload`,pending.blob,pending.id);if(disposed)return;pending=null;retry.hidden=true;discard.hidden=true;onSelect?.(result.id);await refresh();}
+  try{const result=await api(`/game/campaign-images/${campaignId}/upload?category=${pending.category}`,pending.blob,pending.id);if(disposed)return;pending=null;retry.hidden=true;discard.hidden=true;onSelect?.(result.id);await refresh();}
   catch(error){retry.hidden=false;discard.hidden=false;await failure(error);}finally{busy=false;choose.disabled=!writable;retry.disabled=false;}
  }
  async function select(source){if(!source||busy||!writable)return;if(pending){status.textContent='Resuelve primero la carga pendiente con Reintentar; también puedes eliminar su reserva desde la lista.';return;}busy=true;choose.disabled=true;status.textContent='Optimizando imagen…';
-  try{const blob=await optimizeCampaignImage(source);if(disposed)return;pending={blob,id:crypto.randomUUID()};}catch(error){await failure(error);}finally{busy=false;choose.disabled=!writable;file.value='';}
+  try{const blob=await optimizeCampaignImage(source);if(disposed)return;pending={blob,id:crypto.randomUUID(),category:category.value};}catch(error){await failure(error);}finally{busy=false;choose.disabled=!writable;file.value='';}
   if(pending)await send();
  }
  file.addEventListener('change',()=>void select(file.files[0]));upload.addEventListener('dragover',event=>event.preventDefault());upload.addEventListener('drop',event=>{event.preventDefault();void select(event.dataTransfer.files[0]);});

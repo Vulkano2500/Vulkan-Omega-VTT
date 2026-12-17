@@ -44,13 +44,19 @@ function install({router,route,campaign}) {
   return {items:rows,nextBefore:rows.length===20?rows.at(-1).id:null};
  });
  route('post','/campaigns/:id/narrative/scenes',async(db,actor,req)=>{
-  const c=await campaign(db,actor,req.params.id,true,true);R.exact(req.body,['id','version','kind','title','description','imageId']);
+  const c=await campaign(db,actor,req.params.id,true,true);R.exact(req.body,['id','version','kind','title','description','imageId','npcId']);
   if(!['scene','presentation'].includes(req.body.kind))throw new HttpError(400,'Tipo de escena no válido.');
-  const title=R.text(req.body.title,'Título',120,true),description=R.text(req.body.description??'','Descripción',4000);await readyImage(db,c.id,req.body.imageId);
+  let title=req.body.title,description=req.body.description??'',imageId=req.body.imageId,npcClassification=null;
+  if(req.body.npcId){
+   if(req.body.kind!=='presentation')throw new HttpError(400,'Un NPC se presenta como handout.');
+   const npc=(await db.query('SELECT name,description,image_id,classification FROM vulkan_game.campaign_npcs WHERE id=$1 AND campaign_id=$2',[R.id(req.body.npcId),c.id])).rows[0];if(!npc)throw unavailable();
+   title=npc.name;description=npc.description;imageId=npc.image_id;npcClassification=npc.classification;
+  }
+  R.text(title,'Título',120,true);R.text(description,'Descripción',4000);await readyImage(db,c.id,imageId);
   let id;
-  if(req.body.id){const old=await scene(db,c.id,req.body.id);R.checkVersion(old,req.body.version);id=old.id;
-   await db.query('UPDATE vulkan_game.narrative_scenes SET title=$2,description=$3,image_id=$4,kind=$5,version=version+1 WHERE id=$1',[id,title,description,req.body.imageId,req.body.kind]);
-  }else id=(await db.query('INSERT INTO vulkan_game.narrative_scenes(campaign_id,kind,title,description,image_id) VALUES($1,$2,$3,$4,$5) RETURNING id',[c.id,req.body.kind,title,description,req.body.imageId])).rows[0].id;
+  if(req.body.id){const old=await scene(db,c.id,req.body.id);R.checkVersion(old,req.body.version);id=old.id;if(req.body.npcId===undefined)npcClassification=old.npc_classification;
+   await db.query('UPDATE vulkan_game.narrative_scenes SET title=$2,description=$3,image_id=$4,kind=$5,npc_classification=$6,version=version+1 WHERE id=$1',[id,title,description,imageId,req.body.kind,npcClassification]);
+  }else id=(await db.query('INSERT INTO vulkan_game.narrative_scenes(campaign_id,kind,title,description,image_id,npc_classification) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',[c.id,req.body.kind,title,description,imageId,npcClassification])).rows[0].id;
   return {ok:true,id};
  });
  route('post','/campaigns/:id/narrative/publish',async(db,actor,req)=>{
@@ -58,7 +64,7 @@ function install({router,route,campaign}) {
   const session=await playing(db,c.id);await E.assertCampaignGameplay(db,c.id);
   if(!['scene','presentation'].includes(req.body.target))throw new HttpError(400,'Destino no válido.');
   let row=null;if(req.body.sceneId!==null){row=await scene(db,c.id,req.body.sceneId);if(row.kind!==req.body.target)throw new HttpError(400,'El tipo de escena no coincide con el destino.');await readyImage(db,c.id,row.image_id);}
-  const snapshot=row?JSON.stringify({id:row.id,title:row.title,description:row.description,imageId:row.image_id}):null;
+  const snapshot=row?JSON.stringify({id:row.id,title:row.title,description:row.description,imageId:row.image_id,...(row.npc_classification?{npcClassification:row.npc_classification}: {})}):null;
   if(req.body.target==='scene')await db.query('UPDATE vulkan_game.narrative_state SET scene_id=$2,scene_image_id=$3,scene=$4,version=version+1 WHERE campaign_id=$1',[c.id,row?.id??null,row?.image_id??null,snapshot]);
   else await db.query('UPDATE vulkan_game.narrative_state SET presentation_id=$2,presentation_image_id=$3,presentation=$4,presentation_revision=presentation_revision+1,version=version+1 WHERE campaign_id=$1',[c.id,row?.id??null,row?.image_id??null,snapshot]);
   return {ok:true,id:c.id,encounterId:session.id};

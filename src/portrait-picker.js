@@ -5,7 +5,7 @@ function button(text,action) {const node=el('button',text,'secondary');node.type
 export function portraitImage(id,alt='Retrato del personaje',className='portrait-preview') {
   const image=el('img',undefined,className);image.src=`/api/game/portraits/${id}`;image.alt=alt;image.loading='lazy';image.width=256;image.height=256;return image;
 }
-export function portraitPicker(parent,{api,onError=()=>{},initial=null,onChange=async()=>{}}) {
+export function portraitPicker(parent,{api,onError=()=>{},initial=null,onChange=async()=>{},uploadPath='/game/portraits/upload',imageSource=id=>`/api/game/portraits/${id}`,personalLibrary=true}) {
   let value=initial,working=false,disposed=false,dialog=null,bitmap=null;
   const root=el('div',undefined,'portrait-picker');parent.append(root);
   const preview=el('div',undefined,'portrait-drop');root.append(preview);
@@ -14,10 +14,10 @@ export function portraitPicker(parent,{api,onError=()=>{},initial=null,onChange=
   const hint=el('p','o arrastra una imagen aquí · JPG, PNG o WebP','note');
   const feedback=el('p','','note');feedback.setAttribute('role','status');root.append(feedback);
   const library=el('details',undefined,'portrait-library');library.append(el('summary','Gestionar retratos guardados'));root.append(library);
-  const inventory=el('div');library.append(inventory);
+  library.hidden=!personalLibrary;const inventory=el('div');library.append(inventory);
   const fail=async error=>{if(disposed)return;feedback.textContent=error.message;await onError(error);};
   function render() {
-    preview.replaceChildren();if(value)preview.append(portraitImage(value));
+    preview.replaceChildren();if(value){const image=el('img',undefined,'portrait-preview');image.src=imageSource(value);image.alt='Retrato elegido';preview.append(image);}
     preview.append(select,hint);select.textContent=value?'Cambiar retrato':'Subir imagen';clear.hidden=!value;
   }
   async function refreshLibrary() {
@@ -107,7 +107,7 @@ export function portraitPicker(parent,{api,onError=()=>{},initial=null,onChange=
           pendingBlob=await new Promise(resolve=>output.toBlob(resolve,'image/webp',.88));operation=crypto.randomUUID();
           if(!pendingBlob||pendingBlob.type!=='image/webp'||pendingBlob.size>2000000){pendingBlob=null;throw new Error('No se pudo generar el recorte WebP de hasta 2 MB.');}
         }
-        if(!uploadedId)uploadedId=(await api('/game/portraits/upload',pendingBlob,operation)).id;
+        if(!uploadedId)uploadedId=(await api(uploadPath,pendingBlob,operation)).id;
         if(disposed)return;
         await onChange(uploadedId);if(disposed)return;
         value=uploadedId;render();feedback.textContent='Retrato guardado. Se usará esta misma imagen en la ficha y el token.';closeEditor();

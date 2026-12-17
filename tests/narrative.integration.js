@@ -1,4 +1,4 @@
-// EJECUCIÓN MANUAL: servidor local + base/Storage DESCARTABLES con migraciones 001–006.
+// EJECUCIÓN MANUAL: servidor local + base/Storage DESCARTABLES con migraciones 001–008.
 const test=require('node:test'),assert=require('node:assert/strict');const {randomUUID}=require('node:crypto');
 test('narración, imágenes privadas, chat, audiencias, dados y continuidad',async()=>{
  assert.equal(process.env.VULKAN_TEST_ISOLATED,'YES');const origin=process.env.APP_ORIGIN,url=new URL(origin);assert.equal(url.hostname,'127.0.0.1');assert.equal(url.protocol,'http:');
@@ -120,6 +120,34 @@ test('narración, imágenes privadas, chat, audiencias, dados y continuidad',asy
   await denied(gm,`/campaigns/${campaignId}/narrative/npcs`,{id:npc,version:1,name:'Cambio antiguo',description:'',imageId:a,visible:true},409);
   await ok(gm,`/campaigns/${campaignId}/narrative/npcs/${npc}/delete`,{version:2});
   assert.equal((await room(player)).roster.npcs.some(item=>item.id===npc),false);
+  // NPC detallado: estadísticas privadas, ficha parcial, CAS e idempotencia.
+  const deepBody={name:'Centinela',description:'Vigila la entrada',imageId:a,visible:false,classification:'enemy',sheet:{score_str:20,ac:16,proficiency_bonus:3,backstory:'Secreto del GM',attacks:[{name:'Lanza',bonus:'+8',damage:'1d8+5'}]}};
+  const deepOperation=randomUUID(),deep=(await ok(gm,`/campaigns/${campaignId}/narrative/npcs`,deepBody,deepOperation)).id;
+  assert.equal((await ok(gm,`/campaigns/${campaignId}/narrative/npcs`,deepBody,deepOperation)).id,deep);
+  await denied(player,`/campaigns/${campaignId}/narrative/npcs/${deep}`);
+  const deepSaved=await ok(gm,`/campaigns/${campaignId}/narrative/npcs/${deep}`);assert.deepEqual(deepSaved.sheet,deepBody.sheet);assert.equal('level' in deepSaved.sheet,false);assert.equal('sheet' in (await pool.query('SELECT * FROM vulkan_game.campaign_npcs WHERE id=$1',[deep])).rows[0],false,'Los listados de versiones anteriores no pueden filtrar la ficha privada.');
+  assert.equal('sheet' in (await ok(gm,`/campaigns/${campaignId}/narrative/npcs`)).items.find(row=>row.id===deep),false);
+  await denied(gm,`/campaigns/${campaignId}/narrative/npcs`,{...deepBody,classification:'pink'},400);
+  await denied(gm,`/campaigns/${campaignId}/narrative/npcs`,{...deepBody,sheet:{score_str:999}},400);
+  await ok(gm,`/campaigns/${campaignId}/narrative/npcs`,{id:deep,version:1,name:deepBody.name,description:deepBody.description,imageId:a,visible:true});
+  const publicNpc=await ok(player,`/campaigns/${campaignId}/narrative/npcs/${deep}`);assert.equal('sheet' in publicNpc,false);assert.equal(publicNpc.classification,'enemy','Clientes anteriores conservan clasificación y estadísticas.');
+  assert.equal('sheet' in (await room(player)).roster.npcs.find(row=>row.id===deep),false);
+  const npcHandout=(await ok(gm,`/campaigns/${campaignId}/narrative/scenes`,{kind:'presentation',npcId:deep})).id;
+  snapshot=await room(gm);await ok(gm,`/campaigns/${campaignId}/narrative/publish`,{version:snapshot.state.version,sceneId:npcHandout,target:'presentation'});
+  const npcSnapshot=(await room(player)).state.presentation;assert.equal(npcSnapshot.title,'Centinela');assert.equal(npcSnapshot.npcClassification,'enemy');assert.equal('sheet' in npcSnapshot,false);assert.equal(JSON.stringify(npcSnapshot).includes('Secreto del GM'),false);
+  await ok(gm,`/campaigns/${campaignId}/narrative/npcs`,{...deepBody,id:deep,version:2,name:'Nombre nuevo',classification:'ally',visible:true});
+  assert.deepEqual((await room(player)).state.presentation,npcSnapshot,'Editar NPC no altera el handout ya preparado y publicado.');
+  const otherCampaign=(await ok(gm,'/campaigns',{name:'Aislamiento NPC',description:''})).id;
+  await denied(gm,`/campaigns/${otherCampaign}/narrative/scenes`,{kind:'presentation',npcId:deep});
+  await denied(gm,`/campaigns/${otherCampaign}/narrative/npcs/${deep}`);
+  await denied(player,`/campaign-images/${campaignId}/${a}/category`,{category:'map'});
+  await ok(gm,`/campaign-images/${campaignId}/${a}/category`,{category:'portrait'});
+  const categorized=(await ok(gm,`/campaign-images/${campaignId}`)).items.find(row=>row.id===a);assert.ok(categorized.categories.includes('portrait'));
+  await denied(gm,`/campaign-images/${campaignId}/${a}/category`,{category:'audio'},400);
+  await sessionAction('pause');
+  await denied(gm,`/campaigns/${campaignId}/narrative/npcs`,{...deepBody,id:deep,version:3,visible:true},409);
+  await ok(gm,`/campaigns/${campaignId}/narrative/npcs`,{name:'Privado durante pausa',description:'',imageId:null,visible:false,classification:'familiar',sheet:{}});
+  await sessionAction('resume');
   const map=(await ok(gm,`/campaign-images/${campaignId}/upload`,image,randomUUID(),true)).id;
   snapshot=await room(gm);await ok(gm,`/campaigns/${campaignId}/narrative/board`,{version:snapshot.state.version,mode:'narrative',imageId:map,gridSize:50,gridVisible:true});
   assert.equal((await room(player)).state.mapImageId,null);await denied(player,`/campaign-images/${campaignId}/${map}`);
@@ -132,6 +160,7 @@ test('narración, imágenes privadas, chat, audiencias, dados y continuidad',asy
   snapshot=await room(gm);await ok(gm,`/campaigns/${campaignId}/narrative/board`,{version:snapshot.state.version,mode:'narrative',imageId:map,gridSize:50,gridVisible:false});
   c=(await ok(gm,`/campaigns/${campaignId}`)).campaign;await ok(gm,`/campaigns/${campaignId}/transfer`,{version:c.version,userId:admin.user.id});c=(await ok(admin,`/campaigns/${campaignId}`)).campaign;
   await ok(admin,`/campaigns/${campaignId}/transfer/respond`,{version:c.version,accept:true});await denied(gm,`/campaigns/${campaignId}/narrative/scenes`);await denied(gm,`/campaigns/${campaignId}/narrative/notes`);assert.equal((await ok(admin,`/campaigns/${campaignId}/narrative/notes`)).content,'','El nuevo GM no hereda notas privadas.');const roleRefresh=await ok(gm,`/campaigns/${campaignId}/narrative?stateVersion=${(await room(gm)).state.version}&stateRole=gm`);assert.ok(roleRefresh.state);assert.equal(roleRefresh.state.mapImageId,null);assert.ok((await ok(admin,`/campaigns/${campaignId}/narrative/scenes`)).items.length);
+  assert.equal('sheet' in (await ok(gm,`/campaigns/${campaignId}/narrative/npcs/${deep}`)),false,'El antiguo GM pierde las estadísticas.');assert.deepEqual((await ok(admin,`/campaigns/${campaignId}/narrative/npcs/${deep}`)).sheet,deepBody.sheet);
   await ok(admin,`/campaigns/${campaignId}/remove`,{userId:player.user.id});await denied(player,`/campaigns/${campaignId}/narrative`);await denied(player,`/campaign-images/${campaignId}/${b}`);
   const active=(await ok(admin,`/campaigns/${campaignId}/encounter`)).current;await ok(admin,`/campaigns/${campaignId}/encounter/end`,{encounterId:active.id,version:active.version});const retained=await room(admin);assert.equal(retained.session,null);assert.ok(retained.messages.some(item=>item.id===pub),'Finalizar no elimina la crónica.');assert.equal(retained.messages.some(item=>item.id===whisper||item.id===privateRoll),false,'Un GM nuevo no hereda mensajes privados dirigidos al anterior.');
   await denied(admin,`/campaigns/${campaignId}/narrative/text`,{content:'No enviar fuera de una sesión',audience:'campaign',characterId:null},409);

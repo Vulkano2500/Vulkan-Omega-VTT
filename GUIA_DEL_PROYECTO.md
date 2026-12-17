@@ -2,8 +2,8 @@
 
 ## Estado de la entrega
 
-**17 de diciembre de 2026 · Entrega 0.4.3 confirmada por el usuario.
-Entrega 0.4.4 · Portadas completas y edición de campaña en panel secundario. Pendiente de tus pruebas.**
+**17 de diciembre de 2026 · Entrega 0.4.4 confirmada por el usuario.
+Entrega 0.4.5 · Galería, NPC y tarjetas de presentación. Pendiente de tus pruebas.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -23,9 +23,9 @@ Las instrucciones son para que tú las ejecutes. La etapa 3 queda validada por t
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 4; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
-La versión 0.4.4 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.4.5 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.4.4 · Portadas completas y editor de campaña», al final. Se aplica sobre 0.4.3. No requiere SQL, buckets, variables ni dependencias nuevos. Las secciones anteriores conservan el historial.**
+**Para aplicar esta entrega lee «0.4.5 · Galería y NPC», al final. Se aplica sobre 0.4.4 y requiere ejecutar una vez el SQL 008 antes de desplegar. No necesita buckets, variables ni dependencias nuevos. Las secciones anteriores conservan el historial.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -2492,3 +2492,164 @@ las pruebas ni se ha hecho comprobación visual en navegador.**
 panel secundario desde la cabecera. 0.4.3 confirmada por el usuario; 0.4.4 entregada para
 sus pruebas. Sin ejecutar proyecto, instalar dependencias, compilar, correr tests, aplicar
 SQL, crear commits, hacer push o desplegar por el asistente.
+
+
+## 0.4.5 · Galería y NPC
+
+**Base 0.4.4 validada por el usuario. Entrega 0.4.5 pendiente de sus pruebas.**
+No cierra toda la etapa 4 ni incorpora las herramientas pendientes de la etapa 5.
+El asistente mantiene Ponytail y los criterios de Make Interfaces Feel Better:
+reutiliza la ficha, el recortador y el CSS existente, sin añadir dependencias.
+
+### Qué cambia
+
+- Las imágenes salen de la parte superior de la campaña. **Galería** aparece debajo
+  del bloque de NPC, después del contenido principal y las secciones laterales.
+  Miniaturas compactas, filtros Todas/Mapas/Retratos/Escenas y handouts/Portadas/Otras.
+  Se puede asignar categoría al subir y corregirla después. También se reconocen
+  automáticamente los usos actuales: una imagen usada como mapa y retrato aparece
+  en ambos filtros sin duplicarse en Storage ni en la cuota.
+- Nuevo carrusel horizontal de **NPC de la campaña**, con tarjetas verticales:
+  retrato, clasificación, nombre y descripción. Abrir una tarjeta muestra su ficha.
+  El GM puede editarla desde esa consulta; el mismo creador está disponible en el
+  panel de personajes de la sala. Se sustituye allí el formulario simple anterior.
+- **Agregar NPC** abre cuatro pasos: (1) retrato cuadrado con zoom/encuadre,
+  nombre, descripción, clasificación y visibilidad; (2) identidad, combate,
+  características, salvaciones, competencia, habilidades, ataques, equipo y monedas;
+  (3) apariencia e historia, aliados, símbolo, rasgos adicionales y tesoro, sin
+  repetir el retrato; (4) hechizos, preparación y espacios. Conserva el reparto de
+  las hojas anteriores, con columnas y modificador grande sobre el valor base.
+- En el primer paso se puede pulsar **Crear NPC** para un NPC narrativo o continuar
+  con **Siguiente**. En los pasos intermedios no hay creación definitiva; al final
+  **Crear NPC** ocupa el lugar de Siguiente. Al editar dice **Guardar NPC**.
+  Solo el nombre es obligatorio: retrato, descripción y todas las estadísticas
+  pueden omitirse. Los números vacíos siguen sin especificar; no se inventan
+  puntuaciones 10, nivel 1, CA ni PG. Se admite competencia manual opcional;
+  sin ella, se calcula a partir del nivel si lo has indicado.
+- En **Handouts**, el GM elige un NPC y guarda una preparación de presentación.
+  Se copian nombre, descripción, retrato y clasificación en ese momento. Después
+  pulsa **Mostrar** en el historial, igual que con cualquier preparación.
+  La tarjeta es 16:9: retrato en el 40 % derecho con desvanecido y texto a la
+  izquierda sobre azul profundo (aliado), rojo profundo (enemigo), verde profundo
+  (mascota) o morado profundo (familiar). La paleta es fija. La descripción larga
+  puede desplazarse dentro de su zona; **Ampliar** abre la misma tarjeta mayor.
+- Editar o eliminar el NPC posteriormente no altera las preparaciones guardadas
+  ni la presentación publicada. Para actualizar una presentación, vuelve a elegir
+  el NPC, guarda otra preparación o actualiza la existente y muéstrala explícitamente.
+  Se conserva el historial y las imágenes referenciadas no se pueden eliminar.
+
+### Permisos, persistencia y compatibilidad
+
+La **Galería completa y la creación/edición de NPC son del GM** de esa campaña.
+Los NPC nuevos son privados por defecto. Al marcar su visibilidad, los miembros
+ven su retrato, nombre, descripción y clasificación. **Las estadísticas e historia
+completa siguen privadas para el GM**, también cuando se presenta un NPC o es un
+aliado, mascota o familiar. No se crean permisos de control de tokens para jugadores
+con esta entrega; se conserva el requisito de aprobación del GM.
+
+Las fichas se guardan en `campaign_npc_sheets`, separadas del elenco. Esto evita
+que los antiguos listados `SELECT *` de NPC incorporen accidentalmente estadísticas.
+El servidor vuelve a comprobar membresía, GM, archivo, versión e imágenes de la
+misma campaña. Los listados periódicos de sala no descargan fichas completas.
+Un cambio de GM retira la consulta privada al anterior; el nuevo GM accede a las
+fichas de campaña. Las notas privadas del GM conservan su funcionamiento separado.
+Durante pausa se permiten preparaciones privadas; modificar un NPC visible o
+publicar un handout respeta el bloqueo de juego existente.
+
+Los NPC previos conservan su identificador, retrato, visibilidad y descripción;
+la migración les asigna **Aliado** por defecto porque antes no existía clasificación.
+Revisa y cambia esa clasificación cuando corresponda. No se inventan sus estadísticas.
+Las imágenes previas se identifican por sus referencias actuales; las que no tienen
+uso ni categoría aparecen en Otras. Los retratos antiguos no se recortan de nuevo
+sin intervención: sube un nuevo recorte si deseas ajustar su encuadre.
+
+Los recortes de NPC se guardan como imágenes de campaña, no como retratos personales:
+WebP cuadrado de hasta 1024 px y 2 MB. Cuentan dentro de los **200 MB por campaña** y
+**800 MB globales** existentes. Cancelar el NPC después de guardar un recorte no
+borra ese archivo: queda sin uso en la Galería y puedes reutilizarlo como imagen o
+eliminarlo manualmente si no tiene referencias. No se añade papelera.
+
+### Aplicar sobre 0.4.4
+
+1. Conserva una copia manual de código y datos. Extrae el ZIP sobre la raíz del
+   proyecto **0.4.4**, respetando las carpetas. El ZIP solo contiene archivos nuevos
+   o modificados; no incluye `.env`, dependencias ni `dist`.
+2. En Supabase SQL Editor ejecuta **una sola vez y completo**
+   `sql/008_galeria_npc.sql`, después del 007 ya aplicado. Añade clasificación,
+   categorías, metadatos del handout y la tabla privada de fichas. Conserva los datos.
+   Si el editor ofrece activar RLS automáticamente, usa **Run without RLS** para
+   ejecutar el script tal como está: **el propio SQL habilita RLS y su política
+   server_only en la tabla nueva**. No deshabilites RLS en las tablas existentes,
+   no expongas el esquema ni añadas permisos para anon/authenticated.
+   Si indica que 008 ya está aplicada, no la repitas ni elimines el registro.
+3. No cambies buckets, claves, variables de Vercel/Supabase ni dependencias. Desde
+   la raíz, ejecuta tú:
+
+```text
+npm install --package-lock-only --ignore-scripts
+npm test
+npm run build
+```
+
+   El primer comando solo alinea el lockfile con 0.4.5. Reinicia el servidor local
+   y Vite antes de las pruebas. La integración `npm run test:narrative` se ejecuta
+   únicamente con servidor y base/Storage **descartables**, `.env.test`, las
+   migraciones 001–008 y las tres cuentas de prueba de las secciones anteriores.
+   Nunca la ejecutes contra producción: crea campañas, modifica cuotas y permisos.
+4. Publica juntos frontend y servidor, después del SQL. El comando `git add` se
+   limita a los archivos de esta entrega y al lockfile actualizado por ti:
+
+```text
+git add GUIA_DEL_PROYECTO.md package-lock.json package.json server/campaign-images.js server/narrative.js server/npc-rules.js server/room-tools.js shared/npc-model.mjs sql/008_galeria_npc.sql src/access.js src/campaign-images.js src/character-creator.js src/game.js src/narrative-room.js src/npc-workspace.js src/portrait-picker.js src/styles/npcs.css tests/narrative.integration.js tests/npc-rules.test.js tests/style-assets.test.js
+git diff --cached --stat
+git commit -m "feat: Galeria, fichas de NPC y presentaciones por clasificacion"
+git push origin main
+```
+
+   Comprueba antes `git check-ignore .env`. El commit es un mensaje sugerido;
+   el asistente no ha creado ningún commit ni hash. Espera **Ready** en Vercel,
+   abre Production y recarga para tomar el JS/CSS nuevos. No utilices la versión
+   nueva antes de aplicar 008. Un rollback de código a 0.4.4 conserva estas columnas
+   y la tabla adicional; no borres el SQL ni los datos para revertir la interfaz.
+
+### Pruebas a tu cargo
+
+- Galería al final de campaña; combinar imágenes nuevas y existentes. Mapas muestra
+  mapas; Retratos los NPC; Portadas la portada. Cambiar categoría no modifica usos
+  ni permite eliminar imágenes referenciadas. Una imagen con varios usos aparece
+  en varios filtros sin crecer la cuota. Revisar carga fallida y reintento.
+- Crear un NPC solo con nombre, sin retrato ni estadísticas. Recargar y verificar
+  que los campos numéricos siguen vacíos. Crear otro con retrato: arrastrar, zoom,
+  encuadre, cancelar y guardar recorte; verificar cuadrado en carrusel y ficha.
+- Crear un NPC detallado dejando campos vacíos en cada paso. Probar Fuerza 20 → +5,
+  competencia manual, CA, PG, inventario, monedas, múltiples ataques y conjuros.
+  Retroceder conserva datos; solo el primer y último paso permiten crear. Editar,
+  guardar, recargar y verificar que se mantienen también hechizos y preparación.
+- Carrusel con muchos NPC, teclado, móvil, zoom 125/200 %, imágenes ausentes y
+  descripciones largas. La consulta del GM muestra todos los campos; un jugador
+  no debe recibir estadísticas ni historia en el JSON del elenco, ficha o handout.
+- Probar las cuatro clasificaciones y sus tarjetas 16:9 en Narrativa y Táctico.
+  Retrato derecho 40 %, texto legible, desvanecido, Ampliar y cierre local.
+  Editar NPC después de preparar/mostrar no cambia la tarjeta anterior; seleccionar
+  de nuevo y guardar sí toma los datos actuales. Nunca se publican estadísticas.
+- Aislamiento entre campañas, cuenta que no es miembro y administrador que no es
+  GM; NPC privado/visible, archivado, pausa, transferencia de GM y retirada de
+  membresía. No deben quedar abiertos paneles privados al perder los permisos.
+- Dos pestañas editan el mismo NPC: la segunda recibe conflicto y conserva el
+  borrador; **Recargar ficha guardada** pide descartar antes de abrir la versión
+  nueva. En un fallo de red, **Reintentar la misma operación** evita duplicados.
+- Regresión: campañas y editor 0.4.4, personajes de tres hojas más revisión, recorte
+  de personajes, cuotas, chat, dados, carga progresiva, antesala, notas y mapa.
+
+Se incluyen pruebas unitarias para ficha parcial, validación, privacidad del DTO,
+competencia y contraste de la paleta; la integración narrativa amplía cobertura de
+persistencia, clientes anteriores, aislamiento, snapshots, pausa y permisos. Son
+**pruebas escritas, no ejecutadas por el asistente**. La revisión fue estática;
+la compilación, SQL, aspecto visual real y funcionamiento quedan pendientes de ti.
+La referencia de seguridad consultada es la documentación oficial de
+[RLS de Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security).
+
+**Registro / commit sugerido:** 0.4.5 — Galería organizada, NPC narrativos o con ficha
+opcional de cuatro pasos, retrato recortado y handouts 16:9 por clasificación.
+0.4.4 validada por el usuario; 0.4.5 entregada para pruebas. No se ejecutó el proyecto,
+SQL, instalación, compilación, pruebas, commit, push ni despliegue.
