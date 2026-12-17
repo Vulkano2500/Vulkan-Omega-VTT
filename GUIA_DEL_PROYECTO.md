@@ -2,8 +2,8 @@
 
 ## Estado de la entrega
 
-**17 de diciembre de 2026 · Chat y dados 0.4.2 confirmados por el usuario.
-Entrega 0.4.3 · Controles de sala/mapa y creador de campañas por pasos. Pendiente de tus pruebas.**
+**17 de diciembre de 2026 · Entrega 0.4.3 confirmada por el usuario.
+Entrega 0.4.4 · Portadas completas y edición de campaña en panel secundario. Pendiente de tus pruebas.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -23,9 +23,9 @@ Las instrucciones son para que tú las ejecutes. La etapa 3 queda validada por t
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 4; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
-La versión 0.4.3 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.4.4 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.4.3 · Controles de sala y campañas por pasos», al final. Se aplica sobre 0.4.2 y requiere SQL 007 una vez. No requiere buckets, variables ni dependencias nuevos. Las secciones anteriores conservan el historial.**
+**Para aplicar esta entrega lee «0.4.4 · Portadas completas y editor de campaña», al final. Se aplica sobre 0.4.3. No requiere SQL, buckets, variables ni dependencias nuevos. Las secciones anteriores conservan el historial.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -2353,3 +2353,142 @@ compilar, correr tests, aplicar SQL, crear commits, subir ni desplegar por el as
 
 La migración conserva el control de acceso del esquema privado siguiendo las
 [políticas y permisos de Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security).
+
+
+## 0.4.4 · Portadas completas y editor de campaña
+
+### Confirmación y cambios visuales
+
+El usuario confirmó el funcionamiento de 0.4.3 y pidió dos cambios de presentación y
+edición. Se registra su confirmación sin atribuir esas pruebas al asistente.
+
+La ilustración ocupa **el 100 % de la tarjeta**, con object-fit cover para mantener
+proporción sin deformarla. Se retira la máscara que limitaba la imagen a la mitad derecha.
+La tarjeta conserva 16:9 y la cuadrícula de dos columnas en escritorio.
+
+Sobre la imagen aparece una **sombra negra de hasta el 50 % de opacidad**, limitada al
+**40 % izquierdo** de la tarjeta. La sombra se desvanece dentro de esa zona hasta quedar
+transparente hacia la derecha; la ilustración se sigue viendo a través de ella y el
+resto queda sin oscurecimiento global. El texto mantiene su ubicación y una sombra
+sutil propia para ayudar a leerlo. Sin portada se conserva el color de fondo configurable
+y su tratamiento de contraste. El nuevo aspecto se aplica también a las previsualizaciones
+del creador y del editor: no hace falta sustituir o volver a subir imágenes existentes.
+
+### Editar campaña
+
+Se elimina el formulario fijo «Cuidar la campaña». El GM encuentra **Editar**, junto a
+Actualizar, en la cabecera de la campaña. No se ofrece a jugadores; está deshabilitado
+en campañas archivadas hasta reactivarlas.
+
+Editar abre un **panel secundario**, con márgenes y fondo semitransparente que permiten
+ver la campaña detrás. No ocupa toda la página. En pantallas pequeñas conserva un margen
+y permite desplazarse dentro del panel.
+
+El panel permite modificar título, capacidad, descripción, color de fondo e imagen de
+portada. Puedes seleccionar una imagen ya subida a esa campaña, preparar una nueva o
+quitar el vínculo de portada. La previsualización usa el mismo componente de tarjeta.
+Escribir en los campos no vuelve a descargar la misma imagen a cada pulsación.
+
+**Aplicar cambios** es la acción principal y el único botón coloreado del panel. Cancelar,
+Quitar portada, selección de imágenes y cualquier acción de recuperación usan estilo
+neutro. Aplicar se habilita al modificar datos y muestra progreso durante el guardado.
+Cancelar o Escape descartan los cambios aún sin enviar, previa confirmación si hay borrador.
+Los valores guardados no cambian solo por abrir el editor o seleccionar una imagen.
+
+Integrantes, invitaciones, fichas y las demás secciones mantienen su función. Archivo,
+reactivación y transferencia permanecen bajo **Administración de campaña**, sin duplicar
+allí los campos de edición. El catálogo **Imágenes de campaña** continúa permitiendo
+administrar archivos; aplicar o quitar una portada de una campaña existente se hace
+ahora desde Editar.
+
+### Guardado y permisos
+
+El endpoint existente de actualización admite imageId opcional. Verifica que sea una
+imagen lista de la misma campaña (o null para quitarla), y guarda **datos y vínculo de
+portada en una sola actualización y transacción**. Conserva permisos de GM, control de
+versión, capacidad 1–8 sin contar al GM y operaciones idempotentes. Los clientes anteriores
+que omiten imageId conservan la portada guardada; el creador por pasos sigue funcionando.
+No se añaden columnas ni tablas.
+
+Una imagen nueva se optimiza localmente y se sube al pulsar Aplicar, antes de vincularla.
+PostgreSQL y Storage no forman una única transacción: si la carga termina pero falla el
+guardado posterior, puede quedar un archivo/reserva sin usar. Se conserva la cuota real;
+puedes revisarlo desde Imágenes de campaña. No se elimina automáticamente una imagen que
+pueda estar usada en otra escena. Quitar portada solo retira ese vínculo, nunca borra
+el archivo ni las referencias de otras funciones.
+
+Si hay conflicto de versión o capacidad, el panel conserva tu borrador e informa del
+problema. **Cargar datos guardados** permite descartar el borrador y revisar el estado
+actual antes de editar de nuevo. No se sobrescriben silenciosamente cambios de otra pestaña.
+Una respuesta sin confirmar conserva la operación y ofrece reintentar la misma aplicación.
+Si ya se envió el guardado, Cancelar no promete deshacerlo: primero hay que resolver su
+resultado con Reintentar. Una pérdida de rol o de acceso bloquea escrituras y cierra el
+editor al actualizarse la comprobación de permisos de la aplicación.
+
+### Aplicar sobre 0.4.3
+
+1. Extrae el ZIP sobre la raíz de tu proyecto 0.4.3, respetando carpetas y sustituyendo
+   únicamente los archivos incluidos. Conserva una copia manual previa.
+2. **No ejecutes SQL ni cambies buckets, claves, variables o dependencias.** Se utilizan
+   las columnas y permisos ya aplicados en 0.4.3, incluida la migración 007 anterior.
+3. Desde la raíz, ejecuta tú:
+
+```text
+npm install --package-lock-only --ignore-scripts
+npm test
+npm run build
+```
+
+   El primer comando alinea tu lockfile con la versión 0.4.4. Reinicia servidor local
+   y Vite si estaban abiertos. El asistente no ejecutó estos comandos.
+4. Realiza tus comprobaciones y después registra/sube la entrega:
+
+```text
+git check-ignore .env
+git add GUIA_DEL_PROYECTO.md package.json package-lock.json server/game.js src/game.js src/campaign-card.js src/campaign-editor.js src/campaign-wizard.js src/styles/campaigns.css tests/narrative.integration.js
+git diff --cached --stat
+git commit -m "feat: Portadas completas y editor secundario de campanas"
+git push origin main
+```
+
+   Es un mensaje de commit sugerido; no se creó un commit ni hash desde el asistente.
+   Espera Ready en el nuevo despliegue de Vercel, abre Production y recarga para cargar
+   los módulos y CSS actualizados. Esta entrega cambia también la validación del endpoint,
+   por lo que deben publicarse juntos frontend y servidor.
+
+### Comprobaciones a tu cargo
+
+- **Tarjetas:** portada a ancho completo, sin banda opaca de color a la izquierda ni
+  oscurecimiento global; sombra izquierda 50 % en el 40 % de ancho con desvanecido.
+  Revisar imágenes claras/oscuras, texto largo, tarjeta sin portada, 16:9, dos columnas,
+  móvil y zoom 125/200 %. El creador y el editor muestran el mismo tratamiento visual.
+- **Acceso:** Editar junto a Actualizar solo para GM; panel secundario con contexto de
+  fondo visible y desplazamiento interno. No debe quedar el formulario «Cuidar la campaña».
+  Integrantes, invitaciones, archivo y transferencia siguen disponibles con sus permisos.
+- **Edición:** cambiar título, capacidad, descripción y color; aplicar, recargar y volver
+  a entrar. Una sola acción primaria coloreada. Cancelar o Escape antes de aplicar no
+  cambian datos ni portada. Abrir sin tocar campos no debe efectuar peticiones de guardado.
+- **Portada:** elegir existente, subir nueva, quitarla y cancelar cada caso; verificar
+  después qué quedó guardado. La nueva imagen solo se sube al aplicar y el archivo anterior
+  no se elimina. Seleccionar o quitar una portada sin escribir en otros campos debe
+  habilitar Aplicar. La previsualización no recarga la misma imagen por cada letra escrita.
+- **Conflicto:** editar desde dos pestañas, aplicar una y después la otra; la segunda
+  conserva el borrador y ofrece cargar el estado guardado, sin sobreescribir a ciegas.
+  No se admite capacidad por debajo de la ocupación ni imágenes de otra campaña.
+- **Conexión:** únicamente en el entorno de pruebas, perder una respuesta durante carga
+  o aplicación y reintentar; no debe duplicar archivos ni guardar dos veces. Comprobar
+  mensajes de estado, cuota de cargas pendientes y recuperación de permisos.
+- **Continuidad:** creador de tres pasos, campañas anteriores, imágenes protegidas,
+  sesiones, chat/dados, notas y controles de mapa siguen funcionando. Esta entrega no
+  incorpora herramientas nuevas del tablero ni cierra los pendientes de la etapa 5.
+
+Se amplía la integración narrativa con guardado conjunto de datos/portada, repetición
+idempotente, conflicto de versión, rechazo de imagen de otra campaña sin cambios parciales,
+permiso de GM, desvinculación y compatibilidad cuando se omite imageId. La suite conserva
+sus datos en el proyecto descartable; no se ejecuta sobre producción. **No se han ejecutado
+las pruebas ni se ha hecho comprobación visual en navegador.**
+
+**Registro:** 0.4.4 — Portadas completas con sombra izquierda y edición de campaña en
+panel secundario desde la cabecera. 0.4.3 confirmada por el usuario; 0.4.4 entregada para
+sus pruebas. Sin ejecutar proyecto, instalar dependencias, compilar, correr tests, aplicar
+SQL, crear commits, hacer push o desplegar por el asistente.

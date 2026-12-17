@@ -57,6 +57,20 @@ test('narración, imágenes privadas, chat, audiencias, dados y continuidad',asy
   assert.equal((await ok(gm,'/portraits')).global,usage.global+2000000,'Los retratos incluyen las imágenes de campaña en el total.');
   await pool.query('DELETE FROM vulkan_game.portraits WHERE id=$1',[portraitReservation]);portraitReservation=null;
   await denied(gm,`/campaign-images/${campaignId}/${b}/delete`,{},409);
+  // El editor aplica datos y portada en una única actualización, con permisos y versión.
+  let editCampaign=(await ok(gm,`/campaigns/${campaignId}`)).campaign;
+  const editedBody={version:editCampaign.version,name:'Campaña editada',description:'Descripción editada',playerCapacity:8,cardColor:'#203040',archived:false,imageId:b};
+  const editOperation=randomUUID();await ok(gm,`/campaigns/${campaignId}/update`,editedBody,editOperation);await ok(gm,`/campaigns/${campaignId}/update`,editedBody,editOperation);
+  editCampaign=(await ok(gm,`/campaigns/${campaignId}`)).campaign;assert.equal(editCampaign.name,editedBody.name);assert.equal(editCampaign.description,editedBody.description);assert.equal(editCampaign.cardColor,editedBody.cardColor);assert.equal(editCampaign.coverImageId,b);assert.equal(editCampaign.version,editedBody.version+1,'Reintentar no vuelve a aplicar los cambios.');
+  await ok(gm,`/campaigns/${campaignId}/update`,{version:editCampaign.version,name:editCampaign.name,description:editCampaign.description,archived:false});assert.equal((await ok(gm,`/campaigns/${campaignId}`)).campaign.coverImageId,b,'Omitir imageId conserva la portada anterior.');editCampaign=(await ok(gm,`/campaigns/${campaignId}`)).campaign;
+  await denied(gm,`/campaigns/${campaignId}/update`,{...editedBody,name:'No sobrescribir',imageId:null},409);
+  assert.equal((await ok(gm,`/campaigns/${campaignId}`)).campaign.coverImageId,b);
+  const otherCampaign=(await ok(gm,`/campaigns/${other}`)).campaign;
+  await denied(gm,`/campaigns/${other}/update`,{version:otherCampaign.version,name:'No aplicar cambios parciales',description:'Cambio rechazado',archived:false,imageId:a},400);
+  const untouched=(await ok(gm,`/campaigns/${other}`)).campaign;assert.equal(untouched.name,otherCampaign.name);assert.equal(untouched.description,otherCampaign.description);assert.equal(untouched.coverImageId,null);assert.equal(untouched.version,otherCampaign.version);
+  await denied(player,`/campaigns/${campaignId}/update`,{...editedBody,version:editCampaign.version});
+  await ok(gm,`/campaigns/${campaignId}/update`,{...editedBody,version:editCampaign.version,imageId:null});assert.equal((await ok(gm,`/campaigns/${campaignId}`)).campaign.coverImageId,null);
+  editCampaign=(await ok(gm,`/campaigns/${campaignId}`)).campaign;await ok(gm,`/campaigns/${campaignId}/update`,{version:editCampaign.version,name:editCampaign.name,description:editCampaign.description,archived:false});assert.equal((await ok(gm,`/campaigns/${campaignId}`)).campaign.cardColor,'#203040','Los clientes sin imageId siguen siendo compatibles.');
   const pub=(await ok(player,`/campaigns/${campaignId}/narrative/text`,{content:'**Hola** <script>no ejecutar</script>',audience:'campaign',characterId:null})).id;
   const whisper=(await ok(player,`/campaigns/${campaignId}/narrative/text`,{content:'Solo para el GM',audience:'gm',characterId:null})).id;
   const rollOp=randomUUID(),rollBody={formula:'1d20+3',audience:'self',characterId:null};

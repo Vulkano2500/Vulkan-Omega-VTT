@@ -4,6 +4,7 @@ const { HttpError, digest } = require('./security');
 const R = require('./game-rules');
 const E = require('./encounters');
 const {campaignOptions,playerCount,assertCapacity}=require('./campaign-options');
+const {readyImage}=require('./campaign-images');
 const router = express.Router();
 router.use('/portraits', require('./portraits').router);
 const unavailable = () => new HttpError(404, 'Contenido no disponible o sin permiso.');
@@ -145,16 +146,18 @@ route('get', '/campaigns/:id', async (db, actor, req) => {
   shared: shared.rows.map(R.sharedView), requests: requests.rows, invitations: invitations.rows };
 });
 route('post', '/campaigns/:id/update', async (db, actor, req) => {
-  R.exact(req.body, ['version','name','description','archived','ruleset','playerCapacity','cardColor']);
+  R.exact(req.body, ['version','name','description','archived','ruleset','playerCapacity','cardColor','imageId']);
   const c = await campaign(db, actor, req.params.id, true);
   R.checkVersion(c, req.body.version);
   if (typeof req.body.archived !== 'boolean') throw new HttpError(400, 'Estado de campaña no válido.');
   if(req.body.archived && await E.current(db,c.id)) throw conflict('Finaliza la sesión abierta antes de archivar la campaña.');
   if (c.archived && req.body.archived) throw conflict('Reactiva la campaña antes de editar sus datos.');
   const options=campaignOptions(req.body,c);
+  const imageId=Object.hasOwn(req.body,'imageId')?req.body.imageId:c.cover_image_id;
+  if(Object.hasOwn(req.body,'imageId'))await readyImage(db,c.id,imageId);
   if(options.playerCapacity!==c.player_capacity&&options.playerCapacity<(await playerCount(db,c.id)))throw conflict('No puedes reducir la capacidad por debajo de los jugadores actuales.');
-  await db.query(`UPDATE vulkan_game.campaigns SET name=$2,description=$3,archived=$4,ruleset=$5,player_capacity=$6,card_color=$7,version=version+1 WHERE id=$1`,
-   [c.id,R.text(req.body.name,'Nombre',100,true).trim(),R.text(req.body.description,'Descripción',4000),req.body.archived,options.ruleset,options.playerCapacity,options.cardColor]);
+  await db.query(`UPDATE vulkan_game.campaigns SET name=$2,description=$3,archived=$4,ruleset=$5,player_capacity=$6,card_color=$7,cover_image_id=$8,version=version+1 WHERE id=$1`,
+   [c.id,R.text(req.body.name,'Nombre',100,true).trim(),R.text(req.body.description,'Descripción',4000),req.body.archived,options.ruleset,options.playerCapacity,options.cardColor,imageId]);
   return { ok: true, id: c.id };
 });
 route('post', '/campaigns/:id/invite', async (db, actor, req) => {
