@@ -3,17 +3,18 @@ import {campaignImages,imageUrl} from './campaign-images.js';
 import {revealContent} from './loading.js';
 import {roomEntry} from './room-lobby.js';
 import {tacticalView} from './tactical-view.js';
+import {DICE_FACES,dieFormula,roomActivity,sendsChat} from '../shared/room-controls.mjs';
 function el(tag,text,className){const result=document.createElement(tag);if(text!==undefined)result.textContent=text;if(className)result.className=className;return result;}
 function button(text,handler,className='secondary'){const result=el('button',text,className);result.type='button';result.addEventListener('click',()=>handler(result));return result;}
 function field(parent,label,type='text',max=120){const caption=el('label',label);const control=el(type==='textarea'?'textarea':'input');if(type!=='textarea')control.type=type;control.maxLength=max;caption.append(control);parent.append(caption);return control;}
 function immersiveRoom(parent,{campaign,characters,userId,username='Mi usuario',api,connection,onNavigate,onError,onDraft,onCampaign,onLeave}){
  let disposed=false,data=null,polling=false,cursor=null,older=null,pending=null,stageKey='',dismissed=null,sceneDirty=false,library=null,scenesLoading=false,scenes=[],nextScene=null,editorId=null,editorVersion=null,selectedImage=null;
- let typingTimer=null,lastTyping=0,typingSequence=0,typingActive=false;const typingId=crypto.randomUUID();const messages=new Map(),nodes=new Map(),dialogs=new Set();
+ let activityConnecting=false;let typingTimer=null,lastTyping=0,typingSequence=0,typingActive=false;const typingId=crypto.randomUUID();const messages=new Map(),nodes=new Map(),dialogs=new Set();
  const root=el('section',undefined,'narrative-room immersive-room');parent.append(root);root.tabIndex=-1;root.setAttribute('aria-label','Sala de sesión');
  const backdrop=el('div',undefined,'narrative-backdrop');backdrop.setAttribute('aria-hidden','true');root.append(backdrop);
  const toolbar=el('div',undefined,'narrative-toolbar');const heading=el('div');heading.append(el('p','SALA NARRATIVA','eyebrow'),el('h2',campaign.name));
  const sessionLabel=el('span','','narrative-session');const tools=el('div',undefined,'actions');
- tools.append(button('← Campaña',()=>onNavigate({type:'campaign',id:campaign.id})),button('Mi ficha',()=>void showSheet()),button('Dados',()=>{formula.focus();formula.select();}));tools.append(button('Salir de la sala',()=>onLeave()));toolbar.append(heading,sessionLabel,tools);root.append(toolbar);const brandImage=el('img');brandImage.src='/vulkan-icon.png';brandImage.alt='Vulkan';tools.firstElementChild.prepend(brandImage);
+ tools.append(button('← Campaña',()=>onNavigate({type:'campaign',id:campaign.id})),button('Mi ficha',()=>void showSheet()),button('Dados',trigger=>openDice(20,trigger)));tools.append(button('Salir de la sala',()=>onLeave()));toolbar.append(heading,sessionLabel,tools);root.append(toolbar);const brandImage=el('img');brandImage.src='/vulkan-icon.png';brandImage.alt='Vulkan';tools.firstElementChild.prepend(brandImage);
  const modes=el('div',undefined,'room-modes');modes.setAttribute('aria-label','Modo de la sesión');const storyMode=button('Narrativa',()=>void switchMode('narrative')),tacticalMode=button('Táctico',()=>void switchMode('tactical'));storyMode.disabled=tacticalMode.disabled=true;modes.append(storyMode,tacticalMode);root.append(modes);
  const status=el('p','','narrative-status');status.setAttribute('role','status');root.append(status);
  const retry=button('Reintentar la misma operación',()=>void sendPending());retry.hidden=true;root.append(retry);
@@ -30,8 +31,18 @@ function immersiveRoom(parent,{campaign,characters,userId,username='Mi usuario',
  const selectors=el('div',undefined,'narrative-composer-options');selectors.append(audienceLabel,actorLabel);composer.append(selectors);
  const text=field(composer,'Mensaje','textarea',4000);text.placeholder='Escribe tu historia… o /roll 1d20+3';text.rows=2;
  const send=el('button','Enviar','primary');send.type='submit';send.disabled=true;composer.append(send);const chatOptions=el('details',undefined,'chat-options');chatOptions.append(el('summary','Audiencia y personaje'),selectors);composer.prepend(chatOptions);
- const dice=el('div',undefined,'narrative-dice');const formula=field(dice,'Fórmula de dados','text',160);formula.value='1d20+3';
- const roll=button('Lanzar',()=>void sendRoll(), 'primary');roll.disabled=true;dice.append(roll);const dock=el('div',undefined,'room-dice-dock');const quickDice=el('div',undefined,'room-quick-dice');for(const faces of [4,6,8,10,12,20,100]){const quick=button(`d${faces}`,()=>void sendRoll(`1d${faces}`));quick.disabled=true;quick.dataset.quickDie='true';quick.setAttribute('aria-label',`Lanzar un dado de ${faces} caras`);quickDice.append(quick);}dock.append(quickDice,dice);root.append(dock);
+ const activityInfo=el('p','Comprobando el estado de la sesión…','chat-activity-info');activityInfo.id=`chat-activity-${crypto.randomUUID()}`;activityInfo.setAttribute('role','status');text.setAttribute('aria-describedby',activityInfo.id);
+ const activityAction=button('Iniciar sesión',()=>void resolveActivity(),'primary chat-activity-action');activityAction.hidden=true;chat.insertBefore(activityInfo,composer);chat.insertBefore(activityAction,composer);
+ const dock=el('div',undefined,'room-dice-dock'),quickDice=el('div',undefined,'room-quick-dice');let diceOpener=null;
+ const dice=el('form',undefined,'narrative-dice room-dice-popover');dice.hidden=true;dice.id=`room-dice-${crypto.randomUUID()}`;dice.setAttribute('role','dialog');dice.setAttribute('aria-label','Preparar tirada');
+ const formula=field(dice,'Fórmula de dados','text',160);formula.value='1d20';formula.required=true;formula.autocomplete='off';
+ const roll=el('button','Lanzar','primary');roll.type='submit';roll.disabled=true;const cancelDice=button('Cerrar',()=>closeDice());cancelDice.setAttribute('aria-label','Cerrar preparación de tirada');const diceFeedback=el('p','','dice-feedback');diceFeedback.setAttribute('role','status');dice.append(roll,cancelDice,diceFeedback);
+ for(const faces of DICE_FACES){const quick=button(`d${faces}`,trigger=>openDice(faces,trigger));quick.disabled=true;quick.dataset.quickDie='true';quick.setAttribute('aria-label',`Preparar tirada de d${faces}`);quick.setAttribute('aria-controls',dice.id);quick.setAttribute('aria-expanded','false');quickDice.append(quick);}dock.append(quickDice,dice);root.append(dock);
+ dice.addEventListener('submit',async event=>{event.preventDefault();if(!activity().canRoll){diceFeedback.textContent=activity().message;return;}const confirmed=await sendRoll();if(!confirmed&&!disposed)diceFeedback.textContent=status.textContent;});
+ dice.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeDice();}});
+ root.addEventListener('pointerdown',event=>{if(!dice.hidden&&!dock.contains(event.target))closeDice(false);});
+ function openDice(faces,trigger){const gate=activity();if(pending){status.textContent=gate.message;return;}formula.value=dieFormula(faces);diceFeedback.textContent=gate.canRoll?'Edita la fórmula y confirma con Lanzar.':gate.message;diceOpener=trigger;dice.hidden=false;for(const quick of quickDice.children)quick.setAttribute('aria-expanded',String(quick===trigger));formula.focus();formula.select();}
+ function closeDice(restoreFocus=true){dice.hidden=true;for(const quick of quickDice.children)quick.setAttribute('aria-expanded','false');if(restoreFocus&&diceOpener?.isConnected&&!diceOpener.disabled)diceOpener.focus();}
  const help=el('details');help.append(el('summary','Formato y dados'),el('p','**negrita**, *cursiva*, __subrayado__, ~~tachado~~, ||spoiler||, `código`, # título, > cita, listas y [enlace](https://…). Bloques: tres acentos graves. Dados: 1d20+3, 2d6, 2d20kh1 (ventaja), 2d20kl1 (desventaja).','note'));chatOptions.append(help);
  const stage=el('section',undefined,'narrative-stage');stage.setAttribute('aria-label','Escena narrativa');layout.append(stage);const sceneTitle=el('h3','Sala narrativa'),sceneText=el('p','Cargando escena…');const sceneHeading=el('div',undefined,'narrative-scene-heading');sceneHeading.append(sceneTitle,sceneText);stage.append(sceneHeading);
  const presentation=el('article',undefined,'narrative-presentation glass');presentation.hidden=true;stage.append(presentation);
@@ -110,11 +121,20 @@ function immersiveRoom(parent,{campaign,characters,userId,username='Mi usuario',
   finally{operation.running=false;if(operation.trigger){operation.trigger.disabled=false;operation.trigger.textContent=label;operation.trigger.removeAttribute('aria-busy');}applyControls();}
  }
  function payload(){return {audience:audience.value,characterId:actor.value||null};}
- async function sendRoll(value=formula.value,characterId=actor.value||null){return perform(`/campaigns/${campaign.id}/narrative/roll`,{...payload(),characterId,formula:value},()=>refresh(),roll);}
- composer.addEventListener('submit',async event=>{event.preventDefault();if(!data)return;const value=text.value;if(!value.trim())return;const command=value.match(/^\/(?:roll|r)\s+(.+)$/i);
+ function activity(){return roomActivity({loaded:Boolean(data),archived:Boolean(data?.campaign.archived),session:data?.session??null,joined:Boolean(data?.session&&connection.current()?.encounterId===data.session.id&&connection.isJoined()),online:navigator.onLine,pending:Boolean(pending),isGm:Boolean(data?.campaign.isGm)});}
+ async function resolveActivity(){const gate=activity();if(!gate.action||activityConnecting)return;
+  if(gate.action==='start'){
+   const confirmed=await perform(`/campaigns/${campaign.id}/encounter/start`,{title:'',connectionId:connection.connectionId},async result=>{await connection.join(campaign.id,result.encounterId,campaign.name);await refresh();},activityAction);
+   if(!confirmed&&!pending)await refresh();
+  }else{activityConnecting=true;activityAction.disabled=true;try{await connection.join(campaign.id,data.session.id,campaign.name);await refresh();}finally{activityConnecting=false;applyControls();}}
+ }
+ async function sendRoll(value=formula.value,characterId=actor.value||null){const gate=activity();if(!gate.canRoll){status.textContent=gate.message;diceFeedback.textContent=gate.message;return false;}return perform(`/campaigns/${campaign.id}/narrative/roll`,{...payload(),characterId,formula:value},async()=>{closeDice();await refresh();},roll);}
+ composer.addEventListener('submit',async event=>{event.preventDefault();const value=text.value;if(!value.trim())return;const command=value.match(/^\/(?:roll|r)\s+(.+)$/i);const gate=activity();
+  if(!(command?gate.canRoll:gate.canChat)){status.textContent=gate.message;activityInfo.textContent=gate.message;return;}
   const body=command?{...payload(),formula:command[1]}:{...payload(),content:value};
   await perform(`/campaigns/${campaign.id}/narrative/${command?'roll':'text'}`,body,async()=>{if(text.value===value)text.value='';typingSignal(false);dirty();await refresh();},send);
  });
+ text.addEventListener('keydown',event=>{if(sendsChat(event)){event.preventDefault();if(!event.repeat)composer.requestSubmit();}});
  function typingSignal(active){clearTimeout(typingTimer);if(!data?.session||data.campaign.archived||disposed)return;
   if(active&&typingActive&&Date.now()-lastTyping<5000){typingTimer=setTimeout(()=>typingSignal(false),2200);return;}
   if(!active&&!typingActive)return;if(active)lastTyping=Date.now();typingActive=active;const body={connectionId:typingId,sequence:++typingSequence,active,audience:audience.value};
@@ -169,9 +189,9 @@ function immersiveRoom(parent,{campaign,characters,userId,username='Mi usuario',
   const checks=el('div',undefined,'actions');for(const [key,label]of [['str','Fuerza'],['dex','Destreza'],['con','Constitución'],['int','Inteligencia'],['wis','Sabiduría'],['cha','Carisma']]){const mod=Math.floor((result.sheet[`score_${key}`]-10)/2),signed=`${mod>=0?'+':''}${mod}`;const check=button(`${label} ${signed}`,()=>{dialog.close();void sendRoll(`1d20${signed}`,id);});check.disabled=!data?.session||data.session.state==='paused'||data.campaign.archived||!connection.isJoined();checks.append(check);}dialog.append(el('h4','Pruebas de característica'),checks);
   dialog.append(button('Abrir ficha completa',()=>{dialog.close();onNavigate({type:'character',id});}),button('Cerrar',()=>dialog.close()));document.body.append(dialog);dialogs.add(dialog);dialog.addEventListener('close',()=>{dialogs.delete(dialog);dialog.remove();},{once:true});dialog.showModal();
  }catch(error){await fail(error);}}
- function applyControls(){if(!data||disposed)return;const online=navigator.onLine&&!polling,joined=connection.current()?.encounterId===data.session?.id&&connection.isJoined();
-  send.disabled=Boolean(pending)||!data.session||data.campaign.archived||!online||!joined;
-  roll.disabled=send.disabled||data.session?.state==='paused';for(const quick of quickDice.children)quick.disabled=roll.disabled;notesText.disabled=Boolean(pending)||notesLoading||notesVersion===null||data.campaign.archived||!data.campaign.isGm;notesSave.disabled=notesText.disabled||!notesDirty;npcFields.disabled=Boolean(pending)||data.campaign.archived;for(const control of boardForm.elements)control.disabled=Boolean(pending)||data.campaign.archived||!data.session||data.session.state==='paused';saveDraft.disabled=Boolean(pending)||data.campaign.archived;editorFields.disabled=Boolean(pending)||data.campaign.archived;
+ function applyControls(){if(!data||disposed)return;const joined=connection.current()?.encounterId===data.session?.id&&connection.isJoined(),gate=activity();
+  send.disabled=!gate.canChat;send.title=gate.canChat?'Enviar mensaje':gate.message;if(activityInfo.textContent!==gate.message)activityInfo.textContent=gate.message;activityAction.hidden=!gate.action;activityAction.textContent=gate.action==='start'?'Iniciar sesión':'Entrar o reconectar';activityAction.disabled=Boolean(pending)||activityConnecting;
+  roll.disabled=!gate.canRoll;formula.readOnly=Boolean(pending);if(!dice.hidden&&!gate.canRoll)diceFeedback.textContent=gate.message;for(const quick of quickDice.children)quick.disabled=Boolean(pending);notesText.disabled=Boolean(pending)||notesLoading||notesVersion===null||data.campaign.archived||!data.campaign.isGm;notesSave.disabled=notesText.disabled||!notesDirty;npcFields.disabled=Boolean(pending)||data.campaign.archived;for(const control of boardForm.elements)control.disabled=Boolean(pending)||data.campaign.archived||!data.session||data.session.state==='paused';saveDraft.disabled=Boolean(pending)||data.campaign.archived;editorFields.disabled=Boolean(pending)||data.campaign.archived;
   for(const control of history.querySelectorAll('[data-scene-action]'))control.disabled=Boolean(pending)||data.campaign.archived||(control.dataset.sceneAction==='publish'&&(!data.session||data.session.state==='paused'));
   storyMode.disabled=tacticalMode.disabled=!data.campaign.isGm||Boolean(pending)||!data.session||data.session.state==='paused'||data.campaign.archived;storyMode.setAttribute('aria-pressed',String(data.state.mode==='narrative'));tacticalMode.setAttribute('aria-pressed',String(data.state.mode==='tactical'));
   join.hidden=!data.session||joined||data.campaign.archived;dismiss.disabled=clearScene.disabled=Boolean(pending)||!data.session||data.session.state==='paused'||data.campaign.archived;

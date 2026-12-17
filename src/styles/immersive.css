@@ -182,3 +182,14 @@ body.has-session-room .encounter-live-bar { display: none; }
 
 .session-shell .immersive-room .narrative-scene-heading h3 { font-size: clamp(1.1rem,1.6vw,1.5rem); margin-bottom: 8px; }
 .session-shell .immersive-room .narrative-scene-heading p { max-height: 120px; overflow-y: auto; }
+/* 0.4.2: la barra permanece compacta; la fórmula solo aparece al elegir un dado. */
+.session-shell .room-dice-dock { display: block; }
+.session-shell .immersive-room .room-dice-popover { position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%); z-index: 2; width: min(330px,calc(100vw - 32px)); padding: 16px; grid-template-columns: minmax(0,1fr) auto; gap: 10px; border: 1px solid #d2926588; border-radius: 18px; background: #251a17f5; box-shadow: inset 0 1px 0 #ffe5bd15,0 15px 40px #0007; backdrop-filter: blur(16px); }
+.session-shell .immersive-room .room-dice-popover label { grid-column: 1/-1; font-size: .75rem; }
+.session-shell .immersive-room .room-dice-popover input { min-height: 42px; margin-top: 7px; padding: 10px; font-size: .9rem; }
+.session-shell .immersive-room .room-dice-popover button { min-height: 40px; }
+.session-shell .immersive-room .dice-feedback { grid-column: 1/-1; margin: 0; font-size: .72rem; color: #e5c19f; line-height: 1.5; }
+.session-shell .room-quick-dice button[aria-expanded=true] { color: #ffe7c9; border-color: #e5a777; background: #863d2d66; }
+.session-shell .immersive-room .chat-activity-info { flex: 0 0 auto; margin: 4px 0 8px; padding: 7px 9px; border-radius: 8px; color: #efd1b7; background: #1d1512cc; font-size: .68rem; line-height: 1.5; }
+.session-shell .immersive-room .chat-activity-action { flex: 0 0 auto; margin: 0 0 8px; min-height: 40px; }
+.session-shell .room-dice-dock { width: max-content; max-width: calc(100% - var(--chat-space) - var(--panel-space) - 24px); }

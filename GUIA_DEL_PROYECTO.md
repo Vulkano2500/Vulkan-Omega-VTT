@@ -3,7 +3,7 @@
 ## Estado de la entrega
 
 **17 de diciembre de 2026 · Versión 0.3.2 validada por el usuario en Vercel.
-Entrega 0.4.1 · Sala inmersiva, antesala, handouts, notas del GM y vista táctica básica. Pendiente de tus pruebas.**
+Entrega 0.4.2 · Dados con formulario contextual y corrección del envío del chat. Pendiente de tus pruebas.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -23,9 +23,9 @@ Las instrucciones son para que tú las ejecutes. La etapa 3 queda validada por t
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 4; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
-La versión 0.4.1 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.4.2 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.4.1 · Sala inmersiva y antesala», al final. Se aplica sobre 0.4.0 y requiere ejecutar SQL 006 una vez. No requiere buckets, variables ni dependencias nuevos. Las secciones anteriores conservan el historial.**
+**Para aplicar esta entrega lee «0.4.2 · Chat y dados contextuales», al final. Se aplica sobre 0.4.1. No requiere SQL, buckets, variables ni dependencias nuevos. Las secciones anteriores conservan el historial.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -2020,3 +2020,124 @@ pruebas, SQL, commit, push ni despliegue ejecutados por el asistente.
 
 La migración mantiene RLS y acceso desde el servidor siguiendo la
 [documentación de RLS de Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security).
+
+
+## 0.4.2 · Chat y dados contextuales
+
+### Correcciones y alcance
+
+El usuario aprobó la dirección de la sala y pidió retirar la fórmula fija de la barra
+inferior y resolver el envío del chat. La captura muestra «Sin sesión abierta · historial
+disponible». No se registra todavía como validación completa de la etapa 4.
+
+**Dados:** la barra inferior contiene únicamente d4, d6, d8, d10, d12, d20 y d100.
+Pulsar uno **no lanza**: abre un pequeño formulario encima de la barra con la fórmula
+básica de ese dado (d20 → `1d20`, d6 → `1d6`, etc.). Puedes editarla, por ejemplo a
+`1d20+6`, y confirmar con Lanzar o Enter dentro de ese formulario. Cerrar, Escape o
+pulsar fuera lo oculta. La fórmula también se puede preparar mientras no haya sesión,
+pero Lanzar queda bloqueado con su motivo visible. Elegir otro dado vuelve a rellenar
+su fórmula básica. El botón superior Dados abre el editor de d20.
+
+Se conserva la validación del servidor, las audiencias, el autor real, el historial y
+la generación oficial del resultado. Una petición sin confirmar mantiene el mismo ID
+para reintentar; no se vuelve a lanzar con una operación nueva. El formulario se cierra
+al confirmar una tirada y permanece disponible para corregir una fórmula rechazada.
+
+**Chat:** la revisión estática identifica dos causas concretas del comportamiento:
+
+- En la captura no existe sesión abierta. El código 0.4.1 desactiva Enviar en ese estado
+  y el servidor también rechaza actividad nueva sin una sesión. Faltaba explicarlo junto
+  al campo: parecía un botón que no respondía mientras se podía escribir un borrador.
+- Enter en el textarea no tenía un manejador de envío; solo estaba implementado el submit
+  del formulario. Además, la disponibilidad usaba el indicador de consulta de fondo,
+  que podía bloquear temporalmente Enviar al coincidir con una actualización de conexión.
+
+Ahora **Enter envía** y **Shift+Enter añade un salto de línea**. Una composición de
+teclado IME no provoca envíos accidentales. Se conserva el borrador hasta la confirmación
+del servidor. Botón y teclado pasan por la misma comprobación de sesión y conexión.
+Las consultas periódicas ya no desactivan por sí mismas el envío.
+
+Hay un aviso persistente junto al compositor que explica su disponibilidad:
+
+| Situación | Comportamiento |
+|---|---|
+| Sin sesión, usuario GM | Muestra el motivo y **Iniciar sesión**, sin salir de la sala |
+| Sin sesión, jugador | Informa de que el GM debe iniciar la sesión |
+| Sesión abierta, conexión sin confirmar | Ofrece **Entrar o reconectar** |
+| Conectado a sesión activa | Permite mensajes y dados |
+| Conectado a sesión en pausa | Permite texto; bloquea tiradas y explica la pausa |
+| Sin red, operación pendiente o campaña archivada | Bloquea el envío con un motivo; conserva el borrador |
+
+El inicio desde el chat reutiliza el endpoint ya existente, sus permisos de GM, sus
+operaciones idempotentes y el límite de tres campañas con sesión abierta. No inicia
+una sesión solo por escribir o pulsar Enter: el GM debe pulsar la acción correspondiente.
+Iniciar aquí se refiere a la **sesión de juego**, no a entrar de nuevo con usuario y contraseña.
+Si otra pestaña la inició primero, se consulta el estado actualizado para ofrecer entrada
+sin crear una segunda sesión. El rechazo del servidor a enviar fuera de una sesión se
+conserva: no se ha eliminado esa validación ni modificado el modelo de historial.
+
+### Aplicación
+
+1. Extrae el ZIP 0.4.2 sobre la raíz de tu proyecto **0.4.1**, respetando carpetas y
+   sustituyendo los archivos incluidos. Mantén los archivos de las entregas anteriores.
+2. **No ejecutes SQL ni cambies variables, buckets o claves para esta corrección.**
+   Se presupone que ya aplicaste 005/006 al instalar las entregas anteriores.
+3. Desde la raíz del proyecto ejecuta tú:
+
+```text
+npm install --package-lock-only --ignore-scripts
+npm test
+npm run build
+```
+
+   El primer comando actualiza la versión del lockfile a 0.4.2; no añade dependencias.
+   Reinicia servidor local/Vite si los tienes abiertos. El asistente no ejecutó npm,
+   pruebas, compilaciones ni el proyecto.
+4. Comprueba los dos cambios antes de registrar y subir:
+
+```text
+git check-ignore .env
+git add GUIA_DEL_PROYECTO.md package.json package-lock.json src/narrative-room.js src/styles/immersive.css shared/room-controls.mjs tests/room-controls.test.js tests/narrative.integration.js
+git diff --cached --stat
+git commit -m "fix: Chat con Enter y dados con formulario contextual"
+git push origin main
+```
+
+   Espera Ready en el nuevo despliegue y abre la dirección estable de Production.
+   Recarga para recibir el JavaScript actualizado. No basta con conservar una pestaña
+   que todavía tenga cargada la versión anterior.
+
+### Comprobaciones a tu cargo
+
+1. **Caso de la captura:** sin sesión abierta, escribir un borrador debe mostrar el motivo
+   del bloqueo. Si eres GM, pulsa Iniciar sesión; conserva el borrador, confirma la conexión
+   y envíalo. Un jugador debe esperar a que el GM inicie y confirmar su propia entrada.
+2. **Envío:** Enviar y Enter producen un solo mensaje cada vez. Shift+Enter conserva un
+   salto de línea. Prueba una composición IME si la usas. Un mensaje vacío no se envía.
+3. **Conexión:** prueba una reconexión y el envío durante consultas de fondo. Al perder
+   red o quedar una petición sin confirmar, el borrador permanece y el aviso indica el
+   motivo. Reintenta la misma operación, sin generar mensajes duplicados.
+4. **Barra:** solo botones en reposo. Elige d20: aparece `1d20` sin tirar; escribe `1d20+6`
+   y confirma. Comprueba fórmula, autor y resultado en el historial. Repite con los siete
+   dados: cada uno parte de `1dN`, sin heredar modificadores del anterior.
+5. **Formulario contextual:** cerrar, Escape, pulsar fuera, foco por teclado y reapertura.
+   Una fórmula inválida debe conservarse y mostrar el error. En pausa o sin sesión puedes
+   preparar la fórmula, pero no lanzarla; el formulario explica la restricción.
+6. **Pausa y permisos:** texto permitido en pausa, dados bloqueados, campaña archivada
+   solo consulta, y rechazo de actividad nueva tras finalizar la sesión. El historial no
+   se reinicia. El inicio desde chat respeta el máximo de tres sesiones abiertas.
+7. **Presentación:** barra compacta y formulario dentro de la pantalla con panel abierto,
+   cerrado y UI minimizada; en móvil conserva los controles de Chat/panel de 0.4.1 para
+   mostrar la barra. Mantén las comprobaciones de imágenes, notas y handouts anteriores.
+
+Se escribieron pruebas de reglas de disponibilidad, pausa, desconexión, ausencia de sesión,
+Enter/Shift+Enter/IME y fórmula inicial de cada dado. La suite de integración añade el
+rechazo de mensajes y tiradas tras finalizar la sesión. **No se han ejecutado.** La
+integración continúa siendo exclusivamente para servidor local y base/Storage descartables
+con las migraciones anteriores; nunca la ejecutes contra tu proyecto de producción.
+
+**Registro:** 0.4.2 — Chat con Enter, disponibilidad explicada y acción de inicio/reconexión;
+dados con fórmula contextual editable, sin formulario fijo ni lanzamiento al seleccionar.
+Mensaje de commit sugerido: «fix: Chat con Enter y dados con formulario contextual».
+Estado: entregada para tus pruebas. Revisión estática, sin reproducción en navegador,
+instalaciones, compilación, tests, SQL, commits, push ni despliegue realizados por el asistente.

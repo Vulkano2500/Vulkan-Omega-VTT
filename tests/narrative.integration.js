@@ -120,6 +120,9 @@ test('narración, imágenes privadas, chat, audiencias, dados y continuidad',asy
   await ok(admin,`/campaigns/${campaignId}/transfer/respond`,{version:c.version,accept:true});await denied(gm,`/campaigns/${campaignId}/narrative/scenes`);await denied(gm,`/campaigns/${campaignId}/narrative/notes`);assert.equal((await ok(admin,`/campaigns/${campaignId}/narrative/notes`)).content,'','El nuevo GM no hereda notas privadas.');const roleRefresh=await ok(gm,`/campaigns/${campaignId}/narrative?stateVersion=${(await room(gm)).state.version}&stateRole=gm`);assert.ok(roleRefresh.state);assert.equal(roleRefresh.state.mapImageId,null);assert.ok((await ok(admin,`/campaigns/${campaignId}/narrative/scenes`)).items.length);
   await ok(admin,`/campaigns/${campaignId}/remove`,{userId:player.user.id});await denied(player,`/campaigns/${campaignId}/narrative`);await denied(player,`/campaign-images/${campaignId}/${b}`);
   const active=(await ok(admin,`/campaigns/${campaignId}/encounter`)).current;await ok(admin,`/campaigns/${campaignId}/encounter/end`,{encounterId:active.id,version:active.version});const retained=await room(admin);assert.equal(retained.session,null);assert.ok(retained.messages.some(item=>item.id===pub),'Finalizar no elimina la crónica.');assert.equal(retained.messages.some(item=>item.id===whisper||item.id===privateRoll),false,'Un GM nuevo no hereda mensajes privados dirigidos al anterior.');
+  await denied(admin,`/campaigns/${campaignId}/narrative/text`,{content:'No enviar fuera de una sesión',audience:'campaign',characterId:null},409);
+  await denied(admin,`/campaigns/${campaignId}/narrative/roll`,{formula:'1d20+6',audience:'campaign',characterId:null},409);
+  assert.equal((await room(admin)).messages.some(item=>item.content==='No enviar fuera de una sesión'),false);
  }finally{
   clearInterval(timer);
   if(portraitReservation)try{await pool.query('DELETE FROM vulkan_game.portraits WHERE id=$1',[portraitReservation]);}catch{}
