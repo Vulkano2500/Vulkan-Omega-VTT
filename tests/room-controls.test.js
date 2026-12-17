@@ -45,3 +45,11 @@ test('la luz del chat refleja su visibilidad en escritorio, móvil y UI minimiza
   [{minimizedChat:true,chatHidden:true},false],
  ])assert.equal(isRoomChatVisible(state),visible,JSON.stringify(state));
 });
+
+test('cada icono abre su panel y lo vuelve a cerrar sin minimizar la UI',async()=>{
+ const {roomPanelAction}=await controls;
+ assert.equal(roomPanelAction({current:'notes',requested:'notes'}),'close');
+ assert.equal(roomPanelAction({current:'notes',requested:'draw'}),'open');
+ assert.equal(roomPanelAction({current:'notes',requested:'notes',collapsed:true}),'open');
+ assert.equal(roomPanelAction({current:'notes',requested:'notes',minimized:true}),'open');
+});

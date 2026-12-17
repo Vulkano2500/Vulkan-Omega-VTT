@@ -30,5 +30,9 @@ test('modelo: espacios vacíos opcionales, modificadores y paleta legible',async
 test('la ficha completa de mascotas y familiares exige control aprobado vigente',()=>{
  const row={id:'n',classification:'familiar',controller_id:'owner',approval_state:'approved',sheet:{hp_current:8,hp_max:10}};
  assert.deepEqual(NPC.view(row,false,true,'owner').sheet,row.sheet);
- for(const patch of [{controller_id:'other'},{approval_state:'pending'},{classification:'enemy'}])assert.equal(Object.hasOwn(NPC.view({...row,...patch},false,true,'owner'),'sheet'),false);
+ for(const patch of [{controller_id:'other'},{approval_state:'pending'},{classification:'invalid'}])assert.equal(Object.hasOwn(NPC.view({...row,...patch},false,true,'owner'),'sheet'),false);
+});
+
+test('un NPC aliado o enemigo aprobado exige controlador asignado por el GM para revelar su ficha',()=>{
+ for(const classification of ['ally','enemy']){const row={classification,approval_state:'approved',controller_id:'owner',sheet:{hp_max:10}};assert.deepEqual(NPC.view(row,false,true,'owner').sheet,row.sheet);assert.equal(Object.hasOwn(NPC.view(row,false,true,'other'),'sheet'),false);assert.equal(Object.hasOwn(NPC.view({...row,approval_state:'pending'},false,true,'owner'),'sheet'),false);}
 });

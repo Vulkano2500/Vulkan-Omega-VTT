@@ -32,15 +32,20 @@ function install({router,route,campaign}) {
     kind:m.kind,content:m.content,roll:m.roll,deleted:m.deleted,editedAt:m.edited_at,createdAt:m.created_at,version:m.version,revision:m.revision,sessionId:m.encounter_id,sessionNumber:m.session_number})),
    roster:await roster(db,c,req.user),cursor:next,older:after===null&&messages.length===50?messages.at(-1).id:null,typing};
  })));
+ route('post','/campaigns/:id/narrative/mode',async(db,actor,req)=>{
+  const c=await campaign(db,actor,req.params.id,true,true);R.exact(req.body,['version','mode']);if(!['narrative','tactical'].includes(req.body.mode))throw new HttpError(400,'Modo no válido.');const s=await state(db,c.id);R.checkVersion(s,req.body.version);
+  if(req.body.mode==='tactical'){if(await E.current(db,c.id))await E.assertCampaignGameplay(db,c.id);if(!s.map_image_id)throw new HttpError(409,'Prepara un mapa y muéstralo a la mesa primero.');await readyImage(db,c.id,s.map_image_id);}
+  await db.query('UPDATE vulkan_game.narrative_state SET mode=$2,version=version+1 WHERE campaign_id=$1',[c.id,req.body.mode]);return {ok:true,id:c.id};
+ });
  route('post','/campaigns/:id/cover',async(db,actor,req)=>{
   const c=await campaign(db,actor,req.params.id,true,true);R.exact(req.body,['version','imageId']);R.checkVersion(c,req.body.version);
   await readyImage(db,c.id,req.body.imageId);await db.query('UPDATE vulkan_game.campaigns SET cover_image_id=$2,version=version+1 WHERE id=$1',[c.id,req.body.imageId]);return {ok:true,id:c.id};
  });
  route('get','/campaigns/:id/narrative/scenes',async(db,actor,req)=>{
-  const c=await campaign(db,actor,req.params.id,true);const query=R.query(req,['before']);const before=query.before===undefined?null:R.id(query.before);
-  const rows=(await db.query(`SELECT * FROM vulkan_game.narrative_scenes WHERE campaign_id=$1
+  const c=await campaign(db,actor,req.params.id,true);const query=R.query(req,['before','kind']);if(query.kind!==undefined&&!['scene','presentation'].includes(query.kind))throw new HttpError(400,'Tipo de preparación no válido.');const before=query.before===undefined?null:R.id(query.before);
+  const rows=(await db.query(`SELECT * FROM vulkan_game.narrative_scenes WHERE campaign_id=$1 AND ($3::text IS NULL OR kind=$3)
    AND ($2::uuid IS NULL OR (created_at,id)<(SELECT created_at,id FROM vulkan_game.narrative_scenes WHERE id=$2 AND campaign_id=$1))
-   ORDER BY created_at DESC,id DESC LIMIT 20`,[c.id,before])).rows;
+   ORDER BY created_at DESC,id DESC LIMIT 20`,[c.id,before,query.kind??null])).rows;
   return {items:rows,nextBefore:rows.length===20?rows.at(-1).id:null};
  });
  route('post','/campaigns/:id/narrative/scenes',async(db,actor,req)=>{

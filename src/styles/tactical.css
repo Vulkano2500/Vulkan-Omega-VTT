@@ -61,3 +61,44 @@
 
 .session-shell .board-hp-controls { display: grid; gap: 12px; min-width: 0; padding: 12px; margin: 0; border: 1px solid #d5a4752b; border-radius: 12px; }
 .session-shell .board-hp-fields { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; }
+
+/* 0.5.2: una sola barra a la derecha; paneles independientes a su izquierda. */
+.session-shell .immersive-room { --panel-space: 88px; --chat-space: 24px; }
+.session-shell .immersive-room:not(.panel-collapsed):not(.ui-minimized) { --panel-space: 448px; }
+.session-shell .immersive-room:not(.chat-hidden):not(.ui-minimized) { --chat-space: 330px; }
+.session-shell .immersive-room .narrative-toolbar { display: none; }
+.session-shell .immersive-room .room-rail { right: 16px; top: 20px; bottom: auto; width: 60px; padding: 5px 4px; max-height: calc(100dvh - 40px); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: #a24a34 transparent; }
+.session-shell .immersive-room .room-rail::-webkit-scrollbar { display: block; width: 6px; }
+.session-shell .immersive-room .room-rail::-webkit-scrollbar-thumb { background: #a24a34; border-radius: 8px; }
+.session-shell .immersive-room .room-panel.glass { left: auto; right: 88px; top: 20px; bottom: 20px; width: min(340px,calc(100% - 112px)); }
+.session-shell .room-profile { display: none; }
+.session-shell .room-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 16px; flex: 0 0 auto; border-bottom: 1px solid #d5a57833; }
+.session-shell .room-panel-head .room-panel-title { padding: 0; border: 0; margin: 0; }
+.session-shell .room-panel-head button { width: 40px; height: 40px; padding: 0; margin: 0; flex: 0 0 40px; font-size: 1.5rem; }
+.session-shell .room-panel-body > section { padding-block: 12px; }
+.session-shell .room-session-settings { display: grid; gap: 14px; }
+.session-shell .room-session-settings .room-modes { position: static; inset: auto; transform: none; width: 100%; justify-content: center; }
+.session-shell .room-session-settings .narrative-session { position: static; inset: auto; transform: none; display: block; text-align: left; font-size: .8rem; }
+.session-shell .room-session-settings .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.session-shell .room-session-settings .actions button { margin: 0; }
+.session-shell .room-panel .tactical-tools { position: static; inset: auto; transform: none; display: grid; grid-template-columns: 1fr 1fr; width: 100%; min-width: 0; max-width: none; margin: 12px 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.session-shell .room-panel .tactical-tools > label { grid-column: 1/-1; display: grid; gap: 6px; }
+.session-shell .room-panel .tactical-tools :is(input,select) { width: 100%; max-width: none; min-width: 0; }
+.session-shell .room-panel .tactical-tools output { align-self: center; }
+.session-shell .room-panel .tactical-tools .tactical-measure { grid-column: 1/-1; }
+.session-shell .immersive-room .narrative-chat.glass { top: 24px; left: 20px; bottom: 24px; }
+.session-shell .immersive-room .narrative-status { top: 20px; left: 20px; max-width: min(440px,calc(100% - 112px)); margin: 0; padding: 8px 12px; border-radius: 12px; background: #201714ed; }
+.session-shell .immersive-room .narrative-status:empty { display: none; }
+.session-shell .immersive-room > .secondary { top: 65px; }
+.session-shell .room-roster > :is(button,label,details) { margin-block: 10px; }
+.session-shell .room-roster > label { display: grid; gap: 8px; }
+.session-shell .room-roster details article { display: grid; gap: 8px; padding-block: 12px; border-bottom: 1px solid #d5a4752b; }
+@media(max-width:800px) {
+ .session-shell .immersive-room { --panel-space: 88px; --chat-space: 24px; }
+ .session-shell .immersive-room:not(.panel-collapsed):not(.ui-minimized) { --panel-space: 88px; }
+ .session-shell .immersive-room .narrative-chat.glass { width: min(290px,calc(100% - 112px)); left: 16px; }
+ .session-shell .immersive-room:not(.chat-hidden):not(.ui-minimized) .room-dice-dock { display: none; }
+}
+
+.session-shell .tactical-viewport[data-tool]:not([data-tool=pan]) { cursor: crosshair; }
+.session-shell .tactical-viewport[data-tool=pan] { cursor: grab; }

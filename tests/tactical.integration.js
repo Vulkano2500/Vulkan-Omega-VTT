@@ -20,8 +20,16 @@ test('escenas, control, versiones, PG canónicos, solicitudes y cargas por fragm
   await ok(gm,`/map-uploads/${c}/${init.id}/parts/0`,bytes,operation,true);await ok(gm,`/map-uploads/${c}/${init.id}/parts/0`,bytes,operation,true);await ok(gm,`/map-uploads/${c}/${init.id}/finish`,{},operation);await ok(gm,`/map-uploads/${c}/${init.id}/finish`,{},operation);
   const config={name:'Escena A',imageId:init.id,gridSize:64,gridType:'square',gridVisible:true,snap:true,metersPerCell:1.5};const first=(await ok(gm,`${base}/tactical/scenes`,config)).id,second=(await ok(gm,`${base}/tactical/scenes`,{...config,name:'Escena B'})).id;
   await denied(outsider,`${base}/tactical`);await denied(player,`${base}/tactical/scenes`,config);assert.equal((await ok(player,`${base}/tactical`)).scene,null);
+  const draftHandout=(await ok(gm,`${base}/narrative/scenes`,{kind:'presentation',title:'Preparado antes de jugar',description:'Privado hasta presentar',imageId:init.id})).id;
+  const draftBackground=(await ok(gm,`${base}/narrative/scenes`,{kind:'scene',title:'Ubicación privada',description:'Fondo',imageId:init.id})).id;
+  assert.ok((await ok(gm,`${base}/narrative/scenes?kind=presentation`)).items.every(row=>row.kind==='presentation'));
+  assert.ok((await ok(gm,`${base}/narrative/scenes?kind=scene`)).items.some(row=>row.id===draftBackground));
+  const beforeSession=await ok(gm,`${base}/narrative`);await denied(gm,`${base}/narrative/publish`,{version:beforeSession.state.version,sceneId:draftHandout,target:'presentation'},409);
+  await ok(gm,`${base}/narrative/mode`,{version:beforeSession.state.version,mode:'narrative'});
+  await denied(player,`${base}/narrative/mode`,{version:(await ok(gm,`${base}/narrative`)).state.version,mode:'narrative'});
   encounter=(await ok(gm,`${base}/encounter/start`,{title:'Prueba táctica',connectionId})).encounterId;timer=setInterval(()=>{void gm.call(`${base}/encounter/presence`,{encounterId:encounter,connectionId,sequence:++sequence,action:'heartbeat'}).catch(()=>{});},15000);await ok(gm,`${base}/narrative`);
   let room=await ok(gm,`${base}/narrative`);await ok(gm,`${base}/tactical/activate`,{sceneId:first,version:room.state.version});
+  let published=await ok(gm,`${base}/narrative`);await ok(gm,`${base}/narrative/publish`,{version:published.state.version,sceneId:draftHandout,target:'presentation'});assert.equal((await ok(player,`${base}/narrative`)).state.presentation.title,'Preparado antes de jugar');
   let board=await ok(player,`${base}/tactical`);assert.equal(board.scene.id,first);assert.equal((await ok(player,`${base}/tactical?stamp=${board.stamp}`)).unchanged,true);await denied(player,`${base}/tactical?sceneId=${second}`);
   const tokenBody={sceneId:first,targetId:pc,kind:'character',x:70,y:100,size:1,visible:true},op=randomUUID(),token=(await ok(player,`${base}/tactical/tokens`,tokenBody,op)).id;assert.equal((await ok(player,`${base}/tactical/tokens`,tokenBody,op)).id,token);
   board=await ok(player,`${base}/tactical`);const t=board.tokens.find(t=>t.id===token);assert.equal(t.x,96);assert.equal(t.y,96);await denied(player,`${base}/tactical/tokens`,{...tokenBody,id:token,version:t.version-1},409);
@@ -38,6 +46,18 @@ test('escenas, control, versiones, PG canónicos, solicitudes y cargas por fragm
   await denied(gm,`/campaign-images/${c}/${init.id}/delete`,{},409);
   await ok(gm,`${base}/tactical/fog`,{sceneId:first,version:board.scene.version,full:true});board=await ok(player,`${base}/tactical`);assert.equal(board.scene.fog_full,true);assert.equal(board.marks.some(m=>m.id===drawing),true);
   const copy=(await ok(gm,`${base}/tactical/duplicate`,{sceneId:first,version:board.scene.version})).id;const copied=await ok(gm,`${base}/tactical?sceneId=${copy}`);assert.equal(copied.tokens.length,2);assert.equal(copied.marks.length,1);await ok(gm,`${base}/tactical/scene-delete`,{sceneId:copy,version:copied.scene.version});
+  for(const type of ['reveal','cover'])await ok(gm,`${base}/tactical/marks`,{sceneId:first,data:{type,points:[{x:100,y:100},{x:150,y:150}],width:100,color:'#ef6547',angle:60}});
+  const fogState=await ok(player,`${base}/tactical`);assert.ok(fogState.marks.some(m=>m.kind==='fog'&&m.data.type==='reveal'));assert.ok(fogState.marks.some(m=>m.kind==='fog'&&m.data.type==='cover'));
+  const ally=(await ok(player,`${base}/companions/request`,{name:'NPC solicitado',description:'Necesita permiso',classification:'ally',portraitId:null})).id;
+  await denied(player,`${base}/tactical/tokens`,{sceneId:first,targetId:ally,kind:'npc',x:300,y:300,size:1,visible:true});
+  const pendingAlly=await ok(gm,`${base}/narrative/npcs/${ally}`);await ok(gm,`${base}/companions/${ally}/resolve`,{version:pendingAlly.version,approve:true});
+  await ok(player,`${base}/tactical/tokens`,{sceneId:first,targetId:ally,kind:'npc',x:300,y:300,size:1,visible:true});
   const session=(await ok(gm,`${base}/encounter`)).current;await ok(gm,`${base}/encounter/pause`,{encounterId:session.id,version:session.version});await denied(player,`${base}/tactical/marks`,{sceneId:first,data:mark},409);
+  let afterPause=await ok(gm,`${base}/narrative`);await ok(gm,`${base}/narrative/mode`,{version:afterPause.state.version,mode:'narrative'});assert.equal((await ok(player,`${base}/narrative`)).state.mode,'narrative');
+  const paused=(await ok(gm,`${base}/encounter`)).current;await ok(gm,`${base}/encounter/end`,{encounterId:paused.id,version:paused.version});encounter=null;
+  afterPause=await ok(gm,`${base}/narrative`);await ok(gm,`${base}/narrative/mode`,{version:afterPause.state.version,mode:'tactical'});
+  const prepared=await ok(gm,`${base}/tactical`);await ok(gm,`${base}/tactical/fog`,{sceneId:first,version:prepared.scene.version,full:true});
+  await ok(gm,`${base}/tactical/marks`,{sceneId:first,data:{...mark,type:'reveal',width:100}});await denied(player,`${base}/tactical/marks`,{sceneId:first,data:mark},409);
+
  }finally{clearInterval(timer);if(c&&encounter){const r=await gm.call(`/campaigns/${c}/encounter`);if(r.status===200&&r.data.current)await gm.call(`/campaigns/${c}/encounter/end`,{encounterId:r.data.current.id,version:r.data.current.version});}}
 });

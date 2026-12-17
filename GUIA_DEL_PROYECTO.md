@@ -2,9 +2,9 @@
 
 ## Estado de la entrega
 
-**17 de diciembre de 2026 · 0.5.0 aplicada; el usuario confirmó resuelto el incidente
-por SQL 009 pendiente y reanudó las pruebas. La etapa 5 continúa en validación.
-Entrega 0.5.1 · Tablero despejado y chat integrado en la barra lateral derecha.
+**17 de diciembre de 2026 · 0.5.1 aplicada, con correcciones parciales confirmadas
+por el usuario. La etapa 5 sigue en pruebas.
+Entrega 0.5.2 · Paneles plegables, fichas, pincel de niebla y handouts preparados.
 Pendiente de compilación, pruebas y validación visual a cargo del usuario.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
@@ -25,11 +25,11 @@ Las instrucciones son para que tú las ejecutes. Las etapas anteriores conservan
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 5; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
-La versión 0.5.1 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.5.2 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.5.1 · Tablero despejado y chat lateral», al final.
-Se aplica sobre 0.5.0 con SQL 009 ya aplicado. No requiere SQL, cambios de buckets,
-variables ni dependencias. Las instrucciones anteriores corresponden al historial.**
+**Para aplicar esta entrega lee «0.5.2 · Sala despejada y herramientas por panel», al final.
+Se aplica sobre 0.5.1, con SQL 009 ya aplicado. No requiere SQL, cambios de buckets,
+variables ni dependencias. Deben actualizarse juntos cliente y servidor.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -3336,3 +3336,224 @@ de tu validación; esta entrega no declara cerrada la etapa 5.
 **Registro / commit sugerido:** 0.5.1 — Retirar HUD del personaje, recuperar dados
 flotantes y altura del mapa, conservar herramientas y PG bajo demanda, e integrar
 un icono fijo del chat con luz según su visibilidad real en la barra derecha.
+
+
+## 0.5.2 · Sala despejada y herramientas por panel
+
+**Base 0.5.1 aplicada con observaciones; fase 5 todavía en validación.** El usuario
+pidió retirar los controles permanentes del mapa, abrir los paneles a la izquierda
+de la barra derecha y poder cerrarlos individualmente. También aclaró el pincel de
+niebla y el acceso de jugadores a sus fichas y a criaturas aprobadas por el DM.
+Estos acuerdos sustituyen las distribuciones y la restricción anterior que solo
+permitía solicitar control de mascotas/familiares.
+
+### Distribución y cierre
+
+- Se entra con el chat y los paneles cerrados; los dados quedan abajo. El mapa no
+  tiene barra superior de formas, fila de botones ni estadísticas permanentes.
+- La barra de herramientas permanece a la derecha, fija y con scroll cuando falta
+  altura. El panel seleccionado se abre **a su izquierda**, sin desplazar la barra.
+- Cada panel se cierra con **×**, con otro clic en su icono o con **Escape**. Cerrar
+  un panel conserva los borradores; cambiar entre fondo y handout pregunta antes
+  de descartar un borrador incompatible. No hace falta minimizar toda la UI.
+- Accesos identificados: Sesión, Fichas, Colocar fichas, Fondos narrativos, Handouts,
+  Dibujo, Medición/cámara, Niebla, Escenas tácticas y Notas privadas, además de chat,
+  abrir/cerrar panel, minimizar y salir. El chat conserva su icono fijo y su luz
+  según la visibilidad real, también en móvil y en modo de solo chat.
+- Sesión reúne inicio/reconexión, reanudar, Narrativa/Táctico, Mi ficha y navegación.
+  Dibujo contiene lápiz y formas; Medición contiene regla/cámara; Niebla contiene
+  los controles de cobertura y el pincel. Ninguno aparece como barra flotante fija.
+  El pincel o forma seleccionados siguen utilizables sobre el mapa al cerrar su panel;
+  Colocar fichas vuelve al modo de seleccionar/desplazar.
+
+### Fichas del GM y de los jugadores
+
+**Fichas** muestra personajes incorporados y criaturas de la campaña. Desde allí
+se puede crear un personaje con el asistente de tres hojas y revisión final, o crear/
+solicitar un NPC aliado, enemigo, mascota o familiar. Se reutilizan el creador de
+personajes, el editor de NPC y las bibliotecas de retratos existentes.
+
+El personaje nuevo se guarda en la biblioteca personal de su creador. **Incorporar
+uno de mis personajes** permite enviar la solicitud a esta campaña. Se conserva la
+revisión del GM para incorporar personajes: no se incorpora silenciosamente una
+ficha personal ni se duplica una ficha ajena. Las incorporaciones se revisan desde
+la campaña mediante el acceso indicado en Fichas.
+
+Para el jugador, crear/solicitar un NPC genera una solicitud **pendiente**, sin
+capacidad para colocarla, manejarla ni consultar estadísticas privadas. El GM la
+aprueba o rechaza desde Fichas o Colocar fichas. Aprobar asigna el control al
+solicitante y permite consultar la ficha completa: la interfaz lo explica antes
+de la decisión. El GM también puede cambiar o revocar el controlador.
+
+La aprobación y asignación se comprueban en el servidor para **todos los tipos de
+NPC**, no solo mascotas/familiares. Un jugador no se asigna control a sí mismo ni
+maneja NPC ajenos por conocer su ID. El rechazo, la revocación o la salida de la
+campaña mantienen su efecto. Las fichas compartidas de otros personajes continúan
+mostrando únicamente lo permitido por los acuerdos anteriores.
+
+En **Colocar fichas**, el jugador agrega su personaje incorporado y sus NPC aprobados
+que tenga asignados. El GM puede agregar personajes y criaturas de la campaña.
+Seleccionar un token permite configurar lo autorizado y abrir los PG plegables.
+Los NPC privados deben hacerse visibles por el GM antes de revelar un token a los
+jugadores; asignar controlador no publica automáticamente un NPC privado existente.
+
+### Niebla con pincel
+
+1. Como GM, abre una escena táctica y entra en **Niebla**.
+2. Si quieres descubrir el mapa poco a poco, pulsa **Activar niebla / Cubrir todo**.
+   Confirma el reinicio de cobertura: los jugadores ven inicialmente el mapa tapado.
+3. Elige **Revelar niebla** y ajusta el **tamaño del pincel** en píxeles del mapa.
+   El círculo del cursor muestra el tamaño teniendo en cuenta el zoom.
+4. Cierra el panel si necesitas más espacio y arrastra sobre el mapa. Solo se
+   descubren las zonas pintadas. Un clic también pinta una marca circular pequeña
+   del tamaño del pincel; no obliga a hacer un arrastre largo.
+5. Para volver a tapar áreas, abre Niebla, elige **Cubrir niebla** y pinta.
+6. Deshacer en este panel retira el último trazo de niebla permitido. **Quitar toda
+   la niebla** revela el mapa completo después de confirmar; no equivale al pincel.
+
+Si el mapa empieza completamente visible, Revelar no tiene una cobertura que quitar:
+el panel lo indica y ofrece activarla. El GM ve la cobertura translúcida y los
+jugadores opaca. Las pinceladas se guardan en su escena y se recuperan al recargar.
+
+El GM puede preparar tokens, dibujos y niebla fuera de una sesión activa. Durante
+una sesión pausada, modificar el tablero activo en Táctico sigue bloqueado; hay que
+reanudarlo desde Sesión. Las escrituras de jugadores siguen requiriendo sesión
+activa y sus permisos correspondientes. Los PG y dados no se habilitan fuera de sesión.
+
+La niebla sigue siendo ocultación visual, como se acordó: no protege regiones del
+archivo frente a inspección del navegador. La imagen se descarga completa. Los NPC,
+tokens y estadísticas privados mantienen el filtrado del servidor.
+
+### Volver a Narrativa y preparar antes de jugar
+
+Se añade una operación específica para cambiar de modo sin sustituir mapa, cuadrícula,
+tokens, dibujos ni niebla. **Narrativa** ya no queda inutilizable cuando no hay sesión
+abierta; también permite salir visualmente de un tablero pausado. Abrir un mapa ya
+configurado fuera de sesión es navegación/preparación del GM, no inicia una sesión
+ni habilita dados o mensajes. Durante una sesión activa, el cambio lo dirige el GM
+y se sincroniza a los miembros. Publicar una escena táctica nueva mantiene su acción
+explícita Mostrar a la mesa y las condiciones de sesión anteriores.
+
+En **Sesión** aparece claramente si no hay sesión, si hay que entrar/reconectar o si
+está pausada. Allí se puede iniciar o reanudar. Se conserva el límite de tres sesiones
+abiertas. Ninguna preparación ni cambio de modo elude ese límite.
+
+### Handouts de imágenes y NPC
+
+1. Abre **Handouts**, incluso antes de iniciar sesión.
+2. Para un lugar, bestia o evento, deja el selector en handout libre, escribe título
+   y descripción, y abre Imágenes de esta campaña para elegir/subir una imagen.
+3. Para un NPC, selecciónalo en **Presentar un NPC de la campaña**. También puedes
+   pulsar **Preparar handout** en su tarjeta de Fichas. Se rellenan nombre,
+   descripción, clasificación y retrato; se conserva la tarjeta 16:9 y su paleta.
+4. Pulsa **Guardar handout**. Se guarda como preparación privada y reutilizable,
+   sin mostrarla todavía a los jugadores ni duplicar la imagen.
+5. Durante una sesión activa, pulsa **Presentar a los jugadores** en la tarjeta
+   guardada. Sin sesión, el panel ofrece iniciarla y explica el bloqueo. Si está
+   pausada, reanuda desde Sesión. Preparar y guardar sigue disponible antes de jugar.
+6. El jugador puede abrir/cerrar la presentación recibida; el GM puede retirarla o
+   mostrarla otra vez. El historial de handouts preparados se conserva.
+
+La lista de preparaciones ahora filtra en el servidor por fondo o handout antes de
+paginar. Así las primeras veinte ubicaciones ya no esconden handouts guardados más
+antiguos. Se conservan retratos personales autorizados en la previsualización y se
+mantiene separado el borrador de la presentación publicada. Editar no publica.
+
+### Aplicar sobre 0.5.1
+
+1. Extrae el ZIP incremental en la raíz del proyecto y reemplaza los archivos,
+   manteniendo sus carpetas. Se actualizan juntos cliente, servidor, modelos y pruebas.
+2. **No ejecutes SQL ni repitas 009.** Conserva buckets privados, límites y variables.
+   No se cambian tablas ni se eliminan imágenes, NPC, fichas o preparaciones existentes.
+3. Ejecuta tú desde la raíz:
+
+```text
+npm install --package-lock-only --ignore-scripts
+npm test
+npm run build
+```
+
+El primer comando alinea el lockfile con 0.5.2; no hay dependencias nuevas. Si falla
+algún comando, conserva el mensaje y no continúes con el despliegue. Para comprobar
+las operaciones de servidor, solo en una base/Storage **descartables** con 001–009:
+
+```text
+npm run test:narrative
+npm run test:tactical
+```
+
+No apuntes `.env.test` a producción. Las pruebas de integración conservan sus datos
+de prueba para inspección. Se ampliaron las comprobaciones de filtros, handouts
+preparados antes de sesión, presentación, permisos de modo, pinceles y solicitudes
+NPC. Las pruebas unitarias cubren también paneles, preparación del GM y control aprobado.
+**Todas están escritas para que las ejecutes tú; no fueron ejecutadas por el asistente.**
+
+4. Después de revisar localmente, prepara y publica el commit:
+
+```text
+git check-ignore .env
+git status
+git add GUIA_DEL_PROYECTO.md package.json package-lock.json src server shared tests
+git diff --cached --stat
+git diff --cached --name-only
+git commit -m "fix: Organizar paneles de sala y recuperar fichas niebla y handouts"
+git push origin main
+```
+
+Revisa que no se incluyan secretos, archivos `.env`, certificados, `node_modules` ni
+`dist`. El commit es sugerido; el asistente no hizo commit, push ni despliegue.
+
+5. Espera **Ready** del commit nuevo en Production y recarga con **Ctrl + Shift + R**.
+Cierra las pestañas antiguas. No basta con copiar solo el CSS: esta entrega incluye
+una ruta nueva de cambio de modo y coordinación entre sus componentes de interfaz.
+
+### Validación manual pendiente
+
+- Entrar como GM/jugador: mapa despejado, paneles/chat cerrados, dados abajo, sin
+  fila superior de formas ni botones permanentes. Barra derecha con todos sus iconos
+  accesibles por scroll y teclado. Panel siempre a la izquierda de la barra.
+- Abrir y cerrar cada panel con su icono, × y Escape; cambiar entre paneles sin
+  minimizar la UI. Conservar borradores de notas y handouts al cerrar/reabrir.
+- Dibujo: elegir forma, cerrar panel y dibujar. Medir metros y usar cámara sin que
+  haya un formulario fijo encima del mapa. Colocar fichas vuelve a seleccionar/desplazar.
+- Niebla con dos navegadores: cubrir todo, revelar con pincel estrecho y ancho,
+  dar un clic, cubrir de nuevo, cerrar panel mientras se pinta, cambiar zoom,
+  deshacer y recargar. El jugador solo ve las zonas reveladas. Verificar que un
+  jugador no pinta niebla ni llama esas operaciones con permiso ajeno.
+- Comprobar pausa del tablero activo y preparación del GM sin sesión. Cambiar a
+  Narrativa desde Táctico sin sesión y durante pausa; verificar que no borra el mapa.
+- Crear personaje desde Fichas, verlo en la biblioteca personal y solicitar su
+  incorporación. GM revisa; el jugador coloca únicamente su ficha incorporada.
+- Como jugador, solicitar mascota, familiar y otro NPC. Antes de aprobación no
+  colocar ni controlar ni leer estadísticas privadas; tras aprobar y asignar,
+  sí puede colocar/mover su token. Revocar control, rechazar y probar cuenta ajena.
+- Como GM, crear NPC aliado/enemigo/mascota/familiar y asignar/revocar control.
+  Conservar privacidad de NPC no visibles y de estadísticas no autorizadas.
+- Guardar handout de imagen sin sesión, recargar y recuperarlo. Repetir con NPC
+  existente y con retrato personal aprobado. No mostrar a jugadores hasta Presentar.
+  Iniciar sesión desde Handouts, presentar, retirar y reutilizar la misma preparación.
+- Tener más de veinte fondos y un handout antiguo: verificar filtro y paginación
+  independientes. Editar un borrador no cambia lo ya presentado.
+- Probar chat, dados, solo chat con UI minimizada, móvil ≤800 px, 1366×768, poca
+  altura, zoom de navegador al 200 %, foco visible y movimiento reducido.
+
+### Evidencia y límites
+
+Revisión estática con Ponytail, Make Interfaces Feel Better y Debugging and Error
+Recovery. Se revisaron los puntos de montaje de paneles, carga inicial, cierre,
+llamadores de herramientas, permisos, preparación/publicación y callbacks de fichas.
+La captura aportada mostraba Sin sesión abierta: varias acciones estaban bloqueadas
+por esa condición, además de los problemas de organización. Se conservan las reglas
+para publicar/dados/jugadores y se explican en la interfaz; el GM tiene preparación
+fuera de sesión y navegación de modo independiente.
+
+No se ejecutó Vulkan, npm, compilación, tests, consultas SQL, navegador ni despliegue.
+No se modificó el repositorio original: los archivos se prepararon aparte para el ZIP.
+Los comportamientos anteriores están implementados, pero requieren tus pruebas;
+no se declara cerrada ni validada la fase 5. La sincronización sigue siendo por
+consultas aproximadamente cada tres segundos, con confirmación del servidor.
+
+**Registro / commit sugerido:** 0.5.2 — Paneles cerrados al entrar, apertura a la
+izquierda de la barra derecha y cierre independiente; dibujo/medición/niebla en sus
+paneles; pincel de revelar/cubrir; fichas y creación desde sala; NPC de jugadores
+sujetos a aprobación/control del GM; navegación Narrativa/Táctico y handouts preparados.

@@ -78,7 +78,7 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=nul
     const info=group(identity,'npc-identity-fields');field(info,'char_name','Nombre del NPC');
     npcDescription=noteField(info,'Descripción para la presentación',4000);npcDescription.value=npc.description||'';
     const caption=element('label','Clasificación');npcType=element('select');for(const [key,item]of Object.entries(NPC_TYPES)){const option=element('option',item.label);option.value=key;npcType.append(option);}npcType.value=npc.classification||'ally';caption.append(npcType);info.append(caption);
-    const visibleLabel=element('label','Visible en el elenco de jugadores','check');npcVisible=element('input');npcVisible.type='checkbox';npcVisible.checked=Boolean(npc.visible);visibleLabel.prepend(npcVisible);info.append(visibleLabel,element('p',readOnly?'Ficha completa · acceso del GM o controlador autorizado.':'Crea un NPC narrativo ahora o continúa para añadir estadísticas opcionales. La ficha completa la consulta el GM; una mascota o familiar aprobado también admite a su controlador.','note'));
+    const visibleLabel=element('label','Visible en el elenco de jugadores','check');npcVisible=element('input');npcVisible.type='checkbox';npcVisible.checked=Boolean(npc.visible);visibleLabel.prepend(npcVisible);info.append(visibleLabel,element('p',readOnly?'Ficha completa · acceso del GM o controlador autorizado.':'Crea un NPC narrativo ahora o continúa para añadir estadísticas opcionales. La ficha completa la consulta el GM; un NPC aprobado también admite al controlador asignado por el GM.','note'));
   }
 
   // Hoja 1: cabecera, atributos/competencias a la izquierda, combate/equipo

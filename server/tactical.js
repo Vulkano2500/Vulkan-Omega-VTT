@@ -19,8 +19,8 @@ async function scene(db,c,actor,id){
 async function editable(db,c,actor,s){
  if(c.archived)throw new HttpError(409,'La campaña está archivada.');if(!s)throw missing();
  const ns=(await db.query('SELECT * FROM vulkan_game.narrative_state WHERE campaign_id=$1',[c.id])).rows[0];
- if(c.gm_id===actor.id&&(ns?.mode!=='tactical'||ns?.active_tactical_scene_id!==s.id))return;
- if(!await E.current(db,c.id))throw new HttpError(409,'Inicia una sesión antes de modificar el tablero activo.');await E.assertCampaignGameplay(db,c.id);
+ const live=await E.current(db,c.id);if(T.canPrepareScene(c.gm_id===actor.id,ns?.mode,ns?.active_tactical_scene_id,s.id,Boolean(live)))return;
+ if(!live)throw new HttpError(409,'Inicia una sesión antes de modificar el tablero activo.');await E.assertCampaignGameplay(db,c.id);
 }
 async function touch(db,id){return (await db.query('UPDATE vulkan_game.tactical_scenes SET version=version+1 WHERE id=$1 RETURNING version',[id])).rows[0].version;}
 async function targets(db,c,actor){

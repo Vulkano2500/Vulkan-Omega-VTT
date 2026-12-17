@@ -19,3 +19,7 @@ export function isRoomChatVisible({minimized=false,minimizedChat=false,chatHidde
  if(minimized)return minimizedChat;
  return !chatHidden&&(!compact||panelCollapsed);
 }
+
+export function roomPanelAction({current,requested,collapsed=false,minimized=false}){
+ return current===requested&&!collapsed&&!minimized?'close':'open';
+}

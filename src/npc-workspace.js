@@ -16,10 +16,10 @@ export function npcWorkspace({campaignId,api,isGm,writable,onError=()=>{},onDraf
  function cleanup(){wizard?.destroy();wizard=null;dialog?.remove();dialog=null;operation=null;busy=false;currentId=null;openedFull=false;onDraft(false);}
  function close(force=false){if(!force&&(busy||operation)){info.textContent='Resuelve primero la operación pendiente con Reintentar.';return;}if(!force&&changed&&!window.confirm('¿Descartar el NPC sin guardar? Los recortes subidos permanecen en la Galería.'))return;dialog?.close();cleanup();}
  let changed=false,info;
- async function open(id=null,edit=false){
+ async function open(id=null,edit=false,classification='ally'){
   if(disposed||dialog||loading)return;loading=true;
   try{
-   const item=id?await api(`/game/campaigns/${campaignId}/narrative/npcs/${id}`):{name:'',description:'',classification:'ally',visible:false,sheet:{}};
+   const item=id?await api(`/game/campaigns/${campaignId}/narrative/npcs/${id}`):{name:'',description:'',classification,visible:false,sheet:{}};
    if(disposed)return;const canEdit=isGm&&writable&&(!id||edit);
    dialog=el('dialog',undefined,'npc-dialog glass');dialog.setAttribute('aria-label',id?(canEdit?'Editar NPC':'Ficha del NPC'):'Agregar NPC');
    const header=el('header');header.append(el('h2',id?(canEdit?'Editar NPC':'Ficha del NPC'):'Agregar NPC'),button('Cerrar',()=>close()));dialog.append(header);
