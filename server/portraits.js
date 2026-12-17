@@ -1,38 +1,15 @@
 const express=require('express');
 const { randomUUID,createHash }=require('node:crypto');
-const { transaction }=require('./db');
-const { HttpError,digest }=require('./security');
+const { HttpError }=require('./security');
 const R=require('./game-rules');
 const { checkQuota,decodePortrait,PERSONAL,GLOBAL,MAX }=require('./portrait-rules');
 const router=express.Router();
 const missing=()=>new HttpError(404,'Retrato no disponible.');
-function locked(req,write,work) {
-  return transaction(async db=>{
-    await db.query(write?'SELECT pg_advisory_xact_lock(81642)':'SELECT pg_advisory_xact_lock_shared(81642)');
-    const valid=await db.query(`SELECT u.id FROM vulkan_auth.users u JOIN vulkan_auth.access_sessions s ON s.user_id=u.id
-      WHERE u.id=$1 AND u.active AND u.auth_version=$2 AND s.auth_version=u.auth_version AND s.sid_hash=$3
-      AND s.last_activity>clock_timestamp()-interval '2 hours' FOR SHARE OF u,s`,[req.user.id,req.user.auth_version,digest(req.sessionID)]);
-    if(!valid.rowCount) throw new HttpError(401,'Tu sesión terminó. Vuelve a entrar.');
-    return work(db);
-  });
-}
-async function storage(method,path,body,type) {
-  const url=new URL(process.env.SUPABASE_URL || 'https://invalid.invalid');
-  const key=process.env.SUPABASE_SECRET_KEY;
-  if(url.protocol!=='https:' || !url.hostname.endsWith('.supabase.co') || !key?.startsWith('sb_secret_')) throw new HttpError(503,'Configura SUPABASE_URL y SUPABASE_SECRET_KEY en el servidor.');
-  let response;
-  try {
-    response=await fetch(new URL(`/storage/v1/object/${path}`,url),{
-      method,headers:{apikey:key,...(type?{'Content-Type':type}:{}),...(method==='POST'?{'x-upsert':'true'}:{})},
-      ...(body===undefined?{}:{body}),signal:AbortSignal.timeout(8000),redirect:'error',
-    });
-  } catch { throw new HttpError(503,'Storage no respondió. Conserva el recorte y reintenta.'); }
-  if(!response.ok) { await response.body?.cancel(); throw new HttpError(503,'No se pudo acceder a Storage. Revisa el bucket privado y la clave del servidor.'); }
-  return response;
-}
+const {locked,storage,ensurePrivateBucket}=require('./media-storage');
 const pathOf=row=>`vulkan-portraits/${row.owner_id}/${row.id}.webp`;
 router.post('/upload',express.raw({type:'image/webp',limit:MAX}),async(req,res)=>{
   const operation=R.id(req.get('x-operation-id'));
+  await ensurePrivateBucket('vulkan-portraits');
   const buffer=await decodePortrait(req.body);
   const fingerprint=createHash('sha256').update(req.body).digest('hex');
   const reservation=await locked(req,true,async db=>{
@@ -43,7 +20,8 @@ router.post('/upload',express.raw({type:'image/webp',limit:MAX}),async(req,res)=
       if(!['reserved','ready'].includes(row.state)) throw new HttpError(409,'El retrato fue eliminado. Selecciona la imagen otra vez.');
       return row;
     }
-    const usage=(await db.query(`SELECT COALESCE(sum(bytes) FILTER(WHERE owner_id=$1),0) AS personal,COALESCE(sum(bytes),0) AS global
+    const usage=(await db.query(`SELECT COALESCE(sum(bytes) FILTER(WHERE owner_id=$1),0) AS personal,COALESCE(sum(bytes),0) +
+      (SELECT COALESCE(sum(bytes),0) FROM vulkan_game.campaign_images WHERE state<>'deleted') AS global
       FROM vulkan_game.portraits WHERE state<>'deleted'`,[req.user.id])).rows[0];
     checkQuota(usage.personal,usage.global,buffer.length);
     const id=randomUUID();
@@ -64,7 +42,7 @@ router.get('/',async(req,res)=>{
   const result=await locked(req,false,async db=>{
     const items=(await db.query(`SELECT p.id,p.bytes,p.state,EXISTS(SELECT 1 FROM vulkan_game.characters ch WHERE ch.portrait=p.id) AS in_use
       FROM vulkan_game.portraits p WHERE p.owner_id=$1 AND p.state<>'deleted' ORDER BY p.created_at DESC`,[req.user.id])).rows;
-    const total=(await db.query("SELECT COALESCE(sum(bytes),0) AS bytes FROM vulkan_game.portraits WHERE state<>'deleted'")).rows[0];
+    const total=(await db.query("SELECT COALESCE(sum(bytes),0)+(SELECT COALESCE(sum(bytes),0) FROM vulkan_game.campaign_images WHERE state<>'deleted') AS bytes FROM vulkan_game.portraits WHERE state<>'deleted'")).rows[0];
     return {items,personal:items.reduce((sum,row)=>sum+row.bytes,0),personalLimit:PERSONAL,global:Number(total.bytes),globalLimit:GLOBAL};
   });res.json(result);
 });

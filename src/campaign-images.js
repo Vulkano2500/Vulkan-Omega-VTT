@@ -1,0 +1,54 @@
+import {revealContent} from './loading.js';
+export const imageUrl=(campaignId,id)=>`/api/game/campaign-images/${campaignId}/${id}`;
+function el(tag,text,className){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;return node;}
+function button(text,handler){const node=el('button',text,'secondary');node.type='button';node.addEventListener('click',()=>handler(node));return node;}
+function animated(buffer){
+ const bytes=new Uint8Array(buffer),view=new DataView(buffer);const word=i=>String.fromCharCode(...bytes.slice(i,i+4));
+ if(word(0)==='RIFF'&&word(8)==='WEBP'){for(let i=12;i+8<=bytes.length;){if(['ANIM','ANMF'].includes(word(i)))return true;const size=view.getUint32(i+4,true);i+=8+size+(size%2);}}
+ if(bytes[0]===137&&word(1)==='PNG\r'){for(let i=8;i+12<=bytes.length;){if(word(i+4)==='acTL')return true;const size=view.getUint32(i);i+=12+size;}}
+ return false;
+}
+async function optimize(file){
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>16000000)throw new Error('Selecciona JPEG, PNG o WebP estático de hasta 16 MB para optimizar.');
+ if(animated(await file.arrayBuffer()))throw new Error('Las imágenes animadas no están permitidas.');
+ const bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});
+ try{
+  if(bitmap.width>8192||bitmap.height>8192)throw new Error('El original no puede superar 8192 píxeles por lado.');
+  const scale=Math.min(1,2560/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+  for(const quality of [.88,.72,.60]){const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality));if(blob?.type==='image/webp'&&blob.size<=4000000)return blob;}
+  throw new Error('No se pudo optimizar la imagen a 4 MB. Reduce sus dimensiones.');
+ }finally{bitmap.close();}
+}
+export function campaignImages(parent,{campaignId,api,onSelect,onError=()=>{},onCover,writable=true}){
+ let disposed=false,busy=false,pending=null;const root=el('section',undefined,'campaign-image-library');parent.append(root);
+ const status=el('p','Imágenes privadas de campaña.','note');status.setAttribute('role','status');root.append(status);
+ const upload=el('div',undefined,'campaign-image-drop');const file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.hidden=true;
+ const choose=button('Subir imagen',()=>file.click());choose.disabled=!writable;upload.append(choose,el('span','o arrástrala aquí · máximo final 4 MB'),file);root.append(upload);
+ const retry=button('Reintentar la misma carga',()=>void send());retry.hidden=true;root.append(retry);
+ const discard=button('Descartar reintento',()=>{if(busy)return;pending=null;retry.hidden=true;discard.hidden=true;status.textContent='Reintento descartado. Revisa la lista para reutilizar o eliminar cualquier carga ya reservada.';});discard.hidden=true;root.append(discard);
+ const list=el('div',undefined,'campaign-image-grid');root.append(list);
+ async function failure(error){if(disposed)return;status.textContent=error.message;await onError(error);}
+ async function refresh(){try{const data=await api(`/game/campaign-images/${campaignId}`);if(disposed)return;
+  list.replaceChildren();status.textContent=`${(data.bytes/1000000).toFixed(2)} / 200 MB · global ${(data.global/1000000).toFixed(2)} / 800 MB${data.bytes/data.limit>=.8||data.global/data.globalLimit>=.8?' · Cuota próxima a llenarse':''}`;
+  for(const item of data.items){const card=el('article',undefined,'campaign-image-item');list.append(card);
+   if(item.state==='ready'){const image=el('img');image.src=imageUrl(campaignId,item.id);image.alt='Imagen de campaña';image.loading='lazy';card.append(image);}
+   card.append(el('small',`${(item.bytes/1000).toFixed(0)} KB · ${item.state==='ready'?'Disponible':'Carga pendiente'}`));
+   if(item.state==='ready'&&onSelect)card.append(button('Seleccionar',()=>onSelect(item.id)));
+   if(onCover&&item.state==='ready'&&writable)card.append(button('Usar como portada',trigger=>onCover(item.id,trigger)));
+   if(item.references.length)card.append(el('small',`En uso: ${item.references.join(', ')}`));
+   else if(writable)card.append(button('Eliminar',async trigger=>{if(busy||!window.confirm(`¿Eliminar definitivamente ${(item.bytes/1000).toFixed(0)} KB? No hay papelera.`))return;busy=true;trigger.disabled=true;
+    try{await api(`/game/campaign-images/${campaignId}/${item.id}/delete`,{},crypto.randomUUID());await refresh();}catch(error){await failure(error);}finally{busy=false;trigger.disabled=false;}
+   }));
+  }revealContent(list);
+ }catch(error){await failure(error);}}
+ async function send(){if(!pending||busy||disposed)return;busy=true;choose.disabled=true;retry.disabled=true;status.textContent='Subiendo imagen optimizada…';
+  try{const result=await api(`/game/campaign-images/${campaignId}/upload`,pending.blob,pending.id);if(disposed)return;pending=null;retry.hidden=true;discard.hidden=true;onSelect?.(result.id);await refresh();}
+  catch(error){retry.hidden=false;discard.hidden=false;await failure(error);}finally{busy=false;choose.disabled=!writable;retry.disabled=false;}
+ }
+ async function select(source){if(!source||busy||!writable)return;if(pending){status.textContent='Resuelve primero la carga pendiente con Reintentar; también puedes eliminar su reserva desde la lista.';return;}busy=true;choose.disabled=true;status.textContent='Optimizando imagen…';
+  try{const blob=await optimize(source);if(disposed)return;pending={blob,id:crypto.randomUUID()};}catch(error){await failure(error);}finally{busy=false;choose.disabled=!writable;file.value='';}
+  if(pending)await send();
+ }
+ file.addEventListener('change',()=>void select(file.files[0]));upload.addEventListener('dragover',event=>event.preventDefault());upload.addEventListener('drop',event=>{event.preventDefault();void select(event.dataTransfer.files[0]);});
+ const update=button('Actualizar imágenes',()=>void refresh());root.append(update);void refresh();return {refresh,destroy(){disposed=true;pending=null;}};
+}

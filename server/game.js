@@ -103,7 +103,7 @@ route('get', '/access', async (db, actor, req) => {
   return result;
 });
 route('get', '/home', async (db, actor) => {
-  const campaigns = await db.query(`SELECT c.id,c.name,c.description,c.archived,c.version,(c.gm_id=$1) AS is_gm FROM vulkan_game.campaigns c
+  const campaigns = await db.query(`SELECT c.id,c.name,c.description,c.cover_image_id,c.archived,c.version,(c.gm_id=$1) AS is_gm FROM vulkan_game.campaigns c
     JOIN vulkan_game.members m ON m.campaign_id=c.id WHERE m.user_id=$1 ORDER BY c.created_at DESC`, [actor.id]);
   const invitations = await db.query(`SELECT i.id,c.name,c.description,u.username AS gm,i.expires_at,c.archived FROM vulkan_game.invitations i
     JOIN vulkan_game.campaigns c ON c.id=i.campaign_id JOIN vulkan_auth.users u ON u.id=c.gm_id
@@ -138,7 +138,7 @@ route('get', '/campaigns/:id', async (db, actor, req) => {
   const invitations = gm ? await db.query(`SELECT i.id,u.username,i.expires_at,i.state,(i.expires_at<=clock_timestamp()) AS expired FROM vulkan_game.invitations i
     JOIN vulkan_auth.users u ON u.id=i.user_id WHERE campaign_id=$1 ORDER BY i.created_at DESC LIMIT 100`, [c.id]) : { rows: [] };
   return { campaign: { id: c.id, name: c.name, description: c.description, archived: c.archived, version: c.version,
-    gmId: c.gm_id, isGm: gm, pendingGmId: c.pending_gm_id }, members: members.rows, roster: roster.rows,
+    coverImageId:c.cover_image_id, gmId: c.gm_id, isGm: gm, pendingGmId: c.pending_gm_id }, members: members.rows, roster: roster.rows,
   shared: shared.rows.map(R.sharedView), requests: requests.rows, invitations: invitations.rows };
 });
 route('post', '/campaigns/:id/update', async (db, actor, req) => {
@@ -386,4 +386,6 @@ route('post', '/requests/:id/resolve', async (db, actor, req) => {
 });
 
 E.install({route,campaign});
+router.use('/campaign-images',require('./campaign-images').createRouter({campaign}));
+require('./narrative').install({router,route,campaign});
 module.exports = { router };

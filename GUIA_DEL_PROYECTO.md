@@ -2,8 +2,8 @@
 
 ## Estado de la entrega
 
-**15 de diciembre de 2026 · Interfaz 0.3.1 confirmada por el usuario.
-Corrección 0.3.2 «Consulta de sesión en Vercel», pendiente de validación en producción.**
+**15 de diciembre de 2026 · Versión 0.3.2 validada por el usuario en Vercel.
+Entrega 0.4.0 · Etapa 4: sala narrativa, imágenes, chat, dados y portadas. Pendiente de tus pruebas.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -19,13 +19,13 @@ con demasiado desplazamiento. La distribución 0.2.3 recibió su aprobación vis
 los controles de 0.2.4 fueron después validados por el usuario, que confirmó que todo funciona.
 El asistente solo leyó fuentes, editó archivos y preparó el ZIP: no instaló paquetes,
 compiló, ejecutó pruebas, aplicó SQL ni modificó GitHub, Vercel o Supabase.
-Las instrucciones son para que tú las ejecutes. Ahora se entrega la etapa 3 para validación.
+Las instrucciones son para que tú las ejecutes. La etapa 3 queda validada por tu confirmación; ahora se entrega la etapa 4 para tus pruebas.
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
-Esta guía conserva el adelanto del retrato de 0.2.4 y documenta ahora la etapa 3; este ZIP no vuelve a incluir esos seis documentos.
-La versión 0.3.2 identifica el código; no reemplaza la versión documental 2.3.
+Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 4; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
+La versión 0.4.0 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para esta entrega lee «0.3.2: consulta de sesión en Vercel», al final. No ejecutes SQL ni cambies variables. Se conserva toda la interfaz 0.3.1.**
+**Para aplicar esta entrega lee «0.4.0 · Sala narrativa, imágenes, chat, dados y portadas», al final. Requiere SQL 005 y un bucket privado nuevo; no requiere variables nuevas. Las secciones anteriores conservan el historial.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -1553,8 +1553,272 @@ git push origin main
 - Se añadieron pruebas de consultas locales, path de Vercel como cadena/lista, cursor,
   comprobación de acceso, rutas ajenas y campos desconocidos. No ejecutadas.
 - Sin instalación, compilación, ejecución del proyecto, navegador, SQL, commit, push
-  o despliegue por el asistente. La confirmación definitiva queda a cargo del usuario
-  en Vercel. Si persiste, será necesario comprobar en Network la URL y respuesta de
-  la consulta fallida, sin compartir cookies, contraseñas ni claves.
+  o despliegue por el asistente. Posteriormente el usuario confirmó el funcionamiento correcto
+  en Vercel; queda registrado como validación del usuario en la entrega siguiente.
 - Referencias consultadas: [reescrituras de Vercel](https://vercel.com/docs/routing/rewrites)
   y [tratamiento de query en el adaptador Node de Vercel](https://github.com/vercel/vercel/blob/main/packages/node/src/serverless-functions/helpers.ts).
+
+
+## 0.3.2 validada · cierre de etapa 3
+
+El usuario confirmó que la sesión ya funciona correctamente en Vercel y que la barra
+carmesí y la carga progresiva funcionan bien. Se registra **0.3.2 validada por el
+usuario**, conservando el cierre previo de 0.2.4. El asistente no ejecutó esas pruebas.
+La interfaz se desarrolla junto a cada función: se conservan navegación superior,
+menú de cuenta, distribución de escritorio, creador de tres hojas con revisión final,
+atributos con modificadores, ataques ampliables, retrato recortable y estética de fuego.
+
+## 0.4.0 · Sala narrativa, imágenes, chat, dados y portadas
+
+### Alcance de esta entrega
+
+- Sala narrativa accesible desde la campaña y después de Iniciar/Entrar en una sesión.
+  El chat queda a la izquierda, sobre paneles oscuros semitransparentes; la escena ocupa
+  el espacio central. La barra carmesí y la carga progresiva anteriores se conservan.
+- Fondo de ubicación con título y descripción, y presentación independiente de lugares
+  o PNJ con imagen, título y descripción. Una presentación no sustituye el fondo.
+- Preparación privada del GM: guardar, editar, mostrar explícitamente y reutilizar
+  escenas y presentaciones. Editar una preparación no altera lo que ya está publicado:
+  se guarda una copia de sus campos al pulsar Mostrar.
+- Galería privada de imágenes por campaña, optimización, cuotas y eliminación manual
+  con protección de archivos en uso. No se incorporan documentos, audio, vídeo ni
+  reproductor multimedia; la música continúa en Discord.
+- Chat persistente y tiradas confirmadas en un mismo historial, con autor real,
+  personaje propio opcional, fecha y número de sesión. Se conservan al finalizarla.
+- Tarjetas de campaña anchas: texto y botón a la izquierda; portada en el 50 % derecho,
+  desvanecida hacia el centro. Sin portada, el contenido dispone de todo el ancho.
+
+### Aplicación sobre 0.3.2: orden obligatorio
+
+1. Conserva tu copia manual de los archivos y datos actuales. Extrae el ZIP en la raíz
+   donde está package.json, reemplazando los archivos incluidos y respetando carpetas.
+   Es una entrega incremental: requiere el proyecto 0.3.2 completo. No contiene .env,
+   node_modules, dist, credenciales ni un package-lock.json generado por el asistente.
+2. En Supabase, abre SQL Editor y ejecuta **sql/005_narracion.sql completo una sola vez**.
+   Requiere las migraciones 001–004 ya aplicadas. No repitas 004 ni crees tablas a mano.
+   La migración añade imágenes, preparaciones, estado narrativo, chat, escritura y
+   portada; no borra personajes, campañas, sesiones ni retratos existentes.
+3. Si el editor ofrece «Run without RLS» o «Run and enable RLS», elige **Run without RLS**
+   para ejecutar el script original. El propio SQL activa RLS y crea las políticas
+   server_only para vulkan_app; revoca acceso a PUBLIC, anon y authenticated.
+   Este paso no significa desactivar la protección: no cambies las políticas del script.
+4. En Storage crea exactamente el bucket **vulkan-campaign-images**:
+
+   | Ajuste | Valor |
+   |---|---|
+   | Public bucket | Desactivado: privado |
+   | Límite de archivo | 4 MB; 4 000 000 bytes si admite bytes |
+   | MIME permitido | image/webp |
+   | Versionado, si está disponible | Desactivado |
+
+   No añadas políticas de lectura/escritura pública ni para anon/authenticated. El
+   servidor utiliza la clave secreta. Conserva **vulkan-portraits** privado con su
+   configuración anterior; el servidor comprueba que ambos buckets sean privados al subir.
+5. **No hay variables nuevas ni dependencias nuevas.** Se reutilizan SUPABASE_URL,
+   SUPABASE_SECRET_KEY, DATABASE_URL, DATABASE_CA, SESSION_SECRET, APP_ORIGIN y la
+   configuración de producción existentes. No cambies APP_ORIGIN ni añadas prefijos
+   VITE_ o NEXT_PUBLIC_ a secretos. Mantén NODE_ENV=production en Vercel.
+6. En tu terminal, desde la raíz del proyecto, ejecuta tú:
+
+```text
+npm install --package-lock-only --ignore-scripts
+npm test
+npm run build
+```
+
+   Actualiza el lockfile a 0.4.0 sin añadir dependencias. Si una comprobación falla,
+   conserva el mensaje y resuélvelo antes del despliegue. Reinicia tu servidor local y
+   Vite para recoger los nuevos archivos. No se ha ejecutado ningún comando npm aquí.
+7. Haz las comprobaciones manuales de esta sección. Después registra los archivos y
+   sube a la rama conectada a Production. Supabase debe estar preparado **antes** de
+   que el nuevo código atienda peticiones: los retratos también consultan la cuota global
+   de la nueva tabla. No es una actualización exclusivamente visual.
+
+### Usar portadas, fondos y presentaciones
+
+En la campaña, el GM abre **Portada e imágenes de campaña**, sube o arrastra una imagen
+seleccionada y pulsa **Usar como portada**. Quitar portada solo rompe ese vínculo;
+no elimina el archivo. Una misma imagen puede usarse como portada y en una preparación
+sin ocupar espacio otra vez. La portada es visible para los miembros de esa campaña.
+
+En **Abrir sala narrativa**, el GM abre **Preparación privada del GM**, elige Fondo /
+ubicación o Presentación, rellena título y descripción y selecciona una imagen desde
+Imágenes de esta campaña. También puede guardar texto sin imagen. **Guardar preparación**
+solo guarda un borrador privado. En el historial, **Mostrar** lo publica para los miembros.
+Los jugadores no pueden consultar borradores ni sus imágenes mediante sus identificadores.
+La preparación y el historial privado pasan al nuevo GM si se transfiere la campaña.
+
+**Cerrar presentación** la oculta solo para quien pulsa ese botón. **Retirar presentación
+visible** la retira para todos. Mostrar de nuevo una presentación guardada vuelve a
+abrirla; no duplica su imagen. Usar fondo de Vulkan retira el fondo publicado actual.
+Para eliminar una preparación activa, primero retírala de la escena/presentación.
+
+### Chat y dados
+
+Selecciona **Toda la campaña**, **Privado al GM** o **Solo yo**. El privado al GM queda
+vinculado al GM que lo recibe en ese momento: otro GM futuro no hereda ese mensaje.
+El administrador técnico no tiene acceso especial a los privados ni a campañas ajenas.
+El nombre del personaje es opcional y solo puede corresponder a una ficha propia
+incorporada a esa campaña; el usuario real aparece siempre.
+
+El texto admite negrita, cursiva, subrayado, tachado, spoilers, títulos, subtexto,
+listas sencillas, citas, enlaces HTTP/HTTPS y código. Es un subconjunto inspirado en
+Discord, sin interpretar HTML ni cargar imágenes incrustadas, adjuntos o previsualizaciones.
+El propietario puede editar/eliminar sus textos; el GM puede eliminar los textos que
+puede consultar, pero no editar los de otros ni ver los privados «Solo yo».
+La eliminación deja una marca; no se mantiene una papelera.
+
+Usa el formulario de dados o escribe `/roll 1d20+3` (también `/r 1d20+3`). Ejemplos:
+`2d6+4`, `2d20kh1` para ventaja y `2d20kl1` para desventaja. El servidor genera cada dado
+con crypto.randomInt y devuelve fórmula, desglose y total: no acepta un total enviado
+por el cliente ni ejecuta fórmulas como código. Límites: 160 caracteres, 100 dados,
+20 términos, caras de 2 a 1000 y modificador entero de hasta 100000 por término.
+Las tiradas son inmutables, incluso por el GM; una corrección requiere otra tirada.
+No hay aplicación automática de daño ni dados 3D en esta entrega.
+
+**Mi ficha** abre una consulta rápida de retrato, PG, armadura, recursos y equipo,
+con pruebas de las seis características y acceso a la ficha completa existente.
+Enviar y tirar desde la sala requiere conexión confirmada a la sesión en la interfaz.
+En pausa se permite texto y consulta de ficha/notas; se bloquean tiradas y publicación.
+El GM puede preparar borradores durante la pausa y antes de iniciar una sesión.
+Sin sesión abierta permanece el historial; para enviar actividad nueva hay que iniciar
+otra. Editar o eliminar textos anteriores sigue sujeto a permisos y versiones.
+Una campaña archivada solo permite consulta.
+
+### Imágenes, cuotas y fallos de conexión
+
+Solo JPEG, PNG y WebP estáticos como originales: máximo 16 MB y 8192 píxeles por lado.
+El navegador optimiza a WebP de hasta **4 MB y 2560 píxeles en su lado mayor**, conservando
+proporción y transparencia. El servidor vuelve a validar y codificar la imagen; no
+confía en la extensión. No se almacenan originales ni imágenes base64 dentro de fichas.
+El recorte cuadrado de retratos de 0.2.4 continúa igual; las escenas no se fuerzan a cuadrado.
+
+Las cuotas son decimales: **200 MB por campaña, 20 MB de retratos por usuario y 800 MB
+globales**, incluyendo ambos tipos de imagen y las reservas pendientes. La galería avisa
+al alcanzar el 80 %. No equivale a una garantía sobre todas las cuotas gratuitas del proveedor.
+Una carga o borrado sin confirmar sigue contando: reintentar la misma operación no duplica
+el archivo. Si descartas el reintento local, actualiza la galería para revisar cualquier
+reserva antes de iniciar otra carga. No se liberan bytes solo porque haya un error de red.
+
+No se puede borrar una imagen usada como portada, en una preparación guardada o en el
+fondo/presentación publicados. Retira esos vínculos primero; editar el borrador no retira
+la copia publicada. La eliminación es definitiva y manual, sin papelera. Los mapas
+propios del tablero táctico y sus límites específicos corresponden a la etapa 5.
+
+Los archivos se entregan a través de rutas autenticadas sin caché pública. Cambiar un
+bucket a público desde Supabase invalidaría esa protección; mantenlo privado.
+Las respuestas perdidas de texto, dados y publicación se reintentan con el mismo ID;
+se conservan los borradores mientras espera la confirmación, sin generar tiradas duplicadas.
+
+### Sincronización y límites técnicos pendientes
+
+Esta entrega usa **consultas HTTPS cada 3 segundos mientras la pestaña está visible**,
+con autorización actualizada y deltas del chat. La actividad automática no renueva las
+2 horas de inactividad de autenticación. No se retransmite el estado de escenas sin
+cambios ni se sustituye su imagen en cada consulta. El indicador de escritura dura hasta
+8 segundos, solo envía una señal y su audiencia; nunca envía el borrador escrito.
+
+La propagación habitual depende de la siguiente consulta (hasta unos 3 segundos más red).
+**No se declara cumplido el objetivo original de latencia p95 inferior a 500 ms.** Validar
+Supabase Realtime u otra sincronización, ese objetivo y la capacidad con 30 participantes
+sigue pendiente. No se añadieron JWT públicos o WebSockets para aparentar ese cumplimiento.
+Las consultas periódicas consumen peticiones y transferencia en los planes gratuitos;
+las cuotas reales y el comportamiento con varias pestañas deben medirse antes de ampliar uso.
+
+Las rutas narrativas tienen un presupuesto de 1200 peticiones/minuto por IP para las
+consultas compartidas; otras rutas conservan 180 y el inicio de sesión sus límites previos.
+Enviar actividad tiene además un límite de 20 entradas por autor en 10 segundos. Esto
+no demuestra capacidad para 30 personas bajo una misma IP: presencia y otras rutas aún
+necesitan esa prueba. La integración operativa, rendimiento, accesibilidad visual y
+consumo gratuito quedan pendientes de tus comprobaciones. El tablero táctico, tokens,
+protección por regiones y demás funciones posteriores no forman parte de 0.4.0.
+
+### Pruebas que debes realizar
+
+1. **Continuidad:** entrar, recargar, salir y volver a entrar; campañas, fichas de tres
+   hojas, ataques ampliables y retratos anteriores sin pérdida. Iniciar, entrar, pausar,
+   reanudar y finalizar; máximo tres campañas abiertas, sin limitar personas a tres.
+2. **Portada:** subir, aplicar y quitar; revisar tarjeta a 1366 px, pantalla ancha, móvil
+   y zoom. La mitad derecha muestra el desvanecido y el texto queda legible a la izquierda.
+3. **Privacidad:** con GM, jugador y otro usuario, comprobar portada para miembros,
+   preparación privada, URL de imagen no publicada inaccesible al jugador y revocación
+   al quitarle membresía. Administrador fuera de campaña sin acceso implícito.
+4. **Escenas:** guardar sin mostrar, publicar, editar borrador sin modificar publicación,
+   mostrar sus cambios, cerrar localmente, retirar para todos y volver a mostrar la misma
+   presentación. Recargar conserva estado e historial. No se duplican archivos al reutilizar.
+5. **Chat:** formato, HTML como texto, enlaces seguros, spoilers, indicador de escritura,
+   consulta de mensajes anteriores y edición/eliminación propias. Audiencias públicas,
+   GM y Solo yo; un GM nuevo no hereda privados dirigidos al anterior.
+6. **Dados:** fórmula y desglose, ventaja/desventaja, dos usuarios recibiendo el mismo
+   resultado, rechazo de fórmulas inválidas y de edición/borrado de tiradas. Prueba también
+   desde Mi ficha; no debe modificar PG automáticamente.
+7. **Pausa/permisos:** texto permitido, dados y Mostrar bloqueados; preparar borradores
+   permitido. Archivo de campaña, cambio de GM y expulsión deben bloquear escrituras y
+   retirar preparaciones privadas de quien perdió permiso al actualizarse el estado.
+8. **Conexión:** respuesta perdida, reintento sin duplicar y conservación del borrador;
+   desconexión del GM, pausa por ausencia y reanudación manual. Consultas de fondo sin
+   parpadeos ni barra de carga permanente; navegación explícita sí muestra progreso.
+9. **Imágenes/cuotas:** proporción, transparencia, rechazo de animaciones/archivos falsos,
+   protección de imágenes usadas, borrado sin uso y reserva pendiente visible. Retratos
+   e imágenes de campaña cuentan juntos en la cuota global. No llenes producción para probar.
+10. **Vencimiento:** las consultas de sala y presencia no deben sostener la autenticación
+    sin interacción real; se conserva aviso a los cinco minutos previos a las dos horas.
+
+Se añaden pruebas unitarias de dados, formato seguro y reglas de medios, junto a la
+comprobación del octavo archivo CSS. No han sido ejecutadas por el asistente.
+
+Para integración se añade `npm run test:narrative`. Igual que las suites existentes,
+**solo se ejecuta contra servidor local y base/Storage descartables**, nunca contra tu
+producción. Configura .env.test según las instrucciones anteriores, con todas las
+migraciones 001–005, ambos buckets privados y claves del proyecto descartable. El servidor
+que atiende la prueba debe usar esa misma configuración (no tu .env de producción).
+Se requieren APP_ORIGIN con host 127.0.0.1, VULKAN_TEST_ISOLATED=YES y TEST_GM_USER /
+TEST_GM_PASSWORD, TEST_PLAYER_USER / TEST_PLAYER_PASSWORD, TEST_ADMIN_USER /
+TEST_ADMIN_PASSWORD; tres cuentas distintas. El administrador tiene rol técnico admin.
+Comienza sin sesiones abiertas en esa instalación descartable. Ejecuta las suites
+secuencialmente, nunca en paralelo:
+
+```text
+npm run test:integration
+npm run test:game
+npm run test:encounters
+npm run test:narrative
+```
+
+La nueva suite crea campañas, imágenes, sesión y mensajes, comprueba aislamiento,
+cuotas, copias publicadas, inmutabilidad, pausa, revocación y cambio de GM. Finaliza
+su sesión y elimina solo su reserva simulada de cuota al terminar; conserva campañas,
+mensajes y dos imágenes para inspección en el proyecto descartable. No limpia producción.
+
+### GitHub, Vercel y registro de entrega
+
+Después de las comprobaciones, desde la raíz del proyecto:
+
+```text
+git check-ignore .env
+git add GUIA_DEL_PROYECTO.md package.json package-lock.json server/app.js server/game.js server/portraits.js server/media-storage.js server/media-rules.js server/campaign-images.js server/narrative.js server/dice.js sql/005_narracion.sql src/access.js src/game.js src/encounters-ui.js src/campaign-images.js src/narrative-room.js src/chat-format.js src/styles/narrative.css shared/chat-format.mjs tests/style-assets.test.js tests/dice.test.js tests/media.test.js tests/chat-format.test.js tests/narrative.integration.js
+git diff --cached --stat
+git commit -m "feat: Sala narrativa con imagenes chat dados y portadas"
+git push origin main
+```
+
+No uses git add . si tienes archivos privados sin ignorar. Este es un mensaje de commit
+sugerido, no un commit creado ni un hash inventado. La entrega se registra como:
+**0.4.0 — Sala narrativa con imágenes, chat, dados y portadas; pendiente de validación.**
+
+Si Production está conectada a esa rama, el push dispara el despliegue. Espera Ready,
+abre la dirección gratuita estable, recarga y repite las comprobaciones principales
+con dos cuentas. No hace falta otro dominio ni cambiar variables. Que Vercel compile
+no sustituye la aplicación de 005 ni la creación del bucket. Si necesitas volver a
+0.3.2, puedes restaurar ese despliegue: deja la migración aditiva y el bucket intactos;
+los datos nuevos quedarán guardados, aunque 0.3.2 no los mostrará. No ejecutes un SQL
+inverso que borre el historial. Hasta validar 0.4.0 no se cierra la etapa 4.
+
+El asistente realizó lectura y revisión estática, escribió fuentes, migración, pruebas
+y documentación, y empaquetó la entrega. **No instaló dependencias, ejecutó el proyecto,
+compiló, ejecutó pruebas, aplicó SQL, cambió servicios, creó commits ni desplegó.**
+
+Referencias técnicas de la implementación:
+[acceso privado a Storage](https://supabase.com/docs/guides/storage/security/access-control),
+[metadatos y validación de imágenes con Sharp](https://sharp.pixelplumbing.com/api-input/),
+[generación aleatoria de enteros de Node](https://nodejs.org/docs/latest-v24.x/api/crypto.html#cryptorandomintmin-max-callback).

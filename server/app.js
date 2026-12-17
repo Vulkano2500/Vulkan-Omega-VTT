@@ -30,7 +30,8 @@ app.use('/api', (req, res, next) => {
   next();
 });
 app.use('/api', async (req, res, next) => {
-  await limit(`api:${req.ip}`, 180, 60, secret);
+  const narrative=/^\/game\/campaigns\/[a-f0-9-]{36}\/narrative(?:\/|$)/i.test(req.path);
+  await limit(`${narrative?'narrative':'api'}:${req.ip}`,narrative?1200:180,60,secret);
   next();
 });
 app.use('/api', express.json({ limit: '192kb', strict: true }));
@@ -66,7 +67,7 @@ passport.deserializeUser(async (identity, done) => {
 app.use('/api', passport.initialize(), passport.session());
 app.use('/api', (req, res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
-  const portraitUpload=req.method==='POST' && req.path==='/game/portraits/upload' && req.is('image/webp');
+  const portraitUpload=req.method==='POST' && (req.path==='/game/portraits/upload' || /^\/game\/campaign-images\/[a-f0-9-]{36}\/upload$/i.test(req.path)) && req.is('image/webp');
   if (req.get('origin') !== origin || (!req.is('application/json') && !portraitUpload) || !equal(req.get('x-csrf-token'), req.session.csrf)) {
     throw new HttpError(403, 'La solicitud no es válida. Actualiza la página e inténtalo de nuevo.');
   }

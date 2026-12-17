@@ -8,7 +8,7 @@ function button(text,action,className='secondary') {
 export const encounterState=encounter=>!encounter?'Sin sesión abierta':encounter.state==='paused'?'En pausa':'En curso';
 const pauseReason={manual:'Pausa del GM',absence:'El GM perdió todas sus conexiones',gm_changed:'Cambió la dirección de la campaña'};
 const date=value=>new Intl.DateTimeFormat('es',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
-export function encounterPanel(parent,{campaign,participantCount,api,mutate,connection,onError,reload}) {
+export function encounterPanel(parent,{campaign,participantCount,api,mutate,connection,onError,reload,onEnter=()=>{}}) {
   let data=null,disposed=false,refreshing=false,before=null;let historyLoaded=false,historyLoading=false,joining=false;
   const box=node('section',undefined,'encounter-panel glass');box.setAttribute('aria-busy','true');parent.append(box);
   const header=node('div',undefined,'encounter-heading');const identity=node('div');identity.append(node('p','EL FUEGO NOS REÚNE','eyebrow'),node('h3','Sesión de campaña'));
@@ -20,13 +20,14 @@ export function encounterPanel(parent,{campaign,participantCount,api,mutate,conn
   const form=node('form',undefined,'encounter-start');const label=node('label','Título opcional');const input=node('input');input.type='text';input.maxLength=100;input.placeholder='Una nueva historia';label.append(input);
   const start=node('button','Iniciar sesión','primary');start.type='submit';form.append(label,start);box.append(form);
   form.addEventListener('submit',event=>{event.preventDefault();void mutate(`/campaigns/${campaign.id}/encounter/start`,{title:input.value,connectionId:connection.connectionId},async result=>{
-    await connection.join(campaign.id,result.encounterId,campaign.name);await reload();
+    await connection.join(campaign.id,result.encounterId,campaign.name);if(connection.isJoined())onEnter();else await reload();
   },start);});
   const actions=node('div',undefined,'encounter-actions');box.append(actions);
   const enter=button('Entrar a la sesión',async()=>{
     if(!data?.current || joining)return;joining=true;enter.disabled=true;enter.textContent='Entrando…';enter.setAttribute('aria-busy','true');note.textContent='Conectando con la sesión…';
     try {
       const connected=await connection.join(campaign.id,data.current.id,campaign.name);if(disposed)return;
+      if(connected){onEnter();return;}
       note.textContent=connected?(data.current?.state==='paused'?'Conectado. La sesión continúa en pausa.':'Conectado a la sesión.'):'No se pudo confirmar la conexión. Puedes reintentar.';
     }finally{joining=false;enter.disabled=false;enter.removeAttribute('aria-busy');if(!disposed&&data){update(data);if(data.current&&!connection.isJoined())note.textContent='No se pudo confirmar la conexión. Puedes reintentar.';}}
   },'primary');
