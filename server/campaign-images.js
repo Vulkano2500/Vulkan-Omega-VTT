@@ -4,12 +4,7 @@ const {MAX,CAMPAIGN,GLOBAL,decodeImage,checkCampaignQuota}=require('./media-rule
 const CATEGORIES=['map','portrait','scene','cover','other'];
 function category(value){if(!CATEGORIES.includes(value))throw new HttpError(400,'Categoría de imagen no válida.');return value;}
 const pathOf=row=>`vulkan-campaign-images/${row.campaign_id}/${row.id}.webp`;
-async function references(db,id){return (await db.query(`SELECT 'Portada de campaña' AS name FROM vulkan_game.campaigns WHERE cover_image_id=$1
- UNION ALL SELECT title FROM vulkan_game.narrative_scenes WHERE image_id=$1
- UNION ALL SELECT 'Fondo publicado' FROM vulkan_game.narrative_state WHERE scene_image_id=$1
- UNION ALL SELECT 'Presentación publicada' FROM vulkan_game.narrative_state WHERE presentation_image_id=$1
- UNION ALL SELECT 'Mapa táctico' FROM vulkan_game.narrative_state WHERE map_image_id=$1
- UNION ALL SELECT name FROM vulkan_game.campaign_npcs WHERE image_id=$1`,[id])).rows.map(row=>row.name);}
+const {campaignReferences:references}=require('./media-deletion');
 function createRouter({campaign}) {
  const router=express.Router();
  router.post('/:campaignId/upload',express.raw({type:'image/webp',limit:MAX}),async(req,res)=>{

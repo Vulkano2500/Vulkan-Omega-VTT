@@ -1,3 +1,4 @@
+import {enhanceCheckboxes} from './checkboxes.js';
 import {NPC_TYPES,sparseSheet,npcProficiency,npcSkillBonus} from '../shared/npc-model.mjs';
 import {imageUrl} from './campaign-images.js';
 import fields from '../shared/sheet.json';
@@ -229,6 +230,6 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=nul
     for(let index=0;index<=(npc?current:2);index++) if(!validateStep(index)) return;
     await onCreate(draft(),create);
   });
-  updateCalculated(); show(0,false);
+  enhanceCheckboxes(form);updateCalculated(); show(0,false);
   return {destroy(){portrait.destroy();},setBusy(value) {busy=value;form.inert=value;form.setAttribute('aria-busy',String(value));}};
 }

@@ -1,3 +1,4 @@
+import {deleteButton,deletionDialog} from './card-actions.js';
 import {IMAGE_CATEGORIES} from '../shared/npc-model.mjs';
 import {revealContent} from './loading.js';
 export const imageUrl=(campaignId,id)=>`/api/game/campaign-images/${campaignId}/${id}`;
@@ -30,6 +31,7 @@ export function campaignImages(parent,{campaignId,api,onSelect,onError=()=>{},on
  const choose=button('Subir imagen',()=>file.click());choose.disabled=!writable;upload.append(choose,el('span','o arrástrala aquí · máximo final 4 MB'),file);root.append(upload);
  const retry=button('Reintentar la misma carga',()=>void send());retry.hidden=true;root.append(retry);
  const discard=button('Descartar reintento',()=>{if(busy)return;pending=null;retry.hidden=true;discard.hidden=true;status.textContent='Reintento descartado. Revisa la lista para reutilizar o eliminar cualquier carga ya reservada.';});discard.hidden=true;root.append(discard);
+ const remove=deletionDialog({api,onError,onComplete:()=>refresh()});
  const list=el('div',undefined,'campaign-image-grid');root.append(list);
  async function failure(error){if(disposed)return;status.textContent=error.message;await onError(error);}
  async function refresh(){try{const data=await api(`/game/campaign-images/${campaignId}`);if(disposed)return;
@@ -47,10 +49,8 @@ export function campaignImages(parent,{campaignId,api,onSelect,onError=()=>{},on
    }
    if(item.state==='ready'&&onSelect)card.append(button('Seleccionar',()=>onSelect(item.id)));
    if(onCover&&item.state==='ready'&&writable)card.append(button('Usar como portada',trigger=>onCover(item.id,trigger)));
-   if(item.references.length)card.append(el('small',`En uso: ${item.references.join(', ')}`));
-   else if(writable)card.append(button('Eliminar',async trigger=>{if(busy||!window.confirm(`¿Eliminar definitivamente ${(item.bytes/1000).toFixed(0)} KB? No hay papelera.`))return;busy=true;trigger.disabled=true;
-    try{await api(`/game/campaign-images/${campaignId}/${item.id}/delete`,{},crypto.randomUUID());await refresh();}catch(error){await failure(error);}finally{busy=false;trigger.disabled=false;}
-   }));
+   if(item.references.length){card.append(el('small',`En uso: ${item.references.join(', ')}`));if(writable){const blocked=deleteButton('imagen en uso',()=>{});blocked.disabled=true;blocked.title=`En uso: ${item.references.join(', ')}`;card.append(blocked);}}
+   else if(writable)card.append(deleteButton(`imagen ${item.id.slice(0,8)}`,trigger=>{if(busy)return;remove.open({name:`imagen ${item.id.slice(0,8)}`,path:`/game/campaign-images/${campaignId}/${item.id}/delete`,preview:item.state==='ready'?imageUrl(campaignId,item.id):null,trigger,hint:`Se eliminará de Storage esta imagen de ${(item.bytes/1000).toFixed(0)} KB y se liberará su cuota después de confirmar el borrado. No hay papelera.`});}));
   }
   if(!visible.length)list.append(el('p','No hay imágenes en este filtro.','note'));revealContent(list);
  }
@@ -63,5 +63,5 @@ export function campaignImages(parent,{campaignId,api,onSelect,onError=()=>{},on
   if(pending)await send();
  }
  file.addEventListener('change',()=>void select(file.files[0]));upload.addEventListener('dragover',event=>event.preventDefault());upload.addEventListener('drop',event=>{event.preventDefault();void select(event.dataTransfer.files[0]);});
- const update=button('Actualizar imágenes',()=>void refresh());root.append(update);void refresh();return {refresh,destroy(){disposed=true;pending=null;}};
+ const update=button('Actualizar imágenes',()=>void refresh());root.append(update);void refresh();return {refresh,destroy(){disposed=true;remove.destroy();pending=null;}};
 }

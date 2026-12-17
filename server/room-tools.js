@@ -2,6 +2,7 @@ const {HttpError}=require('./security');
 const R=require('./game-rules');
 const E=require('./encounters');
 const NPC=require('./npc-rules');
+const {prepareDeletion,finishDeletion}=require('./media-deletion');
 const {locked}=require('./media-storage');
 const {readyImage}=require('./campaign-images');
 const unavailable=()=>new HttpError(404,'Contenido no disponible o sin permiso.');
@@ -85,8 +86,9 @@ function install({router,route,campaign}){
  route('post','/campaigns/:id/narrative/npcs/:npcId/delete',async(db,actor,req)=>{
   const c=await campaign(db,actor,req.params.id,true,true);R.exact(req.body,['version']);
   const row=(await db.query('SELECT * FROM vulkan_game.campaign_npcs WHERE id=$1 AND campaign_id=$2',[R.id(req.params.npcId),c.id])).rows[0];if(!row)throw unavailable();R.checkVersion(row,req.body.version);if(row.visible)await E.assertCampaignGameplay(db,c.id);
-  await db.query('DELETE FROM vulkan_game.campaign_npcs WHERE id=$1',[row.id]);await db.query('UPDATE vulkan_game.campaigns SET version=version+1 WHERE id=$1',[c.id]);return {ok:true,id:row.id};
- });
+  await db.query('DELETE FROM vulkan_game.campaign_npcs WHERE id=$1',[row.id]);await db.query('UPDATE vulkan_game.campaigns SET version=version+1 WHERE id=$1',[c.id]);
+  const media=await prepareDeletion(db,{kind:'campaign',id:row.image_id,campaignId:c.id});return {ok:true,id:row.id,...media};
+ },{afterCommit:(req,result)=>finishDeletion(req,result,campaign)});
  route('post','/campaigns/:id/narrative/board',async(db,actor,req)=>{
   const c=await campaign(db,actor,req.params.id,true,true);R.exact(req.body,['version','mode','imageId','gridSize','gridVisible']);
   if(!['narrative','tactical'].includes(req.body.mode)||!Number.isInteger(req.body.gridSize)||req.body.gridSize<16||req.body.gridSize>200||typeof req.body.gridVisible!=='boolean')throw new HttpError(400,'Configuración de tablero no válida.');

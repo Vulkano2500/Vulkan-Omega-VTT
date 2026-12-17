@@ -1,3 +1,4 @@
+import {enhanceCheckboxes} from './checkboxes.js';
 import './styles/variables.css';
 import './styles/access.css';
 import './styles/workspace.css';
@@ -9,9 +10,11 @@ import './styles/narrative.css';
 import './styles/immersive.css';
 import './styles/campaigns.css';
 import './styles/npcs.css';
+import './styles/cards-and-controls.css';
 import {beginLoading} from './loading.js';
 import {foregroundRequest} from '../shared/loading-model.mjs';
 import { createWorkspace } from './game.js';
+enhanceCheckboxes(document);
 const $ = id => document.getElementById(id);
 const fragment = new URLSearchParams(location.hash.slice(1));
 let mode = fragment.has('register') ? 'register' : fragment.has('recover') ? 'recover' : 'login';

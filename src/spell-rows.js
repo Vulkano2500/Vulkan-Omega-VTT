@@ -1,3 +1,4 @@
+import {enhanceCheckboxes} from './checkboxes.js';
 import { serializeSpells, parseSpells } from '../shared/creator-model.mjs';
 
 export function attachSpellRows(parent, names, flags, { rows = 8, level = 1 } = {}) {
@@ -21,7 +22,7 @@ export function attachSpellRows(parent, names, flags, { rows = 8, level = 1 } = 
     name.disabled = prepared.disabled = names.disabled;
     prepared.addEventListener('change',sync); name.addEventListener('input',sync);
     const mark = document.createElement('label'); mark.className = 'spell-prepared'; mark.title = 'Marcar como preparado'; mark.append(prepared);
-    row.append(mark,name); list.append(row); items.push({name,prepared});
+    row.append(mark,name);enhanceCheckboxes(row); list.append(row); items.push({name,prepared});
   }
   for (let index=0;index<Math.max(rows,initial.length);index++) addRow(initial[index]);
   const add = document.createElement('button'); add.type = 'button'; add.className = 'text-button'; add.textContent = 'Añadir conjuro';

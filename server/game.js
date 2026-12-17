@@ -3,6 +3,7 @@ const { transaction } = require('./db');
 const { HttpError, digest } = require('./security');
 const R = require('./game-rules');
 const E = require('./encounters');
+const {prepareDeletion,finishDeletion}=require('./media-deletion');
 const {campaignOptions,playerCount,assertCapacity}=require('./campaign-options');
 const {readyImage}=require('./campaign-images');
 const router = express.Router();
@@ -10,7 +11,7 @@ router.use('/portraits', require('./portraits').router);
 const unavailable = () => new HttpError(404, 'Contenido no disponible o sin permiso.');
 const conflict = message => new HttpError(409, message);
 
-function route(method, path, handler, {idempotent=true}={}) {
+function route(method, path, handler, {idempotent=true,afterCommit=null}={}) {
   router[method](path, async (req, res) => {
     const write = method !== 'get';
     const actor = req.user;
@@ -41,6 +42,7 @@ function route(method, path, handler, {idempotent=true}={}) {
       }
       return response;
     });
+    if(afterCommit)await afterCommit(req,result);
     res.json(result);
   });
 }
@@ -112,7 +114,7 @@ route('get', '/home', async (db, actor) => {
     JOIN vulkan_game.campaigns c ON c.id=i.campaign_id JOIN vulkan_auth.users u ON u.id=c.gm_id
     WHERE i.user_id=$1 AND i.state='pending' AND i.expires_at > clock_timestamp() ORDER BY i.created_at DESC`, [actor.id]);
   const characters = await db.query(`SELECT ch.id,ch.sheet->>'char_name' AS name,ch.sheet->>'class_level' AS class_level,
-    ch.sheet->>'level' AS level,ch.portrait,ch.version,ch.campaign_id,c.name AS campaign_name,c.archived,ch.shared
+    ch.sheet->>'level' AS level,ch.description,ch.portrait,ch.version,ch.campaign_id,c.name AS campaign_name,c.archived,ch.shared
     FROM vulkan_game.characters ch LEFT JOIN vulkan_game.campaigns c ON c.id=ch.campaign_id WHERE ch.owner_id=$1 ORDER BY ch.created_at DESC`, [actor.id]);
   return { campaigns: campaigns.rows, invitations: invitations.rows, characters: characters.rows };
 });
@@ -129,7 +131,7 @@ route('get', '/campaigns/:id', async (db, actor, req) => {
   const c = await campaign(db, actor, req.params.id);
   const gm = c.gm_id === actor.id;
   const members = await db.query(`SELECT u.id,u.username,(u.id=$2) AS is_gm FROM vulkan_game.members m JOIN vulkan_auth.users u ON u.id=m.user_id WHERE m.campaign_id=$1 ORDER BY u.username`, [c.id, c.gm_id]);
-  const roster = await db.query(`SELECT id,sheet->>'char_name' AS name,owner_id FROM vulkan_game.characters WHERE campaign_id=$1 AND ($2 OR owner_id=$3)`, [c.id, gm, actor.id]);
+  const roster = await db.query(`SELECT id,sheet->>'char_name' AS name,owner_id,portrait,description,version,sheet->>'class_level' AS class_level,sheet->>'level' AS level FROM vulkan_game.characters WHERE campaign_id=$1 AND ($2 OR owner_id=$3)`, [c.id, gm, actor.id]);
   const shared = await db.query(`SELECT ch.id,ch.portrait,ch.description,u.username AS owner_name FROM vulkan_game.characters ch
     JOIN vulkan_auth.users u ON u.id=ch.owner_id JOIN vulkan_game.members m ON m.user_id=ch.owner_id AND m.campaign_id=ch.campaign_id
     WHERE ch.campaign_id=$1 AND ch.shared ORDER BY ch.created_at`, [c.id]);
@@ -256,6 +258,18 @@ route('post','/characters/:id/portrait',async(db,actor,req)=>{
   if(row.campaign_id) await touchCampaign(db,row.campaign_id);
   return {ok:true,id:row.id};
 });
+route('post','/characters/:id/delete',async(db,actor,req)=>{
+ R.exact(req.body,['version']);const {row,context}=await character(db,actor,req.params.id,true);R.checkVersion(row,req.body.version);
+ if(context?.archived)throw conflict('Reactiva la campaña antes de eliminar su personaje.');
+ await E.assertCampaignGameplay(db,row.campaign_id);
+ const affected=(await db.query('SELECT DISTINCT campaign_id FROM vulkan_game.requests WHERE character_id=$1',[row.id])).rows.map(item=>item.campaign_id);
+ await db.query('DELETE FROM vulkan_game.private_notes WHERE character_id=$1',[row.id]);
+ await db.query('DELETE FROM vulkan_game.requests WHERE character_id=$1',[row.id]);
+ await db.query('DELETE FROM vulkan_game.characters WHERE id=$1',[row.id]);
+ for(const id of new Set([...affected,...(row.campaign_id?[row.campaign_id]:[])]))await touchCampaign(db,id);
+ const media=await prepareDeletion(db,{kind:'portrait',id:row.portrait,ownerId:actor.id});
+ return {ok:true,id:row.id,...media};
+},{afterCommit:(req,result)=>finishDeletion(req,result,campaign)});
 route('post', '/characters', async (db, actor, req) => {
   R.exact(req.body, ['sheet','description','notes','portraitId']);
   const portraitId=req.body.portraitId ?? null;

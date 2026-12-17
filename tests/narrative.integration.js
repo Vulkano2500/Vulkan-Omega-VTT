@@ -148,6 +148,35 @@ test('narración, imágenes privadas, chat, audiencias, dados y continuidad',asy
   await denied(gm,`/campaigns/${campaignId}/narrative/npcs`,{...deepBody,id:deep,version:3,visible:true},409);
   await ok(gm,`/campaigns/${campaignId}/narrative/npcs`,{name:'Privado durante pausa',description:'',imageId:null,visible:false,classification:'familiar',sheet:{}});
   await sessionAction('resume');
+  // Borrado de NPC y retrato exclusivo, con repetición segura y cuota confirmada.
+  const exclusiveImage=(await ok(gm,`/campaign-images/${campaignId}/upload?category=portrait`,image,randomUUID(),true)).id;
+  const disposableNpc=(await ok(gm,`/campaigns/${campaignId}/narrative/npcs`,{name:'NPC para eliminar',description:'Descartable',imageId:exclusiveImage,visible:false,classification:'pet',sheet:{hp_max:4}})).id;
+  await denied(player,`/campaigns/${campaignId}/narrative/npcs/${disposableNpc}/delete`,{version:1});
+  const beforeDelete=await ok(gm,`/campaign-images/${campaignId}`),removedImage=beforeDelete.items.find(row=>row.id===exclusiveImage),deleteOp=randomUUID();
+  const deletion=await ok(gm,`/campaigns/${campaignId}/narrative/npcs/${disposableNpc}/delete`,{version:1},deleteOp);
+  assert.equal(deletion.portraitKept,false);assert.deepEqual(await ok(gm,`/campaigns/${campaignId}/narrative/npcs/${disposableNpc}/delete`,{version:1},deleteOp),deletion);
+  assert.equal((await pool.query('SELECT 1 FROM vulkan_game.campaign_npcs WHERE id=$1',[disposableNpc])).rowCount,0);
+  assert.equal((await pool.query('SELECT 1 FROM vulkan_game.campaign_npc_sheets WHERE npc_id=$1',[disposableNpc])).rowCount,0);
+  const afterDelete=await ok(gm,`/campaign-images/${campaignId}`);assert.equal(afterDelete.items.some(row=>row.id===exclusiveImage),false);assert.equal(beforeDelete.bytes-afterDelete.bytes,removedImage.bytes);
+  // Una presentación conserva su propio snapshot y, por tanto, la imagen compartida.
+  const reusedNpc=(await ok(gm,`/campaigns/${campaignId}/narrative/npcs`,{name:'Retrato reutilizado',description:'',imageId:a,visible:false})).id;
+  const reusedDeletion=await ok(gm,`/campaigns/${campaignId}/narrative/npcs/${reusedNpc}/delete`,{version:1});assert.equal(reusedDeletion.portraitKept,true);
+  assert.ok((await ok(gm,`/campaign-images/${campaignId}`)).items.some(row=>row.id===a));
+  // Personajes: borrar ficha y notas; conservar el retrato mientras otra copia lo use.
+  const personalBytes=await sharp(image).resize(16,16).webp().toBuffer();const personalImage=(await ok(player,'/portraits/upload',personalBytes,randomUUID(),true)).id;
+  const charToDelete=(await ok(player,'/characters',{sheet:{char_name:'Ficha descartable'},notes:'Notas para borrar',portraitId:personalImage})).id;
+  const savedCharacter=await ok(player,`/characters/${charToDelete}`);
+  const duplicate=(await ok(player,`/characters/${charToDelete}/duplicate`,{version:savedCharacter.version,name:'Segunda referencia'})).id;
+  const joinForDelete=await ok(player,`/characters/${charToDelete}/request`,{version:savedCharacter.version,kind:'join',campaignId});await ok(gm,`/requests/${joinForDelete.requestId}/resolve`,{approve:true,reason:''});
+  const incorporatedForDelete=await ok(player,`/characters/${charToDelete}`);
+  await denied(gm,`/characters/${charToDelete}/delete`,{version:incorporatedForDelete.version});
+  await denied(player,`/characters/${charToDelete}/delete`,{version:incorporatedForDelete.version+1},409);
+  const removedCharacter=await ok(player,`/characters/${charToDelete}/delete`,{version:incorporatedForDelete.version});assert.equal(removedCharacter.portraitKept,true);
+  assert.equal((await pool.query('SELECT 1 FROM vulkan_game.private_notes WHERE character_id=$1',[charToDelete])).rowCount,0);assert.equal((await pool.query('SELECT 1 FROM vulkan_game.requests WHERE character_id=$1',[charToDelete])).rowCount,0);
+  await denied(player,`/characters/${charToDelete}`);
+  const duplicateSaved=await ok(player,`/characters/${duplicate}`);const finalOp=randomUUID(),finalDeletion=await ok(player,`/characters/${duplicate}/delete`,{version:duplicateSaved.version},finalOp);
+  assert.equal(finalDeletion.portraitKept,false);assert.deepEqual(await ok(player,`/characters/${duplicate}/delete`,{version:duplicateSaved.version},finalOp),finalDeletion);
+  assert.equal((await ok(player,'/portraits')).items.some(row=>row.id===personalImage),false);
   const map=(await ok(gm,`/campaign-images/${campaignId}/upload`,image,randomUUID(),true)).id;
   snapshot=await room(gm);await ok(gm,`/campaigns/${campaignId}/narrative/board`,{version:snapshot.state.version,mode:'narrative',imageId:map,gridSize:50,gridVisible:true});
   assert.equal((await room(player)).state.mapImageId,null);await denied(player,`/campaign-images/${campaignId}/${map}`);

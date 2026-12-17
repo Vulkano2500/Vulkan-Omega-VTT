@@ -1,3 +1,4 @@
+import {frameCard} from './card-actions.js';
 import options from '../shared/campaign-options.json';
 function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;}
 export function campaignCard(parent,{name,description='',ruleset='dnd5e-2014',capacity=8,count=0,color=options.defaultColor,cover=null,role='GM',archived=false,onOpen,coverNode=null}){
@@ -5,5 +6,5 @@ export function campaignCard(parent,{name,description='',ruleset='dnd5e-2014',ca
  if(cover){const image=coverNode||el('img',undefined,'campaign-tile-cover');if(image.getAttribute('src')!==cover)image.src=cover;image.alt='';image.loading='lazy';card.append(image);}else card.classList.add('no-cover');
  const body=el('div',undefined,'campaign-tile-body');const title=el('h3',name);title.title=name;const label=options.rulesets.find(item=>item.id===ruleset)?.label||'Reglas no disponibles';
  body.append(title,el('p',`${role} · ${archived?'Archivada':'Activa'}`,'campaign-tile-status'),el('p',description,'campaign-tile-description'));
- const footer=el('div',undefined,'campaign-tile-footer');footer.append(el('small',`${count}/${capacity} jugadores · ${label}`));const open=el('button','Abrir campaña','secondary');open.type='button';if(onOpen)open.addEventListener('click',onOpen);else{open.disabled=true;open.title='Previsualización de tu campaña';}footer.append(open);body.append(footer);card.append(body);parent.append(card);return card;
+ const footer=el('div',undefined,'campaign-tile-footer');footer.append(el('small',`${count}/${capacity} jugadores · ${label}`));const open=el('button','Abrir campaña','secondary');open.type='button';if(onOpen)open.addEventListener('click',onOpen);else{open.disabled=true;open.title='Previsualización de tu campaña';}footer.append(open);body.append(footer);card.append(body);parent.append(frameCard(card));return card;
 }

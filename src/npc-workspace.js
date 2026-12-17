@@ -1,3 +1,4 @@
+import {portraitCard,deletionDialog} from './card-actions.js';
 import {createCharacterWizard} from './character-creator.js';
 import {imageUrl} from './campaign-images.js';
 import {NPC_TYPES} from '../shared/npc-model.mjs';
@@ -57,16 +58,16 @@ export function npcCollection(parent,{campaign,api,onError,onDraft}){
  const header=el('header');header.append(el('h3','NPC de la campaña'));root.append(header);
  const status=el('p','Cargando NPC…','note');status.setAttribute('role','status');root.append(status);
  const list=el('div',undefined,'npc-carousel');list.setAttribute('aria-label','NPC de la campaña');list.tabIndex=0;root.append(list);
+ const remove=deletionDialog({api,onError,onPendingChange:onDraft,onComplete:async result=>{await refresh();status.textContent=result.portraitKept?'NPC eliminado. El retrato se conserva porque sigue en uso.':result.media?'NPC y retrato sin uso eliminados.':'NPC eliminado.';}});
  const workspace=npcWorkspace({campaignId:campaign.id,api,isGm:campaign.isGm,writable:!campaign.archived,onError,onDraft,onSaved:refresh});
  if(campaign.isGm&&!campaign.archived)header.append(button('Agregar NPC',()=>workspace.open(),'primary'));
  header.append(button('←',()=>list.scrollBy({left:-260,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})),button('→',()=>list.scrollBy({left:260,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})),button('Actualizar NPC',()=>void refresh()));
  header.children[header.children.length-3].setAttribute('aria-label','NPC anteriores');header.children[header.children.length-2].setAttribute('aria-label','NPC siguientes');
  async function refresh(){if(disposed||loading)return;loading=true;status.textContent='Cargando NPC…';try{
   const result=await api(`/game/campaigns/${campaign.id}/narrative/npcs`);if(disposed)return;workspace.reconcile(result.items);list.replaceChildren();
-  for(const row of result.items){const card=button('',()=>workspace.open(row.id),'npc-card');card.setAttribute('aria-label',`Abrir ficha de ${row.name}`);const type=NPC_TYPES[row.classification]||NPC_TYPES.ally;card.style.setProperty('--npc-color',type.color);
-   if(row.image_id){const image=el('img');image.src=imageUrl(campaign.id,row.image_id);image.alt='';image.loading='lazy';image.width=240;image.height=240;card.append(image);}else card.append(el('div',row.name.slice(0,2).toUpperCase(),'npc-card-placeholder'));
-   card.append(el('small',`${type.label}${campaign.isGm&&!row.visible?' · Privado':''}`),el('strong',row.name),el('p',row.description||'Sin descripción.'));list.append(card);
+  for(const row of result.items){const type=NPC_TYPES[row.classification]||NPC_TYPES.ally;
+   portraitCard(list,{title:row.name,description:row.description,badge:`${type.label}${campaign.isGm&&!row.visible?' · Privado':''}`,portrait:row.image_id?imageUrl(campaign.id,row.image_id):null,color:type.color,onOpen:()=>workspace.open(row.id),onDelete:campaign.isGm&&!campaign.archived?trigger=>remove.open({name:row.name,path:`/game/campaigns/${campaign.id}/narrative/npcs/${row.id}/delete`,body:{version:row.version},preview:row.image_id?imageUrl(campaign.id,row.image_id):null,trigger,hint:'Se eliminarán el NPC y su ficha completa. El retrato también se eliminará si no se usa en otra ficha, escena, mapa, portada o presentación.'}):null});
   }status.textContent=result.items.length?`${result.items.length} NPC · desplázate para ver más`:'No hay NPC disponibles en esta campaña.';revealContent(list);
  }catch(error){if(!disposed){status.textContent=error.message;await onError(error);}}finally{loading=false;}}
- void refresh();return {refresh,destroy(){disposed=true;workspace.destroy();root.remove();}};
+ void refresh();return {refresh,destroy(){disposed=true;remove.destroy();workspace.destroy();root.remove();}};
 }

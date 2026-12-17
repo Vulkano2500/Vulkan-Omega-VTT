@@ -5,13 +5,6 @@
 .campaign-npcs > header button { min-height: 40px; padding: 8px 12px; font-size: .78rem; }
 .npc-carousel { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x proximity; padding: 4px 4px 16px; scrollbar-color: #9e5636 #211917; }
 .npc-carousel:focus-visible { outline: 2px solid #ffc18b; outline-offset: 3px; }
-.npc-carousel .npc-card { display: flex; flex: 0 0 220px; flex-direction: column; align-items: stretch; gap: 10px; min-width: 0; max-width: 80vw; min-height: 340px; text-align: left; padding: 10px; border: 1px solid #be805b66; border-radius: 18px; background: linear-gradient(155deg,var(--npc-color),#201a18 80%); color: #f8e9dc; scroll-snap-align: start; box-shadow: 0 6px 18px #0003; transition: border-color .15s,box-shadow .15s; }
-.npc-carousel .npc-card:hover { border-color: #f1b177; box-shadow: 0 8px 22px #0006; }
-.npc-card img,.npc-card-placeholder { width: 100%; aspect-ratio: 1; height: auto; object-fit: cover; border-radius: 9px; outline: 1px solid oklch(1 0 0 / .1); }
-.npc-card-placeholder { display: grid; place-items: center; font: 3rem Georgia,serif; background: #ffffff08; }
-.npc-carousel .npc-card strong { font-size: 1.04rem; overflow-wrap: anywhere; }
-.npc-carousel .npc-card small { color: #e4c5ae; font-size: .68rem; }
-.npc-carousel .npc-card p { margin: 0; color: #dccbc0; font-size: .77rem; line-height: 1.5; font-weight: 400; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .gallery-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
 .gallery-filters button { min-height: 40px; padding: 8px 12px; font-size: .75rem; }
 .gallery-filters button[aria-pressed=true] { color: #ffe6cf; background: #82251c; border-color: #da9a6a; }
@@ -91,7 +84,7 @@ dialog.npc-dialog[open] { display: flex; flex-direction: column; }
 .narrative-selected-image .npc-presentation { min-height: 0; }
 .session-shell .immersive-room .narrative-presentation.has-npc-card { padding: 10px; }
 .session-shell .immersive-room .narrative-presentation.has-npc-card > button { margin: 10px 6px 0; }
-.npc-dialog :is(button,input,textarea,select):focus-visible,.gallery-filters button:focus-visible,.npc-card:focus-visible { outline: 2px solid #ffc18b; outline-offset: 3px; }
+.npc-dialog :is(button,input,textarea,select):focus-visible,.gallery-filters button:focus-visible { outline: 2px solid #ffc18b; outline-offset: 3px; }
 @media(max-width:800px) {
  dialog.npc-dialog { width: calc(100vw - 24px); height: calc(100dvh - 24px); max-height: calc(100dvh - 24px); aspect-ratio: auto; border-radius: 20px; }
  .npc-dialog > header { padding: var(--space-field) var(--space-block); }

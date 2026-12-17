@@ -1,3 +1,4 @@
+import {deleteButton,deletionDialog} from './card-actions.js';
 function el(tag,text,className) {
   const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;return node;
 }
@@ -15,6 +16,7 @@ export function portraitPicker(parent,{api,onError=()=>{},initial=null,onChange=
   const feedback=el('p','','note');feedback.setAttribute('role','status');root.append(feedback);
   const library=el('details',undefined,'portrait-library');library.append(el('summary','Gestionar retratos guardados'));root.append(library);
   library.hidden=!personalLibrary;const inventory=el('div');library.append(inventory);
+  const remove=deletionDialog({api,onError,onComplete:()=>refreshLibrary()});
   const fail=async error=>{if(disposed)return;feedback.textContent=error.message;await onError(error);};
   function render() {
     preview.replaceChildren();if(value){const image=el('img',undefined,'portrait-preview');image.src=imageSource(value);image.alt='Retrato elegido';preview.append(image);}
@@ -36,12 +38,7 @@ export function portraitPicker(parent,{api,onError=()=>{},initial=null,onChange=
           try {await onChange(item.id);if(disposed)return;value=item.id;render();feedback.textContent='Retrato elegido.';}
           catch(error){await fail(error);}finally{working=false;}
         }));
-        if(!item.in_use && item.id!==value)row.append(button('Eliminar',async event=>{
-          if(working || !window.confirm('¿Eliminar definitivamente este retrato sin uso?'))return;
-          working=true;const trigger=event.currentTarget;trigger.disabled=true;
-          try {await api(`/game/portraits/${item.id}/delete`,{},crypto.randomUUID());await refreshLibrary();}
-          catch(error){await fail(error);}finally{working=false;trigger.disabled=false;}
-        }));
+        if(!item.in_use&&item.id!==value)row.append(deleteButton(`retrato ${item.id.slice(0,8)}`,trigger=>remove.open({name:`retrato ${item.id.slice(0,8)}`,path:`/game/portraits/${item.id}/delete`,preview:item.state==='ready'?imageSource(item.id):null,trigger,hint:'Se eliminará definitivamente este retrato sin uso y se liberará su cuota después de la confirmación de Storage.'})));
       }
       if(!data.items.length)inventory.append(el('p','No tienes retratos guardados.','note'));
     }catch(error){await fail(error);}
@@ -118,5 +115,5 @@ export function portraitPicker(parent,{api,onError=()=>{},initial=null,onChange=
     dialog.addEventListener('cancel',event=>{event.preventDefault();if(!working)closeEditor();});document.body.append(dialog);draw();dialog.showModal();
   }
   render();
-  return {value:()=>value,busy:()=>working||Boolean(dialog),destroy(){disposed=true;closeEditor();}};
+  return {value:()=>value,busy:()=>working||Boolean(dialog),destroy(){disposed=true;remove.destroy();closeEditor();}};
 }

@@ -1,0 +1,59 @@
+/* Adapted from Tiagoadag and Tsiangana on Uiverse; see THIRD_PARTY_NOTICES.md. */
+.ember-card { min-width: 0; border-radius: 20px; background: linear-gradient(163deg,#ff994d 0%,#b81514 65%,#721d35 100%); transition: box-shadow .3s ease; }
+.ember-card > .ember-card-surface { width: 100%; height: 100%; margin: 0; transition: transform .2s ease,border-color .2s ease; }
+.ember-card:is(:hover,:focus-within) { box-shadow: 0 0 30px 1px #ee3a2e4d; }
+.ember-card:is(:hover,:focus-within) > .ember-card-surface { transform: scale(.98); border-radius: 18px; }
+.portrait-cards-grid,.workspace-content .portrait-cards-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(220px,100%),1fr)); gap: var(--space-section); }
+.portrait-card-frame { display: flex; }
+.npc-carousel > .portrait-card-frame { flex: 0 0 220px; scroll-snap-align: start; }
+.portrait-card { position: relative; min-width: 0; min-height: 350px; overflow: hidden; padding: 10px; border: 1px solid #be805b66; border-radius: 20px; color: #f8e9dc; background: linear-gradient(155deg,var(--npc-color,#40251e),#201a18 80%); }
+.portrait-card .portrait-card-open { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-field); width: 100%; min-height: 100%; min-width: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.portrait-card div.portrait-card-open { cursor: default; }
+.portrait-card .portrait-card-open:active { transform: none; }
+.portrait-card-open > img,.portrait-card-placeholder { width: 100%; aspect-ratio: 1; height: auto; object-fit: cover; border-radius: 10px; outline: 1px solid oklch(1 0 0 / .1); }
+.portrait-card-placeholder { display: grid; place-items: center; background: #ffffff08; font: 3rem Georgia,serif; }
+.portrait-card-open > h3 { font-size: 1.05rem; line-height: 1.4; margin: 0; overflow-wrap: anywhere; }
+.portrait-card-open > small { font-size: .7rem; line-height: 1.5; color: #dfc3ae; font-weight: 400; overflow-wrap: anywhere; }
+.portrait-card-open > p { margin: 0; color: #dccbc0; font-size: .8rem; font-weight: 400; line-height: 1.6; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.portrait-card-open > :empty { display: none; }
+.portrait-card-open > small:last-child { margin-top: auto; }
+.card-delete { position: absolute; top: 12px; right: 12px; z-index: 3; display: grid; place-items: center; width: 42px; height: 42px; min-height: 42px; margin: 0; padding: 9px; border: 1px solid #ff514a; border-radius: 10px; background: #201514f5; color: #ff9d97; box-shadow: inset 0 0 8px #ff332333,0 0 12px #ff30285c; opacity: 0; pointer-events: none; transition: opacity .15s ease,background-color .15s ease,box-shadow .15s ease; }
+.card-delete svg { width: 22px; height: 22px; }
+:is(.portrait-card,.campaign-image-item,.room-roster-card):is(:hover,:focus-within) .card-delete,.card-delete:focus-visible { opacity: 1; pointer-events: auto; }
+.card-delete:hover:not(:disabled) { background: #5c1c1c; box-shadow: 0 0 18px #ff30288c; }
+.card-delete:focus-visible,.portrait-card-open:focus-visible { outline: 2px solid #ffc18b; outline-offset: 3px; }
+.card-delete:disabled { cursor: not-allowed; }
+.campaign-image-item,.room-roster-card { position: relative; }
+.session-shell .room-panel .room-roster-card > .card-delete,.campaign-image-library .campaign-image-item > .card-delete { position: absolute; top: 10px; right: 10px; width: 42px; min-height: 42px; padding: 9px; margin: 0; }
+.portrait-library-row > .card-delete { position: static; opacity: 1; pointer-events: auto; }
+.room-roster-card:has(.card-delete) { padding-right: 58px; }
+.delete-dialog { width: min(500px,calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: var(--space-section); overflow-y: auto; }
+.delete-dialog h2 { font-size: 1.3rem; overflow-wrap: anywhere; margin: 0 0 var(--space-block); }
+.delete-dialog > img { display: block; width: 110px; height: 110px; object-fit: cover; border-radius: 12px; margin: 0 0 var(--space-block); }
+.delete-dialog p { margin: 0 0 var(--space-block); font-size: .88rem; color: #dbc7ba; }
+.delete-dialog .delete-status { color: #ffd0b5; }
+.delete-dialog .delete-status:empty { display: none; }
+.delete-dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-field); margin-top: var(--space-section); }
+.delete-dialog-actions .secondary { background: #302a28; border-color: #6e5750; box-shadow: none; }
+/* Preserve the native input and its label; only the sibling is decorative. */
+input[type=checkbox].vulkan-check-native { position: absolute !important; width: 1px !important; min-width: 0 !important; height: 1px !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; opacity: 0; clip-path: inset(50%); }
+.vulkan-check-face { position: relative; display: inline-block; vertical-align: middle; flex: 0 0 20px; width: 20px; height: 20px; margin-right: 2px; border-radius: 6px; transition: transform .2s ease; }
+.vulkan-check-bg { position: absolute; inset: 0; border: 2px solid #c98561; border-radius: inherit; background: #201a18; transition: background-color .2s ease,border-color .2s ease,box-shadow .2s ease; }
+.vulkan-check-face svg { position: absolute; inset: 0; margin: auto; width: 80%; height: 80%; color: #fff5ed; transform: scale(0); transition: transform .2s ease; }
+.vulkan-check-face path { stroke-dasharray: 40; stroke-dashoffset: 40; transition: stroke-dashoffset .3s ease .1s; }
+.vulkan-check-native:checked + .vulkan-check-face .vulkan-check-bg { background: #b81514; border-color: #ee6b4b; }
+.vulkan-check-native:checked + .vulkan-check-face svg { transform: scale(1); }
+.vulkan-check-native:checked + .vulkan-check-face path { stroke-dashoffset: 0; }
+.vulkan-check-native:checked + .vulkan-check-face { animation: vulkan-check-bounce .3s cubic-bezier(.4,0,.2,1); }
+label:hover > .vulkan-check-native:not(:disabled) + .vulkan-check-face { transform: scale(1.05); }
+label:active > .vulkan-check-native:not(:disabled) + .vulkan-check-face { transform: scale(.96); }
+.vulkan-check-native:focus-visible + .vulkan-check-face { outline: 2px solid #ffc18b; outline-offset: 4px; }
+.vulkan-check-native:disabled + .vulkan-check-face { opacity: .5; cursor: not-allowed; }
+.vulkan-check-native:indeterminate + .vulkan-check-face .vulkan-check-bg { background: #b81514; }
+.vulkan-check-native:indeterminate + .vulkan-check-face::after { content: ''; position: absolute; inset: 9px 4px; background: #fff5ed; }
+@keyframes vulkan-check-bounce { 0%,100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+@media(hover:none),(pointer:coarse) { .card-delete { opacity: 1; pointer-events: auto; } }
+@media(prefers-reduced-motion:reduce) { .ember-card,.ember-card > .ember-card-surface,.card-delete,.vulkan-check-face,.vulkan-check-face svg,.vulkan-check-face path { transition: none; animation: none !important; } .ember-card:is(:hover,:focus-within) > .ember-card-surface { transform: none; } }
+@media(forced-colors:active) { .vulkan-check-bg { border-color: ButtonText; background: Canvas; } .vulkan-check-native:checked + .vulkan-check-face .vulkan-check-bg { background: Highlight; border-color: Highlight; } .vulkan-check-face svg { color: HighlightText; } }
+
+.room-roster .ember-card { margin-block: var(--space-field); }

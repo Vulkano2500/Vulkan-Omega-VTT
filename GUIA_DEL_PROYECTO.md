@@ -2,8 +2,8 @@
 
 ## Estado de la entrega
 
-**17 de diciembre de 2026 · Entrega 0.4.5 confirmada funcionalmente por el usuario.
-Entrega 0.4.6 · Panel NPC panorámico y jerarquía de espaciado. Pendiente de tus pruebas visuales.**
+**17 de diciembre de 2026 · Entrega 0.4.6 confirmada por el usuario.
+Entrega 0.4.7 · Tarjetas, casillas animadas y eliminación con limpieza de retratos. Pendiente de tus pruebas.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -23,9 +23,9 @@ Las instrucciones son para que tú las ejecutes. La etapa 3 queda validada por t
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 4; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
-La versión 0.4.6 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.4.7 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.4.6 · Panel panorámico y espaciado», al final. Se aplica sobre 0.4.5 con el SQL 008 ya aplicado. Esta corrección no requiere SQL, buckets, variables ni dependencias nuevos. Las secciones anteriores conservan el historial.**
+**Para aplicar esta entrega lee «0.4.7 · Tarjetas y eliminación», al final. Se aplica sobre 0.4.6 con el SQL 008 ya aplicado. No requiere SQL, buckets, variables ni dependencias nuevos. Las secciones anteriores conservan el historial.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -2744,3 +2744,162 @@ que se limiten a comprobar valores literales de CSS.
 **Registro / commit sugerido:** 0.4.6 — Panel NPC 16:9, contenido con desplazamiento
 independiente y jerarquía de espaciado entre controles, tarjetas y secciones.
 0.4.5 validada funcionalmente por el usuario; 0.4.6 entregada para sus pruebas.
+
+
+## 0.4.7 · Tarjetas y eliminación
+
+**0.4.6 confirmada por el usuario. 0.4.7 pendiente de sus pruebas.**
+Se mantiene Ponytail, Make Interfaces Feel Better, la estética de fuego y el panel
+NPC 16:9 de la entrega anterior. Funcionalidad e interfaz avanzan juntas.
+
+### Tarjetas y casillas
+
+- Campañas, NPC y personajes reciben un marco degradado de fuego y una superficie
+  interior que se contrae suavemente al pasar el ratón o enfocar una acción, dejando
+  ver el borde y su resplandor. Se adapta la referencia de
+  [Tiagoadag](https://uiverse.io/Tiagoadag/cuddly-catfish-6), conservando el formato
+  16:9 y la ilustración/degradado de las campañas. También se aplica en las vistas
+  previas del creador y editor de campañas y las tarjetas compactas del elenco de sala.
+- Las tarjetas de personajes de **Mis personajes**, **Fichas incorporadas** y
+  **Personajes compartidos** usan el mismo formato vertical de los NPC: retrato
+  cuadrado, título, descripción y datos permitidos. La biblioteca compartida mantiene
+  su privacidad: otros jugadores reciben únicamente retrato y descripción; la tarjeta
+  identifica al usuario que lo compartió, sin exponer nombre privado o estadísticas.
+- Papelera con marco rojo brillante en NPC y personajes propios. Aparece al pasar
+  el ratón, al enfocar con teclado y de forma permanente cuando el dispositivo es
+  táctil. Pulsarla no abre la ficha. Se usa también en la Galería y la biblioteca
+  personal de retratos sin uso. Las imágenes protegidas muestran la acción bloqueada
+  y sus referencias; no se permite romper fichas, portadas, mapas ni presentaciones.
+- Confirmación propia con el nombre del NPC/personaje, retrato cuando existe,
+  **Cancelar** neutro y **Eliminar** como única acción primaria. En la Galería se
+  identifica la imagen por su ID corto y miniatura porque no se almacenaba el nombre
+  del archivo original. Se conserva la gestión manual, sin papelera de recuperación.
+- Todas las casillas de la aplicación usan la adaptación de
+  [Tsiangana](https://uiverse.io/Tsiangana/tame-lionfish-36): rebote al marcar, aparición
+  de la marca SVG y dibujo progresivo del trazo, con tonos carmesí y cobre. Incluye
+  acceso, administración, ficha, creación, preparación de conjuros y cuadrícula.
+  El input nativo sigue presente para teclado, etiquetas, required y disabled.
+  Con movimiento reducido se desactivan las animaciones y el encogimiento de tarjetas.
+  Se incluyen las atribuciones MIT en `THIRD_PARTY_NOTICES.md`.
+
+### Qué elimina y quién puede hacerlo
+
+**NPC:** solo el GM actual de esa campaña puede eliminarlo. Se comprueba versión,
+archivo, membresía y bloqueo de juego durante pausa, conservando las reglas previas.
+Se borra el registro del NPC y su ficha completa; el retrato se elimina de Storage
+si no queda utilizado por otro NPC, escena, handout, fondo, mapa o portada.
+
+**Personajes:** solo su propietario puede eliminarlos, incluso si el GM o un
+administrador puede consultar la ficha. Se borran la ficha, notas privadas y
+solicitudes asociadas; se actualizan las campañas afectadas. Las campañas archivadas
+requieren reactivación y se respeta la pausa. El retrato personal se elimina si no
+lo utiliza otra ficha o copia del personaje. Un jugador no recibe controles para
+eliminar personajes ajenos en Compartidos.
+
+**Galería:** el GM elimina imágenes sin referencias. La eliminación usa la API de
+Storage, no un DELETE SQL de `storage.objects`. La documentación oficial de
+[Supabase sobre borrado de objetos](https://supabase.com/docs/guides/storage/management/delete-objects)
+explica por qué borrar solo los metadatos SQL dejaría el archivo almacenado.
+Los buckets deben mantener la configuración anterior, privados y sin versionado.
+
+El historial de chat y tiradas y las presentaciones guardadas son registros de la
+campaña y se conservan. Un handout ya preparado no se elimina por borrar su NPC;
+si lo referencia, conserva también el retrato. Los retratos anteriores que ya quedaron
+sin uso al editar una ficha se gestionan manualmente en sus bibliotecas, ya que no
+son el retrato actual del NPC/personaje eliminado.
+
+### Confirmación, cuotas y recuperación de una carga pendiente
+
+La ficha se elimina en una transacción que reserva la limpieza del retrato y guarda
+el recibo de la operación. Solo después se solicita la eliminación del archivo a
+Storage. La cuota no se libera hasta confirmar ese paso. Esto evita dejar una ficha
+viva con un retrato borrado si fallara la transacción inicial.
+
+Si falla la respuesta o Storage, el diálogo muestra el estado sin confirmar y permite
+**Reintentar eliminación** con la misma operación, sin duplicarla. Durante esa espera
+no se ofrece Cancelar como si pudiera revertir lo ya confirmado. Si se cerró la pestaña,
+el registro de imagen queda pendiente en la Galería o biblioteca personal y se puede
+finalizar su eliminación desde allí. No se añade un proceso automático en segundo plano.
+
+Los registros del NPC/personaje, ficha y notas sí se eliminan. La tabla de imágenes
+conserva un registro técnico mínimo con estado `deleted`, ID y datos de la carga para
+rechazar reintentos antiguos; ya no contiene el archivo ni consume la cuota de imágenes.
+Los recibos guardan IDs y confirmaciones, nunca las fichas o notas eliminadas. No hay
+recuperación desde la aplicación: usa tus copias manuales si necesitas restaurar datos.
+
+### Aplicar sobre 0.4.6
+
+1. Conserva una copia manual de código/datos y extrae este ZIP en la raíz del proyecto.
+   Se sustituyen solo los archivos incluidos, respetando sus carpetas.
+2. **No ejecutes SQL ni cambies variables, buckets o dependencias.** Se usan las tablas,
+   permisos, estados de carga y límites existentes hasta la migración 008.
+3. Desde la raíz, ejecuta tú:
+
+```text
+npm install --package-lock-only --ignore-scripts
+npm test
+npm run build
+```
+
+El primer comando alinea el lockfile con 0.4.7. Reinicia servidor y Vite. Ejecuta la
+integración `npm run test:narrative` solo con servidor/base/Storage **descartables**,
+`.env.test`, migraciones 001–008 y las tres cuentas de pruebas de las secciones previas.
+La integración crea y elimina sus propias fichas e imágenes; nunca debe usar producción.
+4. Después de verificar, prepara el commit y sube la entrega:
+
+```text
+git check-ignore .env
+git add GUIA_DEL_PROYECTO.md THIRD_PARTY_NOTICES.md package-lock.json package.json server/campaign-images.js server/game.js server/media-deletion.js server/room-tools.js src/access.js src/campaign-card.js src/campaign-images.js src/card-actions.js src/character-creator.js src/checkboxes.js src/game.js src/narrative-room.js src/npc-workspace.js src/portrait-picker.js src/spell-rows.js src/styles/cards-and-controls.css src/styles/npcs.css tests/media-deletion.test.js tests/narrative.integration.js tests/style-assets.test.js
+git diff --cached --stat
+git commit -m "feat: Tarjetas de fuego, casillas animadas y eliminacion con limpieza de retratos"
+git push origin main
+```
+
+El commit es una sugerencia; el asistente no creó commits, hashes ni pushes. Publica
+frontend y servidor juntos; espera Ready en Vercel y recarga Production para cargar
+los módulos y estilos nuevos. El ZIP no incluye `.env`, dependencias ni `dist`.
+
+### Comprobaciones a tu cargo
+
+- Tarjetas de campaña, sus vistas previas, NPC y personajes: borde degradado, brillo
+  y contracción interior sin saltos de distribución; formato de campañas 16:9,
+  retratos verticales y separación de 0.4.6 conservados. Probar textos largos,
+  imágenes ausentes, móvil y zoom 125/200 %.
+- Papelera: oculta sin hover, visible con hover/foco y en táctil; al activarla no
+  abre la ficha. Confirmación con nombre exacto, Cancelar no cambia nada, Eliminar
+  es la única acción resaltada. Escape cancela antes de confirmar y el foco regresa
+  al control cuando aún existe. Probar un nombre que contenga signos como < y >.
+- NPC descartable con retrato exclusivo y ficha: cancelar, después eliminar; verificar
+  que desaparecen NPC y ficha, el archivo se borra de Storage y disminuye su cuota.
+  Repetir con retrato reutilizado o incluido en handout: debe conservar la imagen
+  y mostrar el aviso. El historial de presentaciones sigue disponible.
+- Personaje propio descartable con notas y solicitudes: eliminar y confirmar que
+  desaparece de Mis personajes, campaña y Compartidos. Probar también una copia que
+  reutiliza retrato: la primera eliminación conserva la imagen; la última la limpia.
+  GM/administrador no pueden borrar fichas ajenas ni jugadores pueden borrar NPC.
+- Galería: imagen libre, protegida por referencias y carga pendiente. La libre se
+  elimina tras confirmar; la protegida queda bloqueada. Verificar Storage y los
+  contadores, no solo la desaparición visual de la tarjeta.
+- Dos pestañas y pérdida de red en un entorno descartable: versión antigua devuelve
+  conflicto; respuesta perdida permite repetir la misma operación; fallo de Storage
+  no libera cuota prematuramente. Probar terminar una limpieza pendiente desde la
+  biblioteca, y pérdida de permisos o transferencia del GM durante el proceso.
+- Casillas: marcar/desmarcar con clic y Espacio, clic en etiqueta, Tab, disabled,
+  required y estados guardados. Revisar Mostrar contraseña, confirmación administrativa,
+  inspiración, salvaciones, habilidades, muerte, conjuros preparados —también filas
+  añadidas después—, visibilidad de NPC y cuadrícula.
+- Movimiento reducido y contraste alto del sistema: controles aún distinguibles y
+  foco visible. Regresión de acceso, invitaciones, creador, panel 16:9, guardado,
+  chat/dados, notas, mapas, Galería y carga progresiva.
+
+Se añaden pruebas unitarias de reserva/limpieza, imagen referenciada, recuperación
+tras fallo de Storage y control de propietario/GM; la integración narrativa añade
+eliminación, idempotencia, ficha cascada y liberación de cuota. **Pruebas escritas,
+no ejecutadas por el asistente.** Se revisaron estáticamente los módulos afectados
+y el CSS completo de las referencias externas; no se ejecutó Vulkan, SQL, instalación,
+compilación ni validación visual de la aplicación. Las casillas mantienen la animación
+solicitada; se conserva su alternativa sin movimiento por accesibilidad.
+
+**Registro / commit sugerido:** 0.4.7 — Tarjetas con marco de fuego, personajes en
+formato vertical, casillas animadas y eliminación confirmada de NPC/personajes/imágenes
+con limpieza de retratos sin uso. 0.4.6 validada por el usuario; 0.4.7 para sus pruebas.
