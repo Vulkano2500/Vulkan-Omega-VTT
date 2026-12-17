@@ -3,32 +3,7 @@
 .campaign-tile > .campaign-card-link { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; margin: 0; border: 0; border-radius: inherit; background: transparent; box-shadow: none; }
 .campaign-tile > .campaign-card-link:hover { background: #ffbd7510; }
 .campaign-tile > .campaign-card-link:focus-visible { outline: 3px solid #ffc18b; outline-offset: -5px; }
-.session-shell .immersive-room { --hud-height: 146px; }
-.session-shell .tactical-hud { display: none; }
-.session-shell .is-tactical .tactical-hud { position: absolute; z-index: 20; inset: auto 0 0; height: var(--hud-height); display: grid; grid-template-columns: 110px minmax(145px,210px) minmax(130px,180px) minmax(300px,1fr); grid-template-rows: 1fr 1fr; align-items: center; gap: 8px 16px; padding: 12px 24px; background: linear-gradient(#231715e8,#100d0cf5); border-top: 1px solid #eb6b3b99; box-shadow: 0 -1px 14px #d5352426; backdrop-filter: blur(16px); }
-.session-shell .hud-portrait { grid-row: 1/3; position: relative; width: 110px; height: 110px; display: grid; place-items: center; }
-.session-shell .hud-face { width: 80px; height: 80px; border-radius: 50%; overflow: hidden; background: #31211b; display: grid; place-items: center; font: bold 2rem Georgia,serif; }
-.session-shell .hud-face img { width: 100%; height: 100%; object-fit: cover; }
-.session-shell .hud-class-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
-.session-shell .hud-identity { grid-column: 2; grid-row: 1/3; display: grid; gap: 8px; min-width: 0; }
-.session-shell .hud-identity label,.session-shell .hud-hp-form label { display: grid; gap: 5px; margin: 0; color: #d8b9a3; font-size: .66rem; }
-.session-shell .hud-identity select,.session-shell .hud-hp-form input { min-height: 34px; height: 34px; padding: 6px 8px; margin: 0; font-size: .8rem; min-width: 0; }
-.session-shell .hud-hp-text { font-size: .72rem; font-variant-numeric: tabular-nums; }
-.session-shell .hud-identity meter { width: 100%; height: 14px; accent-color: #bd3234; }
-.session-shell .hud-identity meter::-webkit-meter-optimum-value { background: linear-gradient(90deg,#721a22,#e34243); }
-.session-shell .hud-hp-form { grid-column: 3; grid-row: 1/3; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; min-width: 0; }
-.session-shell .hud-hp-form button { grid-column: 1/-1; min-height: 32px; padding: 6px; }
-.session-shell .hud-actions { grid-column: 4; grid-row: 2; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
-.session-shell .hud-actions button { min-height: 34px; padding: 7px 10px; font-size: .7rem; }
-.session-shell .is-tactical .tactical-hud .room-dice-dock { position: relative; grid-column: 4; grid-row: 1; left: auto; bottom: auto; transform: none; justify-self: center; max-width: 100%; width: max-content; min-width: 0; margin: 0; padding: 5px 8px; }
-.session-shell .is-tactical .narrative-toolbar,.session-shell .is-tactical .room-modes { display: none; }
-.session-shell .is-tactical .narrative-status { top: 12px; max-width: calc(100% - 440px); }
-.session-shell .is-tactical .narrative-chat.glass { top: 54px; bottom: calc(var(--hud-height) + 64px); width: 288px; }
-.session-shell .is-tactical:not(.ui-minimized) .room-chat-tool { position: fixed; left: 32px; bottom: calc(var(--hud-height) + 14px); width: 90px; border: 1px solid #d89b6277; border-radius: 22px; background: #1b1513e6; }
-.session-shell .is-tactical .room-panel { bottom: calc(var(--hud-height) + 14px); }
-.session-shell .is-tactical .room-rail { bottom: auto; max-height: calc(100% - var(--hud-height) - 40px); overflow: visible; }
 .session-shell .tactical-viewport { touch-action: none; }
-.session-shell .is-tactical .tactical-viewport { bottom: var(--hud-height); }
 .session-shell .tactical-surface { pointer-events: auto; overflow: hidden; }
 .session-shell .tactical-svg,.session-shell .tactical-tokens { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .session-shell .tactical-token { position: absolute; transform: translate(-50%,-50%); display: grid; place-items: center; pointer-events: auto; padding: 0; min-height: 0; border: 2px solid #e6b479; border-radius: 50%; overflow: hidden; background: #2e2020; color: #fff3da; box-shadow: 0 2px 8px #0008; font-size: 16px; }
@@ -58,32 +33,11 @@
 .companion-dialog { max-width: min(650px,calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
 .companion-dialog form { display: grid; gap: 16px; }
 .companion-dialog form label { display: grid; gap: 6px; }
-.session-shell .is-tactical.ui-minimized .tactical-hud { display: none; }
 .session-shell .is-tactical.ui-minimized .tactical-viewport { bottom: 0; }
 .session-shell .is-tactical.ui-minimized.minimized-chat .narrative-chat.glass { bottom: 24px; }
 @media(max-width:1050px) {
- .session-shell .immersive-room { --hud-height: 184px; }
- .session-shell .is-tactical .tactical-hud { grid-template-columns: 86px minmax(130px,1fr) minmax(120px,1fr); gap: 8px 12px; padding: 10px 16px; }
- .session-shell .hud-portrait { width: 86px; height: 86px; grid-row: 1; }
- .session-shell .hud-face { width: 64px; height: 64px; }
- .session-shell .hud-identity { grid-row: 1; }
- .session-shell .hud-hp-form { grid-row: 1; }
- .session-shell .hud-actions { grid-column: 1/3; grid-row: 2; }
- .session-shell .is-tactical .tactical-hud .room-dice-dock { grid-column: 3; grid-row: 2; padding: 5px; }
  .session-shell .is-tactical .room-quick-dice { flex-wrap: wrap; justify-content: center; }
- .session-shell .is-tactical .room-quick-dice button { min-width: 30px; min-height: 30px; padding: 4px; }
  .session-shell .tactical-tools { right: 80px; max-width: calc(100% - 110px); }
-}
-@media(max-width:600px) {
- .session-shell .immersive-room { --hud-height: 220px; }
- .session-shell .is-tactical .tactical-hud { grid-template-columns: 70px 1fr 1fr; padding: 10px; gap: 8px; }
- .session-shell .hud-portrait { width: 70px; height: 70px; }
- .session-shell .hud-face { width: 52px; height: 52px; }
- .session-shell .hud-actions { grid-column: 1/-1; grid-row: 3; }
- .session-shell .is-tactical .tactical-hud .room-dice-dock { grid-column: 1/-1; grid-row: 2; }
- .session-shell .is-tactical .tactical-hud { grid-template-rows: auto auto auto; }
- .session-shell .hud-hp-text { font-size: .6rem; }
- .session-shell .is-tactical .narrative-chat.glass { top: 40px; width: min(288px,calc(100% - 96px)); left: 12px; }
 }
 @media(prefers-reduced-motion:reduce) { .campaign-tile > .campaign-card-link { transition: none; } }
 
@@ -92,3 +46,18 @@
 .session-shell .tactical-viewport:not(.map-loading) .tactical-surface > img { animation: board-image-in .22s ease-out; }
 @keyframes board-image-in { from { opacity: 0; } to { opacity: 1; } }
 @media(prefers-reduced-motion:reduce) { .session-shell .tactical-viewport .tactical-surface > img { animation: none; } }
+
+/* 0.5.1: el chat usa el mismo espacio en todos sus estados. */
+.session-shell .room-rail { width: 48px; padding-inline: 3px; scrollbar-width: none; }
+.session-shell .room-rail::-webkit-scrollbar { display: none; }
+.session-shell .room-rail .room-tool { flex: 0 0 40px; min-width: 40px; min-height: 40px; }
+.session-shell .room-rail .room-tool:focus-visible { outline-offset: -3px; }
+.session-shell .room-rail .room-chat-tool { position: relative; inset: auto; display: grid; place-items: center; width: 40px; height: 40px; margin: 0; padding: 0; border: 1px solid transparent; border-radius: 50%; color: #e9d3c1; opacity: .7; background: transparent; box-shadow: none; transition: color .15s ease-out,opacity .15s ease-out,background-color .15s ease-out,box-shadow .15s ease-out; }
+.session-shell .room-rail .room-chat-tool svg { display: block; width: 20px; height: 20px; pointer-events: none; }
+.session-shell .room-rail .room-chat-tool[aria-pressed=true] { opacity: 1; color: #ffb68a; background: #a42b263d; border-color: #e26b4e88; box-shadow: inset 0 0 12px #e4412926; }
+.session-shell .room-rail .room-chat-tool[aria-pressed=true] svg { filter: drop-shadow(0 0 4px #f04c36aa); }
+.session-shell .room-rail .room-chat-tool:hover,.session-shell .room-rail .room-chat-tool:focus-visible { opacity: 1; }
+@media(prefers-reduced-motion:reduce) { .session-shell .room-rail .room-chat-tool { transition: none; } }
+
+.session-shell .board-hp-controls { display: grid; gap: 12px; min-width: 0; padding: 12px; margin: 0; border: 1px solid #d5a4752b; border-radius: 12px; }
+.session-shell .board-hp-fields { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; }

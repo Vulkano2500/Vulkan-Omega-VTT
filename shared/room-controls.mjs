@@ -14,3 +14,8 @@ export function roomActivity({loaded=false,archived=false,session=null,joined=fa
  return {canChat:true,canRoll:session.state!=='paused',message:session.state==='paused'?'Sesión en pausa: puedes enviar texto; las tiradas esperan a que el GM reanude.':'Enter para enviar · Shift+Enter para un salto de línea.',action:null};
 }
 export function sendsChat(event){return event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229;}
+
+export function isRoomChatVisible({minimized=false,minimizedChat=false,chatHidden=false,compact=false,panelCollapsed=false}={}){
+ if(minimized)return minimizedChat;
+ return !chatHidden&&(!compact||panelCollapsed);
+}

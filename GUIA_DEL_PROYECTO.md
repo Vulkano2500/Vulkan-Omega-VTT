@@ -2,9 +2,10 @@
 
 ## Estado de la entrega
 
-**17 de diciembre de 2026 · 0.4.8 validada por el usuario: «todo funciona bien».
-Entrega 0.5.0 · Etapa 5: tablero persistente, herramientas, barra inferior y control de criaturas.
-Código preparado; compilación, pruebas locales y validación en Vercel pendientes a cargo del usuario.**
+**17 de diciembre de 2026 · 0.5.0 aplicada; el usuario confirmó resuelto el incidente
+por SQL 009 pendiente y reanudó las pruebas. La etapa 5 continúa en validación.
+Entrega 0.5.1 · Tablero despejado y chat integrado en la barra lateral derecha.
+Pendiente de compilación, pruebas y validación visual a cargo del usuario.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -24,12 +25,11 @@ Las instrucciones son para que tú las ejecutes. Las etapas anteriores conservan
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 5; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
-La versión 0.5.0 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.5.1 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.5.0 · Etapa 5: tablero de Vulkan», al final.
-Se aplica sobre 0.4.8. Incluye SQL 009 y requiere elevar a 8 MB el límite del bucket
-privado `vulkan-campaign-images`. No requiere claves nuevas ni dependencias nuevas.
-Las secciones anteriores son el historial y sus instrucciones corresponden a esas entregas.**
+**Para aplicar esta entrega lee «0.5.1 · Tablero despejado y chat lateral», al final.
+Se aplica sobre 0.5.0 con SQL 009 ya aplicado. No requiere SQL, cambios de buckets,
+variables ni dependencias. Las instrucciones anteriores corresponden al historial.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -3211,3 +3211,128 @@ solicitudes/control de criaturas, mapas por fragmentos y tarjetas de campaña cl
 Revisión estática con Ponytail y Make Interfaces Feel Better; no se ejecutaron Vulkan,
 npm, pruebas, SQL, compilación, navegador ni despliegue. No se modificó el repositorio
 original: se entrega un ZIP incremental preparado en una carpeta de entrega aparte.
+
+
+## 0.5.1 · Tablero despejado y chat lateral
+
+**Base 0.5.0 instalada; etapa 5 en pruebas.** El usuario confirmó que el problema
+anterior de carga quedó resuelto después de aplicar SQL 009. Los registros de Vercel
+habían mostrado `42P01` y `42703`; la comprobación de Supabase devolvió migración 9
+no registrada, tabla táctica inexistente y columna de aprobación ausente. No se
+registró una eliminación de imágenes como explicación de aquella incidencia.
+Esta confirmación no equivale a dar por probadas todas las funciones de la etapa 5.
+
+### Acuerdo actualizado de interfaz
+
+A petición del usuario se retira la barra completa del personaje que se introdujo en
+0.5.0: retrato, marco, selector, PG y fila de acciones permanentes. Este acuerdo
+sustituye la propuesta anterior de HUD tipo videojuego. El mapa recupera toda su
+altura, sin el espacio reservado para esa barra. No se crea un header de página.
+
+Se recupera la disposición anterior: dados flotantes abajo, chat a la izquierda,
+selector Narrativa/Táctico y acciones flotantes compactas; herramientas y paneles
+a la **derecha**, según la aclaración expresa del usuario. Se conservan la medición
+en metros, formas, lápiz, colocación y movimiento de tokens, niebla manual, escenas,
+control de criaturas, permisos, sincronización y datos persistentes de 0.5.0.
+
+La edición rápida de PG actuales/temporales pasa a **Configurar mapa → seleccionar
+token → Puntos de golpe**, un apartado cerrado inicialmente. Usa los mismos PG de
+la ficha y las mismas comprobaciones de propietario/controlador/GM, sesión activa,
+pausa y versión. No queda un formulario permanente de PG sobre el mapa. Mi ficha
+abre la ficha del NPC autorizado si esa es la identidad elegida en el chat.
+
+El chat usa un icono SVG de bocadillo integrado en la barra lateral, con el mismo
+espacio de 40×40 px abierto, cerrado, enfocado o minimizado. No se desplaza fuera
+de la barra ni cambia a una etiqueta ancha. Abierto: luz carmesí cálida y borde.
+Cerrado: icono atenuado. El estado también se comunica mediante `aria-pressed`,
+`aria-expanded`, nombre accesible y asociación con el panel; no depende solo del color.
+
+La iluminación sigue la visibilidad real: en móvil, abrir el panel lateral oculta
+el chat y apaga su icono. Pulsarlo abre el chat y pliega el panel. Al minimizar la UI
+se mantiene el modo de solo chat; el icono sigue dentro de la barra derecha. Cambiar
+el ancho de la ventana actualiza ese estado. La barra conserva desplazamiento para
+alcanzar todos los iconos en pantallas de poca altura, sin encoger sus botones.
+
+### Aplicar sobre 0.5.0
+
+1. Extrae el ZIP incremental en la raíz del proyecto 0.5.0 y reemplaza sus archivos.
+   Incluye esta guía, `package.json`, tres archivos de interfaz, el modelo compartido
+   del chat y su prueba. No contiene imágenes nuevas ni modifica datos de Supabase.
+2. **No ejecutes SQL ni repitas 009.** Conserva el bucket de campaña privado a 8 MB,
+   el de retratos privado con su límite anterior, y las variables actuales.
+3. Desde la raíz del proyecto, ejecuta tú:
+
+```text
+npm install --package-lock-only --ignore-scripts
+npm test
+npm run build
+```
+
+El primer comando actualiza la versión del lockfile a 0.5.1. No hay dependencias nuevas.
+Si un comando falla, conserva el mensaje y no continúes con el despliegue.
+
+4. Después de tus comprobaciones locales, prepara el commit:
+
+```text
+git check-ignore .env
+git status
+git add GUIA_DEL_PROYECTO.md package.json package-lock.json src/narrative-room.js src/tactical-workspace.js src/styles/tactical.css shared/room-controls.mjs tests/room-controls.test.js
+git diff --cached --stat
+git diff --cached --name-only
+git commit -m "fix: Simplificar tablero y fijar icono de chat lateral"
+git push origin main
+```
+
+El comando de comprobación debe mostrar `.env`; revisa los archivos preparados antes
+del commit. El commit indicado es sugerido: el asistente no lo ejecutó ni hizo push.
+
+5. Espera **Ready** del commit nuevo en Production de Vercel y recarga la aplicación
+con **Ctrl + Shift + R**. Cierra las pestañas antiguas para probar el cliente nuevo.
+No se necesita cambiar APP_ORIGIN, claves, configuración de Vercel ni la base de datos.
+
+### Comprobaciones a tu cargo
+
+- En Táctico no existe la barra del personaje ni una franja vacía donde estaba.
+  El mapa usa toda la altura; los dados quedan flotando abajo y abren la fórmula
+  al elegir un dado. Conservan sus modificadores y confirmación de lanzamiento.
+- Las acciones flotantes y el cambio Narrativa/Táctico siguen accesibles. No aparece
+  el header de gestión dentro de la sala. Los paneles y la barra de herramientas
+  permanecen a la derecha.
+- El chat tiene únicamente su icono dentro de esa barra. Alternar abierto/cerrado,
+  hover y foco de teclado no modifica su ancho ni posición. Encendido al verse el
+  chat; atenuado cuando no se ve.
+- Abrir/cerrar panel, minimizar la UI, mostrar solo chat, volver a ocultarlo y
+  restaurar la interfaz. Comprobar también Tab/Enter/Espacio y foco visible.
+- En móvil o ancho ≤800 px, el panel abierto y el chat alternan como antes. El icono
+  se apaga si el panel oculta el chat. Redimensionar entre escritorio y móvil debe
+  actualizar la luz sin necesidad de volver a pulsar el icono.
+- Pantalla de 1366×768, escritorio ancho y poca altura: iconos dentro de la barra,
+  accesibles al desplazarse, sin hueco inferior del HUD. Confirmar zoom del navegador
+  al 200 % y la preferencia de movimiento reducido.
+- Medir en metros, dibujar, colocar/mover tokens, mostrar/ocultar niebla y cambiar
+  de escena. Recargar y comprobar que se conservan los datos guardados.
+- Seleccionar un token controlado y abrir Puntos de golpe en su panel. Cambiar PG,
+  recargar y comprobar su ficha. Bloquear cambios al pausar y para usuarios sin control.
+  Un NPC sin máximos definidos conserva la indicación de completar su ficha.
+- Enviar mensajes y dados como usuario, personaje y NPC autorizado; abrir Mi ficha
+  con cada identidad. Las notas privadas, handouts y criaturas conservan sus permisos.
+
+### Revisión y límites
+
+Revisión estática con Ponytail, Make Interfaces Feel Better y la guía de Better Icons.
+Se reutiliza el patrón SVG nativo de Vulkan, sin instalar biblioteca de iconos. Se
+retiraron el DOM, los callbacks y el CSS del HUD; se conservaron los controles y las
+API del tablero. El nuevo estado del chat tiene casos unitarios para escritorio,
+móvil y modo minimizado, escritos para que los ejecutes tú.
+
+Se inspeccionaron el layout y los selectores de sala, composición de la barra, foco,
+estados del icono y transiciones limitadas a color/opacidad/sombra. No se cambian
+la tipografía ni las animaciones de carga anteriores. Se evitó ocultar el HUD solo
+con CSS, mantener su altura reservada o instalar dependencias para un icono.
+No se ejecutó Vulkan, npm, tests, compilación ni navegador, ni se tocaron Supabase,
+GitHub o Vercel. La composición visual y las pruebas funcionales están pendientes
+de tu validación; esta entrega no declara cerrada la etapa 5.
+
+**Registro / commit sugerido:** 0.5.1 — Retirar HUD del personaje, recuperar dados
+flotantes y altura del mapa, conservar herramientas y PG bajo demanda, e integrar
+un icono fijo del chat con luz según su visibilidad real en la barra derecha.

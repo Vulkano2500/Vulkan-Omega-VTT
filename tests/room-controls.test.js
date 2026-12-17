@@ -29,3 +29,19 @@ test('Enter envía, Shift+Enter conserva líneas y una composición IME no enví
  assert.equal(sendsChat({key:'Enter'}),true);assert.equal(sendsChat({key:'Enter',shiftKey:true}),false);
  assert.equal(sendsChat({key:'Enter',isComposing:true}),false);assert.equal(sendsChat({key:'Enter',keyCode:229}),false);assert.equal(sendsChat({key:'a'}),false);
 });
+
+test('la luz del chat refleja su visibilidad en escritorio, móvil y UI minimizada',async()=>{
+ const {isRoomChatVisible}=await controls;
+ for(const [state,visible]of [
+  [{},true],
+  [{chatHidden:true},false],
+  [{panelCollapsed:true},true],
+  [{compact:true},false],
+  [{compact:true,panelCollapsed:true},true],
+  [{compact:true,panelCollapsed:true,chatHidden:true},false],
+  [{minimized:true},false],
+  [{minimized:true,minimizedChat:true},true],
+  [{minimized:true,minimizedChat:true,compact:true,chatHidden:true},true],
+  [{minimizedChat:true,chatHidden:true},false],
+ ])assert.equal(isRoomChatVisible(state),visible,JSON.stringify(state));
+});
