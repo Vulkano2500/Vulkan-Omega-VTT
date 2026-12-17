@@ -2,8 +2,8 @@
 
 ## Estado de la entrega
 
-**17 de diciembre de 2026 · Entrega 0.4.6 confirmada por el usuario.
-Entrega 0.4.7 · Tarjetas, casillas animadas y eliminación con limpieza de retratos. Pendiente de tus pruebas.**
+**17 de diciembre de 2026 · 0.4.7 aplicada por el usuario, con una regresión visual en los retratos.
+Entrega 0.4.8 · Corrección de retratos ocultos en tarjetas. Pendiente de tu validación visual.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -23,9 +23,9 @@ Las instrucciones son para que tú las ejecutes. La etapa 3 queda validada por t
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 4; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
-La versión 0.4.7 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.4.8 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.4.7 · Tarjetas y eliminación», al final. Se aplica sobre 0.4.6 con el SQL 008 ya aplicado. No requiere SQL, buckets, variables ni dependencias nuevos. Las secciones anteriores conservan el historial.**
+**Para aplicar esta entrega lee «0.4.8 · Retratos visibles», al final. Se aplica sobre 0.4.7. No requiere SQL, nuevas imágenes, variables ni dependencias. Las secciones anteriores conservan el historial.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -2903,3 +2903,70 @@ solicitada; se conserva su alternativa sin movimiento por accesibilidad.
 **Registro / commit sugerido:** 0.4.7 — Tarjetas con marco de fuego, personajes en
 formato vertical, casillas animadas y eliminación confirmada de NPC/personajes/imágenes
 con limpieza de retratos sin uso. 0.4.6 validada por el usuario; 0.4.7 para sus pruebas.
+
+
+## 0.4.8 · Retratos visibles
+
+**Base 0.4.7 aplicada por el usuario con incidencia visual en retratos.
+0.4.8 pendiente de su validación. No se registra un cierre completo de 0.4.7.**
+
+### Causa y corrección
+
+La regla `.portrait-card-open > :empty` de 0.4.7 ocultaba todo hijo sin contenido
+interno. Un `<img>` también coincide con `:empty`, aunque tenga una URL válida,
+por lo que el propio estilo ocultaba los retratos creados por el componente común.
+La captura y el código permiten localizar esa causa; el asistente no ejecutó la app.
+
+Se sustituye por `.portrait-card-open > small:empty`: solo se ocultan las etiquetas
+opcionales vacías. El mismo arreglo alcanza NPC de campaña, Mis personajes, Fichas
+incorporadas y Personajes compartidos. Se conservan las URL autenticadas, los recortes
+cuadrados, el marco de fuego, la papelera y la privacidad de los datos.
+
+No se modifican fichas, referencias ni archivos de Storage. **No vuelvas a subir los
+retratos como solución a este fallo.** Si un archivo fue eliminado realmente antes,
+esta corrección visual no lo restaura; sigue vigente la protección de imágenes en uso.
+
+### Aplicar sobre 0.4.7
+
+1. Extrae el ZIP incremental en la raíz del proyecto, respetando sus carpetas.
+   Solo contiene el CSS corregido, `package.json` y esta guía acumulativa.
+2. No ejecutes SQL ni cambies buckets, claves, variables o dependencias.
+3. Ejecuta tú desde la raíz:
+
+```text
+npm install --package-lock-only --ignore-scripts
+npm test
+npm run build
+```
+
+El primer comando alinea el lockfile con la versión 0.4.8. Después de comprobar:
+
+```text
+git check-ignore .env
+git add GUIA_DEL_PROYECTO.md package.json package-lock.json src/styles/cards-and-controls.css
+git diff --cached --stat
+git commit -m "fix: Mostrar retratos de NPC y personajes en las tarjetas"
+git push origin main
+```
+
+El commit es sugerido; el asistente no creó un commit ni hizo push. Espera Ready
+en Vercel y recarga Production para obtener el CSS nuevo; si conservas una pestaña
+abierta con el estilo antiguo, haz una recarga completa.
+
+### Comprobaciones a tu cargo
+
+- Los NPC existentes vuelven a mostrar sus retratos sin subir imágenes nuevas.
+- Revisar Mis personajes, Fichas incorporadas y Personajes compartidos. El retrato
+  sigue siendo cuadrado y la tarjeta mantiene título, descripción y papelera.
+- Comprobar una tarjeta sin retrato: conserva las iniciales. Las etiquetas opcionales
+  vacías siguen ocultas y una tarjeta compartida sigue mostrando solo lo permitido.
+- Revisar hover, foco, móvil y la confirmación de borrado, sin confirmar eliminaciones
+  de datos que quieras conservar.
+
+Revisión estática con Ponytail y Debugging and Error Recovery. No se ejecutó Vulkan,
+compilación, pruebas ni validación visual en navegador. Para este ajuste de un selector
+CSS no se añaden pruebas que solo comparen su texto; la comprobación de regresión es
+visual y queda descrita arriba para que la ejecutes tú.
+
+**Registro / commit sugerido:** 0.4.8 — Corrección del selector `:empty` que ocultaba
+los retratos de las tarjetas de NPC y personajes. Pendiente de validación del usuario.
