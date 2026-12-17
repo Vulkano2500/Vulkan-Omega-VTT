@@ -11,6 +11,7 @@ import './styles/immersive.css';
 import './styles/campaigns.css';
 import './styles/npcs.css';
 import './styles/cards-and-controls.css';
+import './styles/tactical.css';
 import {beginLoading} from './loading.js';
 import {foregroundRequest} from '../shared/loading-model.mjs';
 import { createWorkspace } from './game.js';
@@ -45,7 +46,7 @@ async function api(path, body, operationId, options = {}) {
       keepalive: Boolean(options.keepalive),
       headers: body === undefined ? {} : { 'Content-Type': body instanceof Blob ? body.type : 'application/json', 'X-CSRF-Token': csrf || '', ...(operationId ? { 'X-Operation-Id': operationId } : {}) },
       ...(body === undefined ? {} : { body: body instanceof Blob ? body : JSON.stringify(body) }),
-      signal: AbortSignal.timeout(body instanceof Blob ? 25000 : 15000),
+      signal: AbortSignal.timeout(options.timeout??(body instanceof Blob ? 25000 : 15000)),
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {

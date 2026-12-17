@@ -18,8 +18,8 @@ function sheet(value){
  }
  return result;
 }
-function view(row,isGm,includeSheet=false){
- const {id,campaign_id,name,description,image_id,visible,version,classification}=row;
- return {id,campaign_id,name,description,image_id,visible,version,classification,can_open:isGm,...(isGm&&includeSheet?{sheet:row.sheet}: {})};
+function view(row,isGm,includeSheet=false,actorId=null){
+ const {id,campaign_id,name,description,image_id,visible,version,classification,personal_portrait_id,controller_id,requested_by,approval_state}=row;const controlled=controller_id===actorId&&approval_state==='approved'&&['pet','familiar'].includes(classification);
+ return {id,campaign_id,name,description,image_id,visible,version,classification,personal_portrait_id,controller_id,requested_by,approval_state,can_open:isGm||controlled,...((isGm||controlled)&&includeSheet?{sheet:row.sheet}: {})};
 }
 module.exports={classification,sheet,view};

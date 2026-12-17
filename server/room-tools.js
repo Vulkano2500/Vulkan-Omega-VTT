@@ -14,8 +14,8 @@ async function roster(db,c,actor){
    FROM vulkan_game.characters ch JOIN vulkan_auth.users u ON u.id=ch.owner_id
    JOIN vulkan_game.members m ON m.user_id=ch.owner_id AND m.campaign_id=ch.campaign_id
    WHERE ch.campaign_id=$1 ORDER BY u.username,ch.id`,[c.id,actor.id,c.gm_id===actor.id])).rows;
- const npcs=(await db.query('SELECT id,campaign_id,name,description,image_id,visible,version,classification FROM vulkan_game.campaign_npcs WHERE campaign_id=$1 AND ($2 OR visible) ORDER BY created_at,id',[c.id,c.gm_id===actor.id])).rows;
- return {players,npcs:npcs.map(row=>NPC.view(row,c.gm_id===actor.id))};
+ const npcs=(await db.query("SELECT id,campaign_id,name,description,image_id,personal_portrait_id,controller_id,requested_by,approval_state,visible,version,classification FROM vulkan_game.campaign_npcs WHERE campaign_id=$1 AND ($2 OR (approval_state='approved' AND (visible OR controller_id=$3)) OR requested_by=$3) ORDER BY created_at,id",[c.id,c.gm_id===actor.id,actor.id])).rows;
+ return {players,npcs:npcs.map(row=>NPC.view(row,c.gm_id===actor.id,false,actor.id))};
 }
 async function lobby(db,c,actor){
  const presence=await E.snapshot(db,c.id),list=await roster(db,c,actor);
@@ -65,20 +65,22 @@ function install({router,route,campaign}){
  route('get','/campaigns/:id/narrative/npcs/:npcId',async(db,actor,req)=>{
   const c=await campaign(db,actor,req.params.id);R.query(req,[]);
   const row=(await db.query("SELECT n.*,COALESCE(s.sheet,'{}'::jsonb) AS sheet FROM vulkan_game.campaign_npcs n LEFT JOIN vulkan_game.campaign_npc_sheets s ON s.npc_id=n.id WHERE n.id=$1 AND n.campaign_id=$2",[R.id(req.params.npcId),c.id])).rows[0];
-  if(!row||c.gm_id!==actor.id&&!row.visible)throw unavailable();return NPC.view(row,c.gm_id===actor.id,true);
+  if(!row||c.gm_id!==actor.id&&!(row.approval_state==='approved'&&(row.visible||row.controller_id===actor.id))&&row.requested_by!==actor.id)throw unavailable();return NPC.view(row,c.gm_id===actor.id,true,actor.id);
  });
  route('post','/campaigns/:id/narrative/npcs',async(db,actor,req)=>{
-  const c=await campaign(db,actor,req.params.id,true,true);R.exact(req.body,['id','version','name','description','imageId','visible','classification','sheet']);
+  const c=await campaign(db,actor,req.params.id,true,true);R.exact(req.body,['id','version','name','description','imageId','visible','classification','sheet','keepPersonalPortrait']);
   if(typeof req.body.visible!=='boolean')throw new HttpError(400,'Visibilidad no válida.');
   const name=R.text(req.body.name,'Nombre',80,true),description=R.text(req.body.description??'','Descripción',4000);await readyImage(db,c.id,req.body.imageId);
   let old=null;
   if(req.body.id){old=(await db.query("SELECT n.*,COALESCE(s.sheet,'{}'::jsonb) AS sheet FROM vulkan_game.campaign_npcs n LEFT JOIN vulkan_game.campaign_npc_sheets s ON s.npc_id=n.id WHERE n.id=$1 AND n.campaign_id=$2",[R.id(req.body.id),c.id])).rows[0];if(!old)throw unavailable();R.checkVersion(old,req.body.version);}
+  if(old&&old.approval_state!=='approved'&&req.body.visible)throw new HttpError(409,'Aprueba primero la solicitud antes de hacerla visible.');
   const classification=NPC.classification(req.body.classification===undefined?(old?.classification??'ally'):req.body.classification);
   // Ausencia de sheet conserva los clientes anteriores; un objeto vacío crea un NPC narrativo.
+  if(req.body.keepPersonalPortrait!==undefined&&typeof req.body.keepPersonalPortrait!=='boolean')throw new HttpError(400,'Retrato no válido.');
   const sheet=NPC.sheet(req.body.sheet===undefined?(old?.sheet??{}):req.body.sheet);
   if(old?.visible||req.body.visible)await E.assertCampaignGameplay(db,c.id);
   let id;
-  if(old){id=old.id;await db.query('UPDATE vulkan_game.campaign_npcs SET name=$2,description=$3,image_id=$4,visible=$5,classification=$6,version=version+1 WHERE id=$1',[id,name,description,req.body.imageId,req.body.visible,classification]);}
+  if(old){id=old.id;await db.query('UPDATE vulkan_game.campaign_npcs SET name=$2,description=$3,image_id=$4,visible=$5,classification=$6,personal_portrait_id=CASE WHEN $7 THEN personal_portrait_id ELSE NULL END,version=version+1 WHERE id=$1',[id,name,description,req.body.imageId,req.body.visible,classification,!req.body.imageId&&(req.body.keepPersonalPortrait??true)]);}
   else id=(await db.query('INSERT INTO vulkan_game.campaign_npcs(campaign_id,name,description,image_id,visible,classification) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',[c.id,name,description,req.body.imageId,req.body.visible,classification])).rows[0].id;
   await db.query('INSERT INTO vulkan_game.campaign_npc_sheets(npc_id,sheet) VALUES($1,$2) ON CONFLICT(npc_id) DO UPDATE SET sheet=EXCLUDED.sheet',[id,JSON.stringify(sheet)]);
   await db.query('UPDATE vulkan_game.campaigns SET version=version+1 WHERE id=$1',[c.id]);return {ok:true,id};
@@ -87,7 +89,7 @@ function install({router,route,campaign}){
   const c=await campaign(db,actor,req.params.id,true,true);R.exact(req.body,['version']);
   const row=(await db.query('SELECT * FROM vulkan_game.campaign_npcs WHERE id=$1 AND campaign_id=$2',[R.id(req.params.npcId),c.id])).rows[0];if(!row)throw unavailable();R.checkVersion(row,req.body.version);if(row.visible)await E.assertCampaignGameplay(db,c.id);
   await db.query('DELETE FROM vulkan_game.campaign_npcs WHERE id=$1',[row.id]);await db.query('UPDATE vulkan_game.campaigns SET version=version+1 WHERE id=$1',[c.id]);
-  const media=await prepareDeletion(db,{kind:'campaign',id:row.image_id,campaignId:c.id});return {ok:true,id:row.id,...media};
+  const media=await prepareDeletion(db,{kind:'campaign',id:row.image_id,campaignId:c.id});return {ok:true,id:row.id,...media,personalPortraitKept:Boolean(row.personal_portrait_id),portraitKept:media.portraitKept||Boolean(row.personal_portrait_id)};
  },{afterCommit:(req,result)=>finishDeletion(req,result,campaign)});
  route('post','/campaigns/:id/narrative/board',async(db,actor,req)=>{
   const c=await campaign(db,actor,req.params.id,true,true);R.exact(req.body,['version','mode','imageId','gridSize','gridVisible']);
@@ -95,7 +97,7 @@ function install({router,route,campaign}){
   await readyImage(db,c.id,req.body.imageId);await db.query('INSERT INTO vulkan_game.narrative_state(campaign_id) VALUES($1) ON CONFLICT DO NOTHING',[c.id]);const row=(await db.query('SELECT * FROM vulkan_game.narrative_state WHERE campaign_id=$1',[c.id])).rows[0];R.checkVersion(row,req.body.version);
   if(!await E.current(db,c.id))throw new HttpError(409,'Inicia una sesión antes de cambiar de modo.');await E.assertCampaignGameplay(db,c.id);
   if(req.body.mode==='tactical'&&!req.body.imageId)throw new HttpError(400,'Selecciona una imagen de mapa antes de abrir Táctico.');
-  await db.query('UPDATE vulkan_game.narrative_state SET mode=$2,map_image_id=$3,grid_size=$4,grid_visible=$5,version=version+1 WHERE campaign_id=$1',[c.id,req.body.mode,req.body.imageId,req.body.gridSize,req.body.gridVisible]);return {ok:true,id:c.id};
+  await db.query('UPDATE vulkan_game.narrative_state SET mode=$2,map_image_id=$3,grid_size=$4,grid_visible=$5,version=version+1 WHERE campaign_id=$1',[c.id,req.body.mode,req.body.imageId,req.body.gridSize,req.body.gridVisible]);await require('./tactical').compatibleBoard(db,c,req.body);return {ok:true,id:c.id};
  });
 }
 module.exports={install,roster,lobby};

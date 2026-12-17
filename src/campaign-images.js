@@ -10,15 +10,15 @@ function animated(buffer){
  if(bytes[0]===137&&word(1)==='PNG\r'){for(let i=8;i+12<=bytes.length;){if(word(i+4)==='acTL')return true;const size=view.getUint32(i);i+=12+size;}}
  return false;
 }
-export async function optimizeCampaignImage(file){
+export async function optimizeCampaignImage(file,{map=false}={}){
  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>16000000)throw new Error('Selecciona JPEG, PNG o WebP estático de hasta 16 MB para optimizar.');
  if(animated(await file.arrayBuffer()))throw new Error('Las imágenes animadas no están permitidas.');
  const bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});
  try{
   if(bitmap.width>8192||bitmap.height>8192)throw new Error('El original no puede superar 8192 píxeles por lado.');
-  const scale=Math.min(1,2560/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
-  for(const quality of [.88,.72,.60]){const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality));if(blob?.type==='image/webp'&&blob.size<=4000000)return blob;}
-  throw new Error('No se pudo optimizar la imagen a 4 MB. Reduce sus dimensiones.');
+  const scale=Math.min(1,(map?4096:2560)/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+  for(const quality of [.88,.72,.60]){const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality));if(blob?.type==='image/webp'&&blob.size<=(map?8000000:4000000))return blob;}
+  throw new Error(`No se pudo optimizar la imagen a ${map?8:4} MB. Reduce sus dimensiones.`);
  }finally{bitmap.close();}
 }
 export function campaignImages(parent,{campaignId,api,onSelect,onError=()=>{},onCover,writable=true,initialCategory='other'}){
@@ -28,7 +28,7 @@ export function campaignImages(parent,{campaignId,api,onSelect,onError=()=>{},on
  for(const [key,title]of [['all','Todas'],...Object.entries(IMAGE_CATEGORIES)]){const control=button(title,()=>{filter=key;if(key!=='all')category.value=key;renderItems();});control.dataset.category=key;control.setAttribute('aria-pressed',String(key==='all'));filters.append(control);}
  const categoryLabel=el('label','Categoría de la nueva imagen');const category=el('select');for(const [key,title]of Object.entries(IMAGE_CATEGORIES)){const option=el('option',title);option.value=key;category.append(option);}category.value=initialCategory;category.disabled=!writable;categoryLabel.append(category);root.append(categoryLabel);
  const upload=el('div',undefined,'campaign-image-drop');const file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.hidden=true;
- const choose=button('Subir imagen',()=>file.click());choose.disabled=!writable;upload.append(choose,el('span','o arrástrala aquí · máximo final 4 MB'),file);root.append(upload);
+ const choose=button('Subir imagen',()=>file.click());choose.disabled=!writable;upload.append(choose,el('span','o arrástrala aquí · mapas 8 MB / 4096 px; otras imágenes 4 MB / 2560 px'),file);root.append(upload);
  const retry=button('Reintentar la misma carga',()=>void send());retry.hidden=true;root.append(retry);
  const discard=button('Descartar reintento',()=>{if(busy)return;pending=null;retry.hidden=true;discard.hidden=true;status.textContent='Reintento descartado. Revisa la lista para reutilizar o eliminar cualquier carga ya reservada.';});discard.hidden=true;root.append(discard);
  const remove=deletionDialog({api,onError,onComplete:()=>refresh()});
@@ -55,11 +55,18 @@ export function campaignImages(parent,{campaignId,api,onSelect,onError=()=>{},on
   if(!visible.length)list.append(el('p','No hay imágenes en este filtro.','note'));revealContent(list);
  }
  async function send(){if(!pending||busy||disposed)return;busy=true;choose.disabled=true;retry.disabled=true;status.textContent='Subiendo imagen optimizada…';
-  try{const result=await api(`/game/campaign-images/${campaignId}/upload?category=${pending.category}`,pending.blob,pending.id);if(disposed)return;pending=null;retry.hidden=true;discard.hidden=true;onSelect?.(result.id);await refresh();}
+  try{const result=pending.category==='map'?await sendMap(pending):await api(`/game/campaign-images/${campaignId}/upload?category=${pending.category}`,pending.blob,pending.id);if(disposed)return;pending=null;retry.hidden=true;discard.hidden=true;onSelect?.(result.id);await refresh();}
   catch(error){retry.hidden=false;discard.hidden=false;await failure(error);}finally{busy=false;choose.disabled=!writable;retry.disabled=false;}
  }
+ async function sendMap(item){
+  if(!item.hash){const hash=await crypto.subtle.digest('SHA-256',await item.blob.arrayBuffer());item.hash=[...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('');}
+  const upload=await api(`/game/map-uploads/${campaignId}/init`,{bytes:item.blob.size,hash:item.hash},item.id);
+  if(upload.ready)return {id:upload.id};
+  if(!upload.assembled)for(let index=0;index<Math.ceil(item.blob.size/1000000);index++){if(disposed)throw new Error('Carga interrumpida. Puedes eliminar la reserva pendiente desde Galería.');status.textContent=`Subiendo mapa · fragmento ${index+1} de ${Math.ceil(item.blob.size/1000000)}`;await api(`/game/map-uploads/${campaignId}/${upload.id}/parts/${index}`,item.blob.slice(index*1000000,(index+1)*1000000,'image/webp'),item.id);}
+  status.textContent='Validando mapa y liberando fragmentos temporales…';return api(`/game/map-uploads/${campaignId}/${upload.id}/finish`,{},item.id,{timeout:29000});
+ }
  async function select(source){if(!source||busy||!writable)return;if(pending){status.textContent='Resuelve primero la carga pendiente con Reintentar; también puedes eliminar su reserva desde la lista.';return;}busy=true;choose.disabled=true;status.textContent='Optimizando imagen…';
-  try{const blob=await optimizeCampaignImage(source);if(disposed)return;pending={blob,id:crypto.randomUUID(),category:category.value};}catch(error){await failure(error);}finally{busy=false;choose.disabled=!writable;file.value='';}
+  try{const selectedCategory=category.value,blob=await optimizeCampaignImage(source,{map:selectedCategory==='map'});if(disposed)return;pending={blob,id:crypto.randomUUID(),category:selectedCategory};}catch(error){await failure(error);}finally{busy=false;choose.disabled=!writable;file.value='';}
   if(pending)await send();
  }
  file.addEventListener('change',()=>void select(file.files[0]));upload.addEventListener('dragover',event=>event.preventDefault());upload.addEventListener('drop',event=>{event.preventDefault();void select(event.dataTransfer.files[0]);});

@@ -1,4 +1,4 @@
-// EJECUCIÓN MANUAL: servidor local + base/Storage DESCARTABLES con migraciones 001–008.
+// EJECUCIÓN MANUAL: servidor local + base/Storage DESCARTABLES con migraciones 001–009.
 const test=require('node:test'),assert=require('node:assert/strict');const {randomUUID}=require('node:crypto');
 test('narración, imágenes privadas, chat, audiencias, dados y continuidad',async()=>{
  assert.equal(process.env.VULKAN_TEST_ISOLATED,'YES');const origin=process.env.APP_ORIGIN,url=new URL(origin);assert.equal(url.hostname,'127.0.0.1');assert.equal(url.protocol,'http:');

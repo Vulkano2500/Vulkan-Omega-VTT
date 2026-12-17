@@ -30,7 +30,7 @@ app.use('/api', (req, res, next) => {
   next();
 });
 app.use('/api', async (req, res, next) => {
-  const narrative=/^\/game\/campaigns\/[a-f0-9-]{36}\/narrative(?:\/|$)/i.test(req.path);
+  const narrative=/^\/game\/campaigns\/[a-f0-9-]{36}\/(?:narrative|tactical)(?:\/|$)/i.test(req.path);
   await limit(`${narrative?'narrative':'api'}:${req.ip}`,narrative?1200:180,60,secret);
   next();
 });

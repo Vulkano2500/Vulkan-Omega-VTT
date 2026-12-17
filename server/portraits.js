@@ -40,7 +40,7 @@ router.post('/upload',express.raw({type:'image/webp',limit:MAX}),async(req,res)=
 });
 router.get('/',async(req,res)=>{
   const result=await locked(req,false,async db=>{
-    const items=(await db.query(`SELECT p.id,p.bytes,p.state,EXISTS(SELECT 1 FROM vulkan_game.characters ch WHERE ch.portrait=p.id) AS in_use
+    const items=(await db.query(`SELECT p.id,p.bytes,p.state,EXISTS(SELECT 1 FROM vulkan_game.characters ch WHERE ch.portrait=p.id UNION ALL SELECT 1 FROM vulkan_game.campaign_npcs n WHERE n.personal_portrait_id=p.id UNION ALL SELECT 1 FROM vulkan_game.narrative_scenes WHERE personal_portrait_id=p.id UNION ALL SELECT 1 FROM vulkan_game.narrative_state WHERE presentation_personal_portrait_id=p.id) AS in_use
       FROM vulkan_game.portraits p WHERE p.owner_id=$1 AND p.state<>'deleted' ORDER BY p.created_at DESC`,[req.user.id])).rows;
     const total=(await db.query("SELECT COALESCE(sum(bytes),0)+(SELECT COALESCE(sum(bytes),0) FROM vulkan_game.campaign_images WHERE state<>'deleted') AS bytes FROM vulkan_game.portraits WHERE state<>'deleted'")).rows[0];
     return {items,personal:items.reduce((sum,row)=>sum+row.bytes,0),personalLimit:PERSONAL,global:Number(total.bytes),globalLimit:GLOBAL};
@@ -52,7 +52,7 @@ router.post('/:id/delete',async(req,res)=>{
     const row=(await db.query('SELECT * FROM vulkan_game.portraits WHERE id=$1 AND owner_id=$2',[id,req.user.id])).rows[0];
     if(!row) throw missing();
     if(row.state==='deleted') return;
-    if((await db.query('SELECT 1 FROM vulkan_game.characters WHERE portrait=$1 LIMIT 1',[id])).rowCount) throw new HttpError(409,'El retrato está en uso. Sustitúyelo en todas las fichas antes de eliminarlo.');
+    if((await db.query('SELECT 1 FROM vulkan_game.characters WHERE portrait=$1 UNION ALL SELECT 1 FROM vulkan_game.campaign_npcs WHERE personal_portrait_id=$1 UNION ALL SELECT 1 FROM vulkan_game.narrative_scenes WHERE personal_portrait_id=$1 UNION ALL SELECT 1 FROM vulkan_game.narrative_state WHERE presentation_personal_portrait_id=$1 LIMIT 1',[id])).rowCount) throw new HttpError(409,'El retrato está en uso. Sustitúyelo en todas las fichas antes de eliminarlo.');
     await db.query("UPDATE vulkan_game.portraits SET state='deleting' WHERE id=$1",[id]);
   });
   await locked(req,true,async db=>{
@@ -69,7 +69,7 @@ router.get('/:id',async(req,res)=>{
       (p.owner_id=$2 OR EXISTS(SELECT 1 FROM vulkan_game.characters ch JOIN vulkan_game.campaigns c ON c.id=ch.campaign_id
         JOIN vulkan_game.members viewer ON viewer.campaign_id=c.id AND viewer.user_id=$2
         JOIN vulkan_game.members owner ON owner.campaign_id=c.id AND owner.user_id=ch.owner_id
-        WHERE ch.portrait=p.id AND (c.gm_id=$2 OR ch.shared)))`,[R.id(req.params.id),req.user.id])).rows[0];
+        WHERE ch.portrait=p.id AND (c.gm_id=$2 OR ch.shared)) OR EXISTS(SELECT 1 FROM vulkan_game.campaign_npcs n JOIN vulkan_game.campaigns nc ON nc.id=n.campaign_id JOIN vulkan_game.members nm ON nm.campaign_id=nc.id AND nm.user_id=$2 WHERE n.personal_portrait_id=p.id AND (nc.gm_id=$2 OR n.requested_by=$2 OR (n.approval_state='approved' AND (n.visible OR n.controller_id=$2)))) OR EXISTS(SELECT 1 FROM vulkan_game.narrative_scenes hs JOIN vulkan_game.campaigns hc ON hc.id=hs.campaign_id JOIN vulkan_game.members hm ON hm.campaign_id=hc.id AND hm.user_id=$2 WHERE hs.personal_portrait_id=p.id AND hc.gm_id=$2) OR EXISTS(SELECT 1 FROM vulkan_game.narrative_state ps JOIN vulkan_game.members pm ON pm.campaign_id=ps.campaign_id AND pm.user_id=$2 WHERE ps.presentation_personal_portrait_id=p.id))`,[R.id(req.params.id),req.user.id])).rows[0];
     if(!row) throw missing();
     const response=await storage('GET',`authenticated/${pathOf(row)}`);
     return Buffer.from(await response.arrayBuffer());

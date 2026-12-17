@@ -26,3 +26,9 @@ test('modelo: espacios vacíos opcionales, modificadores y paleta legible',async
  function luminance(hex){const c=hex.match(/[0-9a-f]{2}/gi).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return c[0]*.2126+c[1]*.7152+c[2]*.0722;}
  for(const {color} of Object.values(NPC_TYPES))assert.ok((luminance('#f0e7de')+.05)/(luminance(color)+.05)>=4.5);
 });
+
+test('la ficha completa de mascotas y familiares exige control aprobado vigente',()=>{
+ const row={id:'n',classification:'familiar',controller_id:'owner',approval_state:'approved',sheet:{hp_current:8,hp_max:10}};
+ assert.deepEqual(NPC.view(row,false,true,'owner').sheet,row.sheet);
+ for(const patch of [{controller_id:'other'},{approval_state:'pending'},{classification:'enemy'}])assert.equal(Object.hasOwn(NPC.view({...row,...patch},false,true,'owner'),'sheet'),false);
+});

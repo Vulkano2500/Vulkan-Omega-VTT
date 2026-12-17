@@ -46,17 +46,17 @@ function install({router,route,campaign}) {
  route('post','/campaigns/:id/narrative/scenes',async(db,actor,req)=>{
   const c=await campaign(db,actor,req.params.id,true,true);R.exact(req.body,['id','version','kind','title','description','imageId','npcId']);
   if(!['scene','presentation'].includes(req.body.kind))throw new HttpError(400,'Tipo de escena no válido.');
-  let title=req.body.title,description=req.body.description??'',imageId=req.body.imageId,npcClassification=null;
+  let title=req.body.title,description=req.body.description??'',imageId=req.body.imageId,npcClassification=null,personalPortraitId=null;
   if(req.body.npcId){
    if(req.body.kind!=='presentation')throw new HttpError(400,'Un NPC se presenta como handout.');
-   const npc=(await db.query('SELECT name,description,image_id,classification FROM vulkan_game.campaign_npcs WHERE id=$1 AND campaign_id=$2',[R.id(req.body.npcId),c.id])).rows[0];if(!npc)throw unavailable();
-   title=npc.name;description=npc.description;imageId=npc.image_id;npcClassification=npc.classification;
+   const npc=(await db.query("SELECT name,description,image_id,personal_portrait_id,classification FROM vulkan_game.campaign_npcs WHERE id=$1 AND campaign_id=$2 AND approval_state='approved'",[R.id(req.body.npcId),c.id])).rows[0];if(!npc)throw unavailable();
+   title=npc.name;description=npc.description;imageId=npc.image_id;npcClassification=npc.classification;personalPortraitId=npc.personal_portrait_id;
   }
   R.text(title,'Título',120,true);R.text(description,'Descripción',4000);await readyImage(db,c.id,imageId);
   let id;
-  if(req.body.id){const old=await scene(db,c.id,req.body.id);R.checkVersion(old,req.body.version);id=old.id;if(req.body.npcId===undefined)npcClassification=old.npc_classification;
-   await db.query('UPDATE vulkan_game.narrative_scenes SET title=$2,description=$3,image_id=$4,kind=$5,npc_classification=$6,version=version+1 WHERE id=$1',[id,title,description,imageId,req.body.kind,npcClassification]);
-  }else id=(await db.query('INSERT INTO vulkan_game.narrative_scenes(campaign_id,kind,title,description,image_id,npc_classification) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',[c.id,req.body.kind,title,description,imageId,npcClassification])).rows[0].id;
+  if(req.body.id){const old=await scene(db,c.id,req.body.id);R.checkVersion(old,req.body.version);id=old.id;if(req.body.npcId===undefined){npcClassification=old.npc_classification;personalPortraitId=old.personal_portrait_id;}
+   await db.query('UPDATE vulkan_game.narrative_scenes SET title=$2,description=$3,image_id=$4,kind=$5,npc_classification=$6,personal_portrait_id=$7,version=version+1 WHERE id=$1',[id,title,description,imageId,req.body.kind,npcClassification,personalPortraitId]);
+  }else id=(await db.query('INSERT INTO vulkan_game.narrative_scenes(campaign_id,kind,title,description,image_id,npc_classification,personal_portrait_id) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id',[c.id,req.body.kind,title,description,imageId,npcClassification,personalPortraitId])).rows[0].id;
   return {ok:true,id};
  });
  route('post','/campaigns/:id/narrative/publish',async(db,actor,req)=>{
@@ -64,9 +64,9 @@ function install({router,route,campaign}) {
   const session=await playing(db,c.id);await E.assertCampaignGameplay(db,c.id);
   if(!['scene','presentation'].includes(req.body.target))throw new HttpError(400,'Destino no válido.');
   let row=null;if(req.body.sceneId!==null){row=await scene(db,c.id,req.body.sceneId);if(row.kind!==req.body.target)throw new HttpError(400,'El tipo de escena no coincide con el destino.');await readyImage(db,c.id,row.image_id);}
-  const snapshot=row?JSON.stringify({id:row.id,title:row.title,description:row.description,imageId:row.image_id,...(row.npc_classification?{npcClassification:row.npc_classification}: {})}):null;
+  const snapshot=row?JSON.stringify({id:row.id,title:row.title,description:row.description,imageId:row.image_id,personalPortraitId:row.personal_portrait_id,...(row.npc_classification?{npcClassification:row.npc_classification}: {})}):null;
   if(req.body.target==='scene')await db.query('UPDATE vulkan_game.narrative_state SET scene_id=$2,scene_image_id=$3,scene=$4,version=version+1 WHERE campaign_id=$1',[c.id,row?.id??null,row?.image_id??null,snapshot]);
-  else await db.query('UPDATE vulkan_game.narrative_state SET presentation_id=$2,presentation_image_id=$3,presentation=$4,presentation_revision=presentation_revision+1,version=version+1 WHERE campaign_id=$1',[c.id,row?.id??null,row?.image_id??null,snapshot]);
+  else await db.query('UPDATE vulkan_game.narrative_state SET presentation_id=$2,presentation_image_id=$3,presentation=$4,presentation_personal_portrait_id=$5,presentation_revision=presentation_revision+1,version=version+1 WHERE campaign_id=$1',[c.id,row?.id??null,row?.image_id??null,snapshot,row?.personal_portrait_id??null]);
   return {ok:true,id:c.id,encounterId:session.id};
  });
  route('post','/campaigns/:id/narrative/scenes/:sceneId/delete',async(db,actor,req)=>{
@@ -75,12 +75,13 @@ function install({router,route,campaign}) {
   await db.query('DELETE FROM vulkan_game.narrative_scenes WHERE id=$1',[row.id]);return {ok:true,id:row.id};
  });
  for(const kind of ['text','roll'])route('post',`/campaigns/:id/narrative/${kind}`,async(db,actor,req)=>{
-  const c=await campaign(db,actor,req.params.id,false,true);R.exact(req.body,kind==='text'?['content','audience','characterId']:['formula','audience','characterId']);
+  const c=await campaign(db,actor,req.params.id,false,true);R.exact(req.body,kind==='text'?['content','audience','characterId','npcId']:['formula','audience','characterId','npcId']);
   const session=await playing(db,c.id);if(kind==='roll')await E.assertCampaignGameplay(db,c.id);await state(db,c.id);
   const count=(await db.query("SELECT count(*)::int AS n FROM vulkan_game.chat_messages WHERE author_id=$1 AND created_at>clock_timestamp()-interval '10 seconds'",[actor.id])).rows[0].n;
   if(count>=20)throw new HttpError(429,'Espera unos segundos antes de enviar más actividad.');
-  const group=audience(req.body.audience);let name='';
-  if(req.body.characterId){const ch=(await db.query("SELECT sheet->>'char_name' AS name FROM vulkan_game.characters WHERE id=$1 AND owner_id=$2 AND campaign_id=$3",[R.id(req.body.characterId),actor.id,c.id])).rows[0];if(!ch)throw unavailable();name=ch.name;}
+  const group=audience(req.body.audience);let name='';if(req.body.npcId&&req.body.characterId)throw new HttpError(400,'Selecciona una sola identidad para el mensaje.');
+  if(req.body.npcId){const npc=(await db.query("SELECT *, 'npc' AS kind FROM vulkan_game.campaign_npcs WHERE id=$1 AND campaign_id=$2 AND approval_state='approved'",[R.id(req.body.npcId),c.id])).rows[0];if(!npc||!require('./tactical-rules').controlsTarget(npc,actor,c.gm_id===actor.id))throw unavailable();name=npc.name;}
+  if(req.body.characterId){const ch=(await db.query("SELECT sheet->>'char_name' AS name FROM vulkan_game.characters WHERE id=$1 AND (owner_id=$2 OR $4) AND campaign_id=$3",[R.id(req.body.characterId),actor.id,c.id,c.gm_id===actor.id])).rows[0];if(!ch)throw unavailable();name=ch.name;}
   const content=kind==='text'?R.text(req.body.content,'Mensaje',4000,true):'';const roll=kind==='roll'?rollDice(req.body.formula):null;
   const rev=await revision(db,c.id);const id=(await db.query(`INSERT INTO vulkan_game.chat_messages(campaign_id,encounter_id,author_id,character_name,audience,recipient_id,kind,content,roll,revision)
    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,[c.id,session.id,actor.id,name,group,group==='gm'?c.gm_id:null,kind,content,roll?JSON.stringify(roll):null,rev])).rows[0].id;

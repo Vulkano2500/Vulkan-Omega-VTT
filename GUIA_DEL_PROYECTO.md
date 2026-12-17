@@ -2,8 +2,9 @@
 
 ## Estado de la entrega
 
-**17 de diciembre de 2026 · 0.4.7 aplicada por el usuario, con una regresión visual en los retratos.
-Entrega 0.4.8 · Corrección de retratos ocultos en tarjetas. Pendiente de tu validación visual.**
+**17 de diciembre de 2026 · 0.4.8 validada por el usuario: «todo funciona bien».
+Entrega 0.5.0 · Etapa 5: tablero persistente, herramientas, barra inferior y control de criaturas.
+Código preparado; compilación, pruebas locales y validación en Vercel pendientes a cargo del usuario.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -19,13 +20,16 @@ con demasiado desplazamiento. La distribución 0.2.3 recibió su aprobación vis
 los controles de 0.2.4 fueron después validados por el usuario, que confirmó que todo funciona.
 El asistente solo leyó fuentes, editó archivos y preparó el ZIP: no instaló paquetes,
 compiló, ejecutó pruebas, aplicó SQL ni modificó GitHub, Vercel o Supabase.
-Las instrucciones son para que tú las ejecutes. La etapa 3 queda validada por tu confirmación; ahora se entrega la etapa 4 para tus pruebas.
+Las instrucciones son para que tú las ejecutes. Las etapas anteriores conservan sus validaciones registradas; la confirmación más reciente valida 0.4.8. Ahora se entrega la etapa 5 para tus pruebas.
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
-Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 4; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
-La versión 0.4.8 identifica el código; no reemplaza la versión documental 2.3.
+Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 5; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
+La versión 0.5.0 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.4.8 · Retratos visibles», al final. Se aplica sobre 0.4.7. No requiere SQL, nuevas imágenes, variables ni dependencias. Las secciones anteriores conservan el historial.**
+**Para aplicar esta entrega lee «0.5.0 · Etapa 5: tablero de Vulkan», al final.
+Se aplica sobre 0.4.8. Incluye SQL 009 y requiere elevar a 8 MB el límite del bucket
+privado `vulkan-campaign-images`. No requiere claves nuevas ni dependencias nuevas.
+Las secciones anteriores son el historial y sus instrucciones corresponden a esas entregas.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -2970,3 +2974,240 @@ visual y queda descrita arriba para que la ejecutes tú.
 
 **Registro / commit sugerido:** 0.4.8 — Corrección del selector `:empty` que ocultaba
 los retratos de las tarjetas de NPC y personajes. Pendiente de validación del usuario.
+
+
+## 0.5.0 · Etapa 5: tablero de Vulkan
+
+**Base 0.4.8 validada por el usuario el 17 de diciembre de 2026.** Se conserva la
+corrección de retratos, la estética de fuego, los marcos y checkboxes animados,
+las tarjetas 16:9, los asistentes, las confirmaciones de borrado, la antesala,
+los handouts, las notas privadas, el chat y los dados de las entregas anteriores.
+Esta versión 0.5.0 queda **pendiente de tus pruebas**; el asistente no la ejecutó.
+La etapa 5 no se declara validada solo por entregar su código.
+
+### Qué cambia
+
+- La tarjeta de campaña abre la campaña al pulsar cualquier parte de su superficie.
+  Se elimina el botón visible «Abrir campaña». Tiene foco de teclado y admite
+  Enter/Espacio. Las previsualizaciones del asistente de creación siguen inertes.
+- Escenas tácticas independientes: mapa, dimensiones, cuadrícula cuadrada o hexagonal,
+  ajuste al centro, píxeles por casilla, metros por casilla, tokens, dibujos y niebla.
+  El mapa anterior se incorpora automáticamente como «Mapa anterior», sin borrarlo
+  ni cambiar por sí solo el modo de la sala.
+- El GM crea y prepara escenas, las duplica o elimina las que no están activas.
+  **Mostrar a la mesa** activa una escena y la comparte. Preparar otra escena
+  desde el selector no cambia la vista de los jugadores. Una copia reutiliza el
+  archivo de imagen y los vínculos de fichas, con tokens/trazos propios.
+- Rueda para zoom centrado en el cursor, arrastre para desplazar, botón central o
+  Espacio+arrastre para desplazar usando otra herramienta. Botones +/−/Ajustar y
+  teclado: +/−/0, flechas para mover un token controlado seleccionado; Escape cancela.
+  La cámara pertenece a cada navegador y no mueve la vista de los demás.
+- Regla en metros (distancia recta geométrica, sin coste de movimiento reglado ni obstáculos); círculo (radio), cono (alcance y ángulo), línea, rectángulo,
+  cuadrado, triángulo y lápiz. Los trazos se guardan individualmente. Deshacer
+  elimina el último trazo que el usuario está autorizado a eliminar; el GM puede
+  eliminar cualquiera. La regla temporal no genera trazos persistentes.
+- Niebla manual: cubrir/revelar todo y pinceles Cubrir/Revelar, exclusivos del GM.
+  Para el GM la cobertura es translúcida; para jugadores, opaca. Reiniciar niebla
+  elimina solo sus pinceladas, sin eliminar dibujos ni fichas.
+- Tokens asociados a personajes o NPC canónicos. Cada ficha aparece una vez por
+  escena. El GM controla todos; cada jugador controla sus personajes y únicamente
+  mascotas/familiares aprobados que le hayan sido asignados. Un token oculto no
+  aparece en la respuesta ni en el DOM del jugador. Tampoco recibe NPC privados.
+- Barra inferior completa en modo Táctico, sin header permanente: retrato con el
+  marco de clase del proyecto original, selector de ficha controlada, PG actuales,
+  máximos y temporales, ficha, dados, agregar NPC, personajes, campaña, narrativa
+  y salida. Los marcos solo decoran el HUD; los tokens usan el retrato recortado.
+  Clases no reconocidas usan el marco neutral. Los PG se editan sobre la ficha
+  original, por lo que conservan su valor al cambiar de mapa o modo.
+- El chat permanece a la izquierda sobre el retrato/barra inferior. Su control está
+  sobre el retrato en Táctico y en la barra lateral en Narrativa. Al minimizar la
+  UI, el control lateral puede mostrar únicamente el chat. Se conservan las tiradas
+  con fórmula, autor y resultado, el editor emergente de dados y el historial.
+- Solicitud de mascota/familiar con nombre, descripción y recorte de retrato propio.
+  El GM aprueba/rechaza y asigna/revoca controlador desde Configurar mapa; también
+  puede aprobar/rechazar desde Personajes y NPC. Una solicitud pendiente o rechazada
+  no permite colocar/controlar tokens. El solicitante puede cancelarla. El GM
+  completa sus estadísticas desde el editor de NPC ya existente.
+- Los mensajes y dados pueden enviarse como el personaje seleccionado o como un NPC
+  que el GM/controlador tenga permitido manejar; conservan el usuario autor.
+- El controlador aprobado consulta la ficha completa de su mascota/familiar;
+  otros jugadores reciben solo los datos públicos del NPC. Al revocar el control
+  se cierra esa consulta en la siguiente comprobación de permisos. Al salir de
+  la campaña se retira el control y se rechazan sus solicitudes pendientes.
+- Los handouts de estas criaturas también reutilizan el retrato personal sin
+  copiar archivos. El retrato permanece protegido mientras lo use una ficha,
+  NPC o presentación guardada/publicada. El GM no elimina la biblioteca personal
+  ajena: al eliminar esa criatura, el propietario gestiona el retrato sin uso.
+
+### Aplicar la entrega (orden)
+
+1. Extrae este ZIP incremental **sobre la raíz de tu proyecto 0.4.8**, manteniendo
+   las carpetas. No reemplaces ni publiques `.env`. No borres las imágenes o fichas
+   existentes. Se incluyen solo los archivos nuevos/modificados respecto a 0.4.8.
+2. En Supabase → SQL Editor, ejecuta completo **`sql/009_tablero.sql` una sola vez**,
+   después de 008. Tiene transacción, comprobación de versión y bloqueo compartido
+   con las operaciones de Vulkan. No vuelvas a ejecutar las migraciones anteriores.
+   La migración configura RLS con acceso exclusivo del rol servidor `vulkan_app` en
+   las tablas nuevas; conserva esa configuración. No añadas políticas para `anon`
+   o `authenticated` ni uses «Run and enable RLS» para insertar políticas automáticas.
+   Si el editor ofrece ejecutar el SQL sin añadir RLS automáticamente, elige esa
+   opción: el propio script aplica las políticas necesarias. Un error aborta toda
+   la migración; conserva el mensaje para revisarlo, no elimines tablas a mano.
+3. En Storage → bucket **`vulkan-campaign-images`** → configuración, conserva
+   **Private**, permite `image/webp` y cambia su límite de archivo a **8 MB**.
+   `vulkan-portraits` conserva su límite anterior de 2 MB. No hagas públicos los
+   buckets. No hacen falta variables de entorno, claves o URLs nuevas.
+4. Ejecuta tú, desde la raíz del proyecto:
+
+```text
+npm install --package-lock-only --ignore-scripts
+npm test
+npm run build
+```
+
+   El primer comando alinea la versión 0.5.0 del lockfile; las dependencias no cambian.
+   El asistente no generó un lockfile ejecutando npm.
+5. Para revisar localmente, usa tus dos terminales habituales (`npm run server` y
+   `npm run dev`). Las pruebas de integración requieren **servidor y base/Storage
+   descartables** con 001–009 y tres usuarios de pruebas distintos. Nunca uses las
+   credenciales o la base de producción en `.env.test`. Conservan datos de prueba
+   para inspección; no limpian campañas/fichas automáticamente. Ejecuta tú:
+
+```text
+npm run test:game
+npm run test:encounters
+npm run test:narrative
+npm run test:tactical
+```
+
+   `test:tactical` cubre permisos, escenas privadas/activas, versiones e idempotencia,
+   PG canónicos, control de criaturas, persistencia al cambiar de mapa, duplicación,
+   pausa, niebla y la carga por fragmentos. Las pruebas unitarias cubren medidas,
+   ajuste cuadrado/hexagonal, límites de trazos, marcos y permisos. **Están escritas,
+   no ejecutadas por el asistente.** La prueba de carga de 8 MB y el diseño en el
+   navegador se comprueban manualmente; no se sustituyen por comparar texto CSS.
+6. Después de tus pruebas, revisa lo que vas a subir:
+
+```text
+git check-ignore .env
+git status
+git add GUIA_DEL_PROYECTO.md package.json package-lock.json server src shared sql tests public/class-frames vercel.json
+git diff --cached --stat
+git diff --cached --name-only
+git commit -m "feat: Tablero persistente y barra de personaje de Vulkan"
+git push origin main
+```
+
+   Asegúrate de no incluir `.env`, certificados, claves, `node_modules` ni `dist`.
+   El commit anterior es sugerido: el asistente no hizo commit, push ni deploy.
+7. Espera **Ready** en Vercel y abre la dirección Production configurada en
+   `APP_ORIGIN`. Recarga las pestañas antiguas para cargar juntos el cliente y el
+   servidor 0.5.0; esta etapa depende de SQL 009. Comprueba también en Vercel los
+   casos de la lista siguiente antes de declararla validada.
+
+### Cómo preparar el primer tablero
+
+1. Abre una sala como GM y entra en **Configurar mapa** (icono de cuadrícula lateral).
+2. Pulsa **Nueva escena**, escribe su nombre y elige/sube un mapa. Define píxeles
+   por casilla, metros por casilla y el tipo de cuadrícula. Guarda la escena.
+3. Inicia/reanuda la sesión si es necesario y pulsa **Mostrar a la mesa**. Todos
+   pasarán a Táctico. Para volver a narrar, usa Narrativa en la barra inferior.
+4. Desde Fichas disponibles, pulsa Agregar para colocar personajes/NPC en el centro
+   de tu vista. Arrastra el token; selecciónalo y configura tamaño/visibilidad en
+   el panel. Primero haz público un NPC en su ficha si quieres revelar su token.
+   Retirar del mapa conserva su ficha; eliminar un NPC es una acción distinta.
+5. Oculta el panel y/o las herramientas con sus botones para despejar el mapa.
+   El jugador puede acceder al panel del tablero para agregar/retirar sus tokens,
+   pero no recibe las escenas privadas ni los controles de GM.
+
+### Comprobaciones manuales para cerrar la etapa 5
+
+- Campañas: tarjeta con/sin portada, clic en distintas zonas, Tab/Enter/Espacio,
+  dos columnas de escritorio y una en móvil. Previsualizaciones sin navegación.
+- Antesala, avatares de espera, entrada/salida y carga progresiva anteriores.
+  Barra de progreso en acciones; el refresco automático no debe hacerla parpadear.
+- Dos navegadores/usuarios: GM y jugador. Crear dos escenas, preparar una en privado,
+  mostrarla, volver a la anterior y recargar: conservar posición, dibujos y niebla.
+  Cambiar de Narrativa a Táctico conserva el chat y las fichas.
+- Zoom con rueda y controles, arrastre con mapa ampliado, Espacio/botón central,
+  ajuste al tamaño visible, selección y flechas. Probar cuadrícula cuadrada y hexagonal.
+  Poner 1,5 m por casilla; medir tres casillas horizontales debe dar 4,50 m.
+- Dibujar cada forma y lápiz desde dos usuarios; conservar ambos trazos. Verificar
+  Deshacer propio y del GM, pinceles y reinicio de niebla sin borrar dibujos.
+- Dos pestañas moviendo el mismo token: el cambio obsoleto se rechaza; no sobrescribe
+  silenciosamente la posición confirmada. Dos tokens distintos conservan ambos cambios.
+  Cortar red durante una operación, restaurarla y usar Reintentar sin duplicados.
+- Un jugador no mueve tokens ajenos, no cambia su tamaño/visibilidad como GM, no
+  configura escenas ni niebla. NPC/token privados no aparecen en su Network/DOM.
+  Probar cuenta ajena a la campaña: ningún acceso al mapa o al tablero.
+- HUD sin header, retrato y marco de clase, marco neutral, PG actuales/temporales,
+  selección de criatura controlada y acceso a ficha/dados. Cambiar PG, mapa, modo
+  y recargar; confirmar el mismo valor en la ficha. Definir PG máximos en la ficha
+  antes de editar PG desde el HUD; un NPC narrativo no recibe estadísticas inventadas.
+- Chat sobre el retrato, botón que lo oculta, minimizar UI y mostrar solo chat.
+  Tiradas, modificadores, formato y mensajes siguen funcionando en ambos modos.
+- Solicitar, rechazar/cancelar y aprobar familiar/mascota; control solo después de
+  aprobar. Asignar/revocar controlador, salir de campaña, cambiar GM y revocar acceso.
+  Verificar el cierre de fichas privadas y rechazo de escrituras obsoletas.
+- Pausar sesión: impedir acciones de juego/PG; conservar lectura/chat y notas
+  según las reglas anteriores. Preparaciones de otras escenas del GM siguen privadas.
+- Duplicar una escena no copia imágenes ni fichas ni PG; cambiar sus trazos/tokens
+  no cambia el original. Eliminar una escena inactiva conserva sus imágenes/fichas.
+  Su mapa solo puede borrarse de Galería cuando deje de tener cualquier referencia.
+- Mapas cercanos a 8 MB/4096 px en Vercel: reserva, carga por fragmentos, reintento,
+  apertura del mapa y rechazo de formatos/límites. Verificar que borrando una reserva
+  interrumpida se eliminan todos sus fragmentos y se libera la cuota al confirmar.
+- Pantallas 1366×768, escritorio ancho, 800 px y móvil; panel abierto/cerrado,
+  sin superponer campos o acciones. Teclado, foco visible, zoom del navegador al 200 %
+  y movimiento reducido. Validar especialmente la composición del HUD en poco alto.
+
+### Almacenamiento, permisos y límites de esta implementación
+
+Mapas: máximo final **8.000.000 bytes / 4096 px por lado**. Otras imágenes de campaña:
+4.000.000 bytes / 2560 px; retratos: 2 MB / 1024 px. Se conserva campaña 200 MB,
+personal 20 MB y global 800 MB. El cliente optimiza; el servidor valida de nuevo.
+
+Los mapas se cargan en fragmentos de hasta 1.000.000 bytes para evitar el límite de
+entrada de funciones de Vercel. La reserva cuenta el archivo origen **más 8 MB**
+para cubrir el temporal y el resultado mientras se valida. Tras confirmar la limpieza
+de fragmentos solo se contabiliza el archivo final. Si se interrumpe y se pierde
+la pestaña, una reserva puede permanecer visible en Galería: reutiliza el reintento
+si aún lo tienes o elimina esa reserva sin uso. No hay limpieza automática ni papelera.
+
+Los mapas de más de 4 MB se entregan mediante una redirección autenticada a una URL
+firmada de Storage de **30 segundos**; los buckets siguen privados. Una URL emitida
+puede servir durante esos 30 segundos aunque se revoque acceso, y ningún sistema
+retira los archivos ya descargados o guardados por alguien. No se publican claves
+ni se añaden variables `VITE_` con secretos. La política de imágenes de `vercel.json`
+permite el host de Supabase para esa descarga; el resto de las API sigue en Vulkan.
+
+La niebla es **ocultación visual**, como se acordó: el archivo completo y sus formas
+llegan al navegador. No protege sectores del mapa ni recursos frente a inspección
+avanzada. Los NPC y tokens privados sí se filtran en el servidor. La protección por
+regiones queda para más adelante y no se presenta como una función de esta versión.
+
+Máximo 50 escenas/campaña, 200 tokens/escena, 500 trazos de cada tipo y 2 MB de datos
+agregados de trazos/escena; cada trazo acepta hasta 512 puntos. Limitar el agregado
+reduce el tamaño transmitido y el riesgo de superar el límite de respuesta de Vercel. El servidor
+vuelve a comprobar membresía, controlador y versión antes de cada escritura.
+Las operaciones usan confirmaciones e idempotencia; no se guarda un tablero completo
+antiguo encima del trabajo de otros usuarios. Las coordenadas usan píxeles del mapa,
+y los PG/estadísticas pertenecen a la ficha original.
+
+La sincronización reutiliza el sondeo de la sala (aproximadamente cada 3 segundos).
+Si no cambian escena, entidades o permisos, el servidor devuelve solo `unchanged`
+y no retransmite tokens/trazos. Las imágenes no se recrean en cada sondeo. No es
+una implementación WebSocket ni movimiento simultáneo en tiempo real de alta frecuencia.
+El rendimiento de tres campañas activas, latencia de subidas grandes y consumo del
+plan gratuito requieren las pruebas de carga posteriores. Se conserva el límite de
+tres sesiones abiertas; esta entrega no aumenta esa capacidad ni garantiza cuotas
+ilimitadas. No incluye combate automatizado, iniciativa automática, iluminación
+por paredes, imports o copias de seguridad nuevas: importación/copias corresponden
+a la etapa 6 y endurecimiento/carga general a la etapa 7 según el plan existente.
+
+**Registro / commit sugerido:** 0.5.0 — Escenas tácticas persistentes, tokens y permisos,
+cuadrículas y medidas métricas, dibujos, niebla manual, HUD con marcos de clase y PG,
+solicitudes/control de criaturas, mapas por fragmentos y tarjetas de campaña clicables.
+Revisión estática con Ponytail y Make Interfaces Feel Better; no se ejecutaron Vulkan,
+npm, pruebas, SQL, compilación, navegador ni despliegue. No se modificó el repositorio
+original: se entrega un ZIP incremental preparado en una carpeta de entrega aparte.

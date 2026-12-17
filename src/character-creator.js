@@ -73,12 +73,12 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=nul
   if(npc){
     const identity=box(allPages[0],'Identidad del NPC','npc-identity');
     const portraitCard=box(identity,'Retrato cuadrado','npc-portrait-card');
-    npcPortrait=readOnly?{value:()=>npc.image_id??null,busy:()=>false,destroy(){}}:portraitPicker(portraitCard,{api,onError,initial:npc.image_id??null,personalLibrary:false,uploadPath:`/game/campaign-images/${campaignId}/upload?category=portrait`,imageSource:id=>imageUrl(campaignId,id),onChange:async()=>form.dispatchEvent(new Event('input',{bubbles:true}))});
-    if(readOnly&&npc.image_id){const image=element('img',undefined,'portrait-preview');image.src=imageUrl(campaignId,npc.image_id);image.alt=npc.name;portraitCard.append(image);}
+    npcPortrait=readOnly?{value:()=>npc.image_id??npc.personal_portrait_id??null,busy:()=>false,destroy(){}}:portraitPicker(portraitCard,{api,onError,initial:npc.image_id??npc.personal_portrait_id??null,personalLibrary:false,uploadPath:`/game/campaign-images/${campaignId}/upload?category=portrait`,imageSource:id=>id===npc.personal_portrait_id?`/api/game/portraits/${id}`:imageUrl(campaignId,id),onChange:async()=>form.dispatchEvent(new Event('input',{bubbles:true}))});
+    if(readOnly&&(npc.image_id||npc.personal_portrait_id)){const image=element('img',undefined,'portrait-preview');image.src=npc.image_id?imageUrl(campaignId,npc.image_id):`/api/game/portraits/${npc.personal_portrait_id}`;image.alt=npc.name;portraitCard.append(image);}
     const info=group(identity,'npc-identity-fields');field(info,'char_name','Nombre del NPC');
     npcDescription=noteField(info,'Descripción para la presentación',4000);npcDescription.value=npc.description||'';
     const caption=element('label','Clasificación');npcType=element('select');for(const [key,item]of Object.entries(NPC_TYPES)){const option=element('option',item.label);option.value=key;npcType.append(option);}npcType.value=npc.classification||'ally';caption.append(npcType);info.append(caption);
-    const visibleLabel=element('label','Visible en el elenco de jugadores','check');npcVisible=element('input');npcVisible.type='checkbox';npcVisible.checked=Boolean(npc.visible);visibleLabel.prepend(npcVisible);info.append(visibleLabel,element('p',readOnly?'Ficha completa · consulta privada del GM.':'Crea un NPC narrativo ahora o continúa para añadir estadísticas opcionales. La ficha completa solo la consulta el GM.','note'));
+    const visibleLabel=element('label','Visible en el elenco de jugadores','check');npcVisible=element('input');npcVisible.type='checkbox';npcVisible.checked=Boolean(npc.visible);visibleLabel.prepend(npcVisible);info.append(visibleLabel,element('p',readOnly?'Ficha completa · acceso del GM o controlador autorizado.':'Crea un NPC narrativo ahora o continúa para añadir estadísticas opcionales. La ficha completa la consulta el GM; una mascota o familiar aprobado también admite a su controlador.','note'));
   }
 
   // Hoja 1: cabecera, atributos/competencias a la izquierda, combate/equipo
@@ -156,7 +156,7 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=nul
   function draft() {
     const sheet={};
     for (const [key,{control,type}] of controls) sheet[key]=type==='boolean'?control.checked:type==='number'?control.valueAsNumber:type==='attacks'?JSON.parse(control.value):control.value;
-    if(npc){const {char_name,...stats}=sparseSheet(sheet);return {name:char_name||'',sheet:stats,description:npcDescription.value,classification:npcType.value,visible:npcVisible.checked,imageId:portrait.value()};}
+    if(npc){const {char_name,...stats}=sparseSheet(sheet);return {name:char_name||'',sheet:stats,description:npcDescription.value,classification:npcType.value,visible:npcVisible.checked,imageId:portrait.value()===npc.personal_portrait_id?null:portrait.value(),keepPersonalPortrait:portrait.value()===npc.personal_portrait_id};}
     return {sheet,description:publicDescription.value,notes:privateNotes.value,portraitId:portrait.value()};
   }
   const signed=value=>Number.isFinite(value)?`${value>=0?'+':''}${value}`:'—';

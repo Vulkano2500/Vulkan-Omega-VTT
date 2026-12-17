@@ -81,6 +81,9 @@ async function touchCampaign(db, campaignId) {
   await db.query('UPDATE vulkan_game.campaigns SET version=version+1 WHERE id=$1', [campaignId]);
 }
 async function detach(db, campaignId, userId) {
+  await db.query('DELETE FROM vulkan_game.tactical_tokens WHERE campaign_id=$1 AND character_id IN(SELECT id FROM vulkan_game.characters WHERE campaign_id=$1 AND owner_id=$2)',[campaignId,userId]);
+  await db.query('UPDATE vulkan_game.campaign_npcs SET controller_id=NULL,version=version+1 WHERE campaign_id=$1 AND controller_id=$2',[campaignId,userId]);
+  await db.query("UPDATE vulkan_game.campaign_npcs SET approval_state='rejected',version=version+1 WHERE campaign_id=$1 AND requested_by=$2 AND approval_state='pending'",[campaignId,userId]);
   await db.query(`UPDATE vulkan_game.characters SET campaign_id=NULL,shared=false,version=version+1 WHERE campaign_id=$1 AND owner_id=$2`, [campaignId, userId]);
   await db.query(`UPDATE vulkan_game.requests SET state='cancelled',reason='La membresía terminó.',resolved_at=now()
     WHERE campaign_id=$1 AND owner_id=$2 AND state='pending'`, [campaignId, userId]);
@@ -395,7 +398,7 @@ route('post', '/requests/:id/resolve', async (db, actor, req) => {
       await db.query('UPDATE vulkan_game.characters SET campaign_id=$2,shared=false,version=version+1 WHERE id=$1', [ch.id, c.id]);
     } else {
       if (ch.campaign_id !== c.id) throw unavailable();
-      if (request.kind === 'withdraw') await db.query('UPDATE vulkan_game.characters SET campaign_id=NULL,shared=false,version=version+1 WHERE id=$1', [ch.id]);
+      if (request.kind === 'withdraw') {await db.query('DELETE FROM vulkan_game.tactical_tokens WHERE character_id=$1',[ch.id]);await db.query('UPDATE vulkan_game.characters SET campaign_id=NULL,shared=false,version=version+1 WHERE id=$1', [ch.id]);}
       else {
         const decision = R.reviewStructure(ch.sheet, ch.structure_versions, request.payload, request.base_revisions);
         await saveSheet(db, ch, decision.applied);
@@ -410,7 +413,10 @@ route('post', '/requests/:id/resolve', async (db, actor, req) => {
 });
 
 E.install({route,campaign});
+router.use('/map-uploads',require('./map-uploads').createRouter({campaign}));
 router.use('/campaign-images',require('./campaign-images').createRouter({campaign}));
 require('./narrative').install({router,route,campaign});
 require('./room-tools').install({router,route,campaign});
+require('./tactical').install({route,campaign});
+require('./companions').install({route,campaign});
 module.exports = { router };
