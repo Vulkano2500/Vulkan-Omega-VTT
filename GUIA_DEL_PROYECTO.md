@@ -2,9 +2,9 @@
 
 ## Estado de la entrega
 
-**18 de diciembre de 2026 · 0.5.4 aplicada según el usuario; etapa 5 en pruebas.
-Entrega 0.5.5 · Iconos, dibujos en vivo, cuadrícula y panel de fichas con salud privada.
-Pendiente de compilación, pruebas multiusuario y validación del usuario.**
+**18 de diciembre de 2026 · 0.5.5 aplicada según el usuario, con correcciones solicitadas.
+Entrega 0.5.6 · Revisión de incorporaciones, chat privado y paneles compactos.
+Pendiente de SQL 011, compilación, pruebas y validación del usuario. Etapa 5 en pruebas.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -24,11 +24,12 @@ Las instrucciones son para que tú las ejecutes. Las etapas anteriores conservan
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 5; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
-La versión 0.5.5 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.5.6 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.5.5 · Herramientas, dibujos y fichas», al final.
-Se aplica sobre 0.5.4. Actualiza cliente y servidor juntos. No requiere SQL, variables
-nuevas, cambios de buckets, rotaciones de claves ni dependencias. Conserva Realtime.**
+**Para aplicar esta entrega lee «0.5.6 · Revisión de fichas y chat privado», al final.
+Se aplica sobre 0.5.5 y requiere SQL 011 para ampliar las audiencias del chat.
+Actualiza cliente y servidor juntos. Conserva las variables y claves de Realtime;
+no requiere nuevas dependencias ni cambios de buckets.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -3910,3 +3911,129 @@ ni en los mensajes de Realtime. Las políticas de la biblioteca compartida se co
 La revisión realizada por el asistente fue estática: fuentes, permisos, datos enviados,
 llamadores y contenido de la entrega. No se ejecutó el proyecto ni se validó el aspecto
 en navegador. La confirmación de esas pruebas queda a cargo del usuario.
+
+
+## 0.5.6 · Revisión de fichas y chat privado
+
+**18/12/2026. Commit propuesto:** `fix: ordenar revisiones y paneles con chat privado por destinatario (0.5.6)`.
+No se ha creado ningún commit, ejecutado SQL, compilaciones, pruebas o despliegues.
+El usuario confirmó 0.5.5 aplicada y solicitó las correcciones de esta entrega;
+esa confirmación no cierra la fase 5 ni valida todas las pruebas multiusuario.
+
+### Revisión de incorporación
+
+La lista de datos sueltos se sustituye por un resumen horizontal: retrato y nombre
+a la izquierda; debajo, CA, velocidad y HP máximos. A la derecha aparecen raza, clase,
+nivel, las seis características con modificador grande y valor total en óvalo, y
+ataques/conjuros e inventario en dos columnas. En pantallas pequeñas se reordena sin
+superponer campos. Las listas largas pueden desplazarse dentro de su bloque.
+
+Ver Ficha abre la versión presentada en las tres hojas del creador, en modo consulta,
+sin cuarta página de creación ni controles para modificar/subir datos. Conserva los
+campos de la ficha y la descripción presentada. No incluye notas privadas del propietario.
+Aprobar/Rechazar permanecen como acciones separadas en la solicitud.
+
+Las solicitudes nuevas guardan la referencia del retrato junto al resto de la versión
+presentada. Mientras estén pendientes, ese retrato está protegido frente al borrado
+manual o automático por quedar aparentemente sin uso. Solo el propietario y el GM
+con una solicitud pendiente autorizada pueden consultarlo por esta vía. Resolver o
+cancelar elimina ese permiso adicional; los permisos ordinarios siguen aplicándose.
+En solicitudes antiguas sin retrato en el snapshot se usa el retrato vigente únicamente
+si el personaje conserva la versión presentada. Si cambió, puede mostrarse el marcador
+sin retrato y sigue siendo necesario cancelar y volver a presentar para aprobar la versión nueva.
+
+### Presentaciones sin reapertura al entrar
+
+Al entrar o recargar la sala, una presentación que ya estaba publicada se considera
+historial y no abre automáticamente su tarjeta. Se conserva la preparación y su imagen.
+Los jugadores pueden abrir el handout publicado desde su panel; el GM puede reutilizar
+la preparación con Presentar. Una nueva publicación realizada mientras estás dentro
+sí abre la tarjeta, incluso si es el mismo NPC presentado de nuevo. Cerrar presentación
+cierra tu vista; Retirar presentación visible sigue siendo la acción global del GM.
+
+### Chat compacto y destinatario privado
+
+Formato y dados pasa a un icono de interrogación en un círculo: muestra ayuda al pasar
+el cursor, recibir foco o pulsarlo. El engranaje abre un panel pequeño con audiencia
+e identidad. Escape y un clic fuera cierran la configuración. La audiencia elegida
+queda indicada junto a los iconos para evitar enviar por error al canal equivocado.
+
+Toda la campaña, Privado al GM y Solo yo se conservan. También puedes elegir un miembro
+concreto de la campaña. Mensajes y tiradas dirigidos tienen el distintivo Privado y
+el nombre del destinatario. Solo el autor y ese destinatario reciben su contenido,
+historial y ediciones; los demás no los reciben en la respuesta del servidor. El GM
+no obtiene una excepción para conversaciones privadas entre otros dos jugadores.
+Los avisos de escritura privados se entregan únicamente al destinatario.
+
+El destinatario debe seguir siendo miembro activo de esa campaña al enviar. Si desaparece
+mientras escribes, la selección queda marcada como no disponible: no se convierte
+silenciosamente en un mensaje público. El servidor rechaza el envío y conserva el borrador.
+La privacidad es de acceso dentro de Vulkan; no es cifrado de extremo a extremo.
+Los mensajes guardados continúan sujetos al acceso administrativo de la base de datos.
+
+### Tarjetas y panel de fichas
+
+Las superficies de las tarjetas de NPC/personajes usan cristal oscuro opaco. El color
+de fuego en gradiente queda en el borde al pasar el cursor o enfocar, con margen interno
+real para retrato, nombre, descripción y botones. Se conservan las imágenes de las
+campañas y la paleta de las presentaciones de NPC por clasificación.
+
+El input de tamaño del token es compacto, sin flechas nativas visibles, con espacio
+para números y fracciones como 0.25. Conserva el intervalo existente de 0.25–8 casillas.
+Aplicar ficha y Retirar ficha están alineados en una fila, con tamaño uniforme; Aplicar
+es la única acción principal coloreada. Retirar sigue quitando solo el token del mapa.
+
+Puntos de golpe y Solicitudes y asignación de control se muestran desplegados inicialmente.
+Su propio título permite plegarlos, sin triángulo ni encabezado repetido. Se eliminan
+separadores/espacios de secciones vacías y se ocultan los apartados sin contenido.
+Se mantienen los permisos del GM, del propietario y de las criaturas aprobadas.
+
+### Aplicar esta entrega
+
+1. Guarda tu copia manual habitual y aplica TODOS los archivos del ZIP sobre 0.5.5,
+   respetando carpetas. No reemplaza `.env` ni incluye secretos.
+2. En Supabase SQL Editor, con el rol postgres, pega y ejecuta completo UNA VEZ
+   `sql/011_chat_privado.sql`. Requiere la marca 10. Amplía dos restricciones CHECK;
+   no borra mensajes, tablas, políticas RLS ni datos de las campañas.
+3. Comprueba:
+
+   ```sql
+   SELECT version FROM vulkan_game.schema_versions WHERE version = 11;
+   ```
+
+   Debe devolver 11. Si aparece un error, conserva el mensaje y no registres la versión
+   a mano ni desactives RLS. No repitas las migraciones anteriores.
+4. Ejecuta tus comprobaciones locales habituales. `npm test` incluye las nuevas pruebas
+   de audiencia/destinatario y reapertura de presentaciones. `npm run test:narrative`
+   debe usar únicamente tu servidor y base aislados con 001–011. Las pruebas de esta
+   entrega están escritas, no ejecutadas por el asistente.
+5. Sube juntos cliente, servidor, guía y migración a GitHub. Espera Ready en Vercel
+   Production y recarga las pestañas de todos los jugadores. No añadas variables ni
+   vuelvas a rotar claves de Realtime.
+
+### Pruebas pendientes del usuario
+
+- Presenta una incorporación con retrato, atributos, ataques y equipo. Revisa el resumen,
+  Ver Ficha y sus tres hojas; confirma que no hay edición ni notas privadas del dueño.
+  Prueba una solicitud antigua sin retrato, otra con campos largos y el cierre del modal.
+- Publica un NPC mientras dos cuentas están dentro: ambas deben ver la nueva tarjeta.
+  Ciérrala, sal y vuelve a entrar/recarga: no debe abrirse sola. Verifica consulta y
+  nueva publicación desde Handouts, sin perder la preparación guardada.
+- Comprueba engranaje, ayuda por hover/foco/pulsación, Escape, cierre al pulsar fuera,
+  teclado y pantallas pequeñas. No deben quedar paneles recortados ni barras visibles
+  innecesarias dentro del compositor.
+- Abre GM y dos jugadores. Envía GM → jugador, jugador → GM y jugador A → jugador B.
+  Comprueba el distintivo Privado en ambos extremos y su ausencia para el tercero.
+  Verifica Network, historial anterior, recarga, edición y eliminación: ningún tercero
+  debe recibir el texto privado. Repite con una tirada y con el aviso de escritura.
+- Selecciona un destinatario y retíralo de la campaña antes del envío: debe rechazarse,
+  conservar el borrador y mantenerse la selección privada; nunca publicar para todos.
+- Revisa tarjetas con retrato, sin retrato, descripción larga y papelera: contenido
+  separado de los bordes, cristal oscuro y gradiente solo en el borde al enfocar/hover.
+- Selecciona una ficha: tamaño compacto y acciones alineadas, Aplicar como primaria,
+  HP abiertos y grupos sin espacios vacíos. Pliega/despliega por sus títulos. Comprueba
+  permisos de jugador/GM y que Retirar no borra el personaje o NPC de la campaña.
+
+La revisión del asistente fue estática: código, consultas de visibilidad, referencias,
+contenido de la entrega y guía. No se ejecutaron el proyecto, SQL, pruebas o compilaciones,
+ni se comprobaron estas pantallas en navegador. La fase 5 permanece en pruebas.

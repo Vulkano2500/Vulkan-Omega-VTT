@@ -12,14 +12,14 @@ function element(tag,text,className) {
   const node = document.createElement(tag); if (text !== undefined) node.textContent = text;
   if (className) node.className = className; return node;
 }
-export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=null,campaignId=null,readOnly=false }) {
+export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=null,campaignId=null,readOnly=false,character=null }) {
   const schema = new Map(fields.map(field => [field[1],field]));
-  const initial = npc ? {...Object.fromEntries(fields.map(([,key,,type])=>[key,type==='boolean'?false:type==='attacks'?[]:''])),...npc.sheet,char_name:npc.name||''} : defaults(fields,user.username); const controls = new Map(); const calculated = new Map();
+  const initial = npc ? {...Object.fromEntries(fields.map(([,key,,type])=>[key,type==='boolean'?false:type==='attacks'?[]:''])),...npc.sheet,char_name:npc.name||''} : character?{...defaults(fields,user.username),...character.sheet}:defaults(fields,user.username); const controls = new Map(); const calculated = new Map();
   let current = 0; let visited = 0; let busy = false;
   const form = element('form',undefined,'character-creator'); form.noValidate = true; parent.append(form);
-  const progress = element('nav',undefined,'creator-progress'); progress.setAttribute('aria-label',npc?'Pasos de la ficha del NPC':'Pasos para crear tu personaje'); form.append(progress);
+  const progress = element('nav',undefined,'creator-progress'); progress.setAttribute('aria-label',character?'Hojas de la versión presentada':npc?'Pasos de la ficha del NPC':'Pasos para crear tu personaje'); form.append(progress);
   const pageHost=npc?element('div',undefined,'creator-pages'):form;if(npc)form.append(pageHost);
-  const stepNames=npc?['Retrato e identidad',...CREATOR_STEPS.slice(0,3)]:CREATOR_STEPS;
+  const stepNames=character?CREATOR_STEPS.slice(0,3):npc?['Retrato e identidad',...CREATOR_STEPS.slice(0,3)]:CREATOR_STEPS;
   const allPages = stepNames.map((name,index) => {
     const page = element('section',undefined,`creator-page creator-page-${index+1}`); page.dataset.step = index; page.hidden = index !== 0;
     const title = element('h3',`${npc?'Paso '+(index+1):index < 3 ? 'Hoja '+(index+1) : 'Revisión final'} · ${name}`,'creator-page-title'); title.tabIndex = -1; page.append(title); pageHost.append(page);
@@ -125,7 +125,7 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=nul
   // Hoja 2: apariencia e historia a la izquierda; aliados/símbolo,
   // rasgos adicionales y tesoro en el bloque ancho de la derecha.
   const secondHeader=group(pages[1],npc?'paper-header npc-history-header':'paper-header');
-  const portrait=npc?npcPortrait:portraitPicker(repeatName(secondHeader),{api,onError});
+  let portrait;if(character){const area=repeatName(secondHeader);if(character.portrait){const image=element('img');image.src=`/api/game/portraits/${character.portrait}`;image.alt='Retrato de la versión presentada';area.append(image);}portrait={value:()=>character.portrait||null,busy:()=>false,destroy:()=>{}};}else portrait=npc?npcPortrait:portraitPicker(repeatName(secondHeader),{api,onError});
   const physical=group(secondHeader,'paper-header-fields');
   for (const key of ['age','height','weight','eyes','skin','hair']) field(physical,key);
   const secondBody=group(pages[1],'paper-second-body'); const secondLeft=group(secondBody,'paper-second-left');
@@ -136,7 +136,7 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=nul
   field(allyColumns,'allies_orgs','Aliados y organizaciones'); const symbol=box(allyColumns,'Símbolo'); field(symbol,'symbol_name','Nombre'); field(symbol,'symbol','Símbolo, deidad u orden');
   field(box(secondRight,'Rasgos y atributos adicionales','paper-additional'),'additional_features','Rasgos adicionales');
   field(box(secondRight,'Tesoro','paper-treasure'),'treasure','Tesoro');
-  const privateNotes=npc?{value:''}:noteField(box(pages[1],'Notas privadas · solo para ti','paper-private'),'Notas privadas (no se comparten con el GM)',16000);
+  const privateNotes=npc||character?{value:''}:noteField(box(pages[1],'Notas privadas · solo para ti','paper-private'),'Notas privadas (no se comparten con el GM)',16000);
 
   // Hoja 3: 0–2 / 3–5 / 6–9, con espacios y preparación independientes.
   const thirdHeader=group(pages[2],'paper-header paper-casting-header'); const caster=box(thirdHeader,'Lanzamiento'); field(caster,'spell_class','Clase lanzadora de conjuros');
@@ -178,7 +178,7 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=nul
   function show(step,focus=true) {
     current=step; visited=Math.max(visited,step);
     allPages.forEach((page,index)=>{ page.hidden=index!==step; const target=progress.children[index].querySelector('button'); target.disabled=(!readOnly&&index>visited)||busy; if(index===step)target.setAttribute('aria-current','step');else target.removeAttribute('aria-current'); });
-    previous.hidden=step===0; previous.textContent=!npc&&step===3?'Volver a editar':'Anterior'; next.hidden=step===3; create.hidden=readOnly||(npc?(step!==0&&step!==3):step!==3);create.className=npc&&step===0?'secondary':'primary';
+    previous.hidden=step===0; previous.textContent=!npc&&step===3?'Volver a editar':'Anterior'; next.hidden=step===allPages.length-1; create.hidden=readOnly||(npc?(step!==0&&step!==3):step!==3);create.className=npc&&step===0?'secondary':'primary';
     stepLabel.textContent=npc?`Paso ${step+1} de 4 · estadísticas opcionales`:step<3?`Hoja ${step+1} de 3`:'Comprueba todos los datos antes de crear';
     if(npc&&focus)pageHost.scrollTop=0;
     if (focus) allPages[step].querySelector('.creator-page-title').focus();
@@ -219,8 +219,8 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=nul
     }
   }
   function go(step) {
-    if(busy||portrait.busy()||step<0||step>3) return;
-    if(step>current) for(let index=0;index<step;index++) if(!validateStep(index)) return;
+    if(busy||portrait.busy()||step<0||step>=allPages.length) return;
+    if(!readOnly&&step>current) for(let index=0;index<step;index++) if(!validateStep(index)) return;
     if(step===3&&!npc) renderReview();
     feedback.textContent=''; show(step);
   }
@@ -230,6 +230,6 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=nul
     for(let index=0;index<=(npc?current:2);index++) if(!validateStep(index)) return;
     await onCreate(draft(),create);
   });
-  enhanceCheckboxes(form);updateCalculated(); show(0,false);
+  if(character){publicDescription.value=character.description||'';for(const control of pageHost.querySelectorAll('.creator-page input,.creator-page textarea,.creator-page select,.creator-page button'))control.disabled=true;}enhanceCheckboxes(form);updateCalculated(); show(0,false);
   return {destroy(){portrait.destroy();},setBusy(value) {busy=value;form.inert=value;form.setAttribute('aria-busy',String(value));}};
 }

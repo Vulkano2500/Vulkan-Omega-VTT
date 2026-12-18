@@ -1,4 +1,4 @@
-// EJECUCIÓN MANUAL: servidor local + base/Storage DESCARTABLES con migraciones 001–009.
+// EJECUCIÓN MANUAL: servidor local + base/Storage DESCARTABLES con migraciones 001–011.
 const test=require('node:test'),assert=require('node:assert/strict');const {randomUUID}=require('node:crypto');
 test('narración, imágenes privadas, chat, audiencias, dados y continuidad',async()=>{
  assert.equal(process.env.VULKAN_TEST_ISOLATED,'YES');const origin=process.env.APP_ORIGIN,url=new URL(origin);assert.equal(url.hostname,'127.0.0.1');assert.equal(url.protocol,'http:');
@@ -73,6 +73,16 @@ test('narración, imágenes privadas, chat, audiencias, dados y continuidad',asy
   editCampaign=(await ok(gm,`/campaigns/${campaignId}`)).campaign;await ok(gm,`/campaigns/${campaignId}/update`,{version:editCampaign.version,name:editCampaign.name,description:editCampaign.description,archived:false});assert.equal((await ok(gm,`/campaigns/${campaignId}`)).campaign.cardColor,'#203040','Los clientes sin imageId siguen siendo compatibles.');
   const pub=(await ok(player,`/campaigns/${campaignId}/narrative/text`,{content:'**Hola** <script>no ejecutar</script>',audience:'campaign',characterId:null})).id;
   const whisper=(await ok(player,`/campaigns/${campaignId}/narrative/text`,{content:'Solo para el GM',audience:'gm',characterId:null})).id;
+  // Privados entre dos miembros: ni el GM ni otro administrador miembro los reciben.
+  const peer=(await ok(player,`/campaigns/${campaignId}/narrative/text`,{content:'Solo el destinatario',audience:'private',recipientId:admin.user.id,characterId:null})).id;
+  assert.ok((await room(player)).messages.some(m=>m.id===peer));assert.ok((await room(admin)).messages.some(m=>m.id===peer));assert.equal((await room(gm)).messages.some(m=>m.id===peer),false);
+  await denied(gm,`/campaigns/${campaignId}/narrative/messages/${peer}/delete`,{version:1});
+  const direct=(await ok(gm,`/campaigns/${campaignId}/narrative/text`,{content:'Pregunta privada al jugador',audience:'private',recipientId:player.user.id,characterId:null})).id;
+  assert.ok((await room(player)).messages.some(m=>m.id===direct));assert.equal((await room(admin)).messages.some(m=>m.id===direct),false);
+  await denied(player,`/campaigns/${campaignId}/narrative/text`,{content:'Destinatario ajeno',audience:'private',recipientId:randomUUID(),characterId:null});
+  const privateTyping=randomUUID();await ok(player,`/campaigns/${campaignId}/narrative/typing`,{connectionId:privateTyping,sequence:1,active:true,audience:'private',recipientId:admin.user.id});
+  assert.ok((await room(admin)).typing.some(t=>t.user_id===player.user.id));assert.equal((await room(gm)).typing.some(t=>t.user_id===player.user.id),false);
+  await ok(player,`/campaigns/${campaignId}/narrative/typing`,{connectionId:privateTyping,sequence:2,active:false,audience:'private',recipientId:admin.user.id});
   const rollOp=randomUUID(),rollBody={formula:'1d20+3',audience:'self',characterId:null};
   const dice=(await ok(player,`/campaigns/${campaignId}/narrative/roll`,rollBody,rollOp)).id;
   assert.equal((await ok(player,`/campaigns/${campaignId}/narrative/roll`,rollBody,rollOp)).id,dice);
@@ -167,7 +177,10 @@ test('narración, imágenes privadas, chat, audiencias, dados y continuidad',asy
   const charToDelete=(await ok(player,'/characters',{sheet:{char_name:'Ficha descartable'},notes:'Notas para borrar',portraitId:personalImage})).id;
   const savedCharacter=await ok(player,`/characters/${charToDelete}`);
   const duplicate=(await ok(player,`/characters/${charToDelete}/duplicate`,{version:savedCharacter.version,name:'Segunda referencia'})).id;
-  const joinForDelete=await ok(player,`/characters/${charToDelete}/request`,{version:savedCharacter.version,kind:'join',campaignId});await ok(gm,`/requests/${joinForDelete.requestId}/resolve`,{approve:true,reason:''});
+  const joinForDelete=await ok(player,`/characters/${charToDelete}/request`,{version:savedCharacter.version,kind:'join',campaignId});
+  const pendingReview=(await ok(gm,`/campaigns/${campaignId}`)).requests.find(r=>r.id===joinForDelete.requestId);assert.equal(pendingReview.portrait,personalImage);assert.equal(pendingReview.payload.portrait,personalImage);assert.equal('notes' in pendingReview.payload,false);
+  await ok(gm,`/portraits/${personalImage}`);await denied(admin,`/portraits/${personalImage}`);await denied(player,`/portraits/${personalImage}/delete`,{},409);
+  await ok(gm,`/requests/${joinForDelete.requestId}/resolve`,{approve:true,reason:''});
   const incorporatedForDelete=await ok(player,`/characters/${charToDelete}`);
   await denied(gm,`/characters/${charToDelete}/delete`,{version:incorporatedForDelete.version});
   await denied(player,`/characters/${charToDelete}/delete`,{version:incorporatedForDelete.version+1},409);

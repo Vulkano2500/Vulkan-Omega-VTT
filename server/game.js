@@ -139,7 +139,8 @@ route('get', '/campaigns/:id', async (db, actor, req) => {
     JOIN vulkan_auth.users u ON u.id=ch.owner_id JOIN vulkan_game.members m ON m.user_id=ch.owner_id AND m.campaign_id=ch.campaign_id
     WHERE ch.campaign_id=$1 AND ch.shared ORDER BY ch.created_at`, [c.id]);
   const requests = await db.query(`SELECT r.id,r.character_id,r.kind,r.state,r.reason,
-    CASE WHEN r.state='pending' THEN r.payload ELSE '{}'::jsonb END AS payload,r.created_at,r.resolved_at,u.username AS owner_name
+    CASE WHEN r.state='pending' THEN r.payload ELSE '{}'::jsonb END AS payload,
+    CASE WHEN r.state='pending' AND r.kind='join' THEN COALESCE(r.payload->>'portrait',(SELECT ch.portrait::text FROM vulkan_game.characters ch WHERE ch.id=r.character_id AND ch.version=(r.payload->>'version')::int+1)) END AS portrait,r.created_at,r.resolved_at,u.username AS owner_name
     FROM vulkan_game.requests r JOIN vulkan_auth.users u ON u.id=r.owner_id
     JOIN vulkan_game.members m ON m.user_id=r.owner_id AND m.campaign_id=r.campaign_id
     WHERE r.campaign_id=$1 AND ($2 OR r.owner_id=$3)
@@ -353,7 +354,7 @@ route('post', '/characters/:id/request', async (db, actor, req) => {
   if (kind === 'join') {
     if (row.campaign_id) throw conflict('El personaje ya tiene una campaña. Utiliza una copia independiente para otra.');
     c = await campaign(db, actor, req.body.campaignId, false, true);
-    payload = { sheet: row.sheet, description: row.description, version: row.version };
+    payload = { sheet: row.sheet, description: row.description, portrait:row.portrait, version: row.version };
   } else {
     if (!context) throw unavailable();
     c = context;

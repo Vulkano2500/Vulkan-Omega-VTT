@@ -136,3 +136,78 @@
 
 .session-shell .immersive-room .narrative-composer textarea { scrollbar-width:none; }
 .session-shell .immersive-room .narrative-composer textarea::-webkit-scrollbar { display:none; width:0; height:0; }
+
+/* Revisión de incorporaciones: resumen compacto y las tres hojas en consulta. */
+.workspace-content .request-summary { display:grid; grid-template-columns:minmax(150px,210px) minmax(0,1fr); gap:24px; padding:20px; margin:16px 0; border:1px solid #b7805666; border-radius:18px; background:#1d1917ed; }
+.request-summary-portrait > img,.request-portrait-placeholder { display:block; width:100%; aspect-ratio:1; object-fit:cover; border-radius:12px; outline:1px solid #ffffff1a; }
+.request-portrait-placeholder { display:grid; place-items:center; background:#ffffff08; color:#ffc18b; font:700 3rem Georgia,serif; }
+.workspace-content .request-summary-portrait h3 { text-align:center; font-size:1.1rem; margin:12px 0 16px; overflow-wrap:anywhere; }
+.request-summary-combat { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.request-summary-combat > div { display:grid; align-content:center; justify-items:center; gap:4px; padding:8px 4px; aspect-ratio:1; min-height:0; border:1px solid #d49b6350; border-radius:10px; }
+.request-summary-combat small { text-align:center; font-size:.6rem; }
+.request-summary-combat strong { font-size:1rem; overflow-wrap:anywhere; text-align:center; }
+.request-summary-main { min-width:0; display:grid; gap:22px; align-content:start; }
+.request-summary-identity { display:grid; grid-template-columns:1fr 1fr 70px; gap:12px; margin:0; }
+.request-summary-identity dt { font-size:.7rem; color:#d6b596; margin-bottom:6px; }
+.request-summary-identity dd { margin:0; font-weight:650; overflow-wrap:anywhere; }
+.request-summary-abilities { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; padding-bottom:12px; }
+.request-summary-ability { position:relative; display:grid; align-content:start; justify-items:center; gap:10px; min-height:94px; padding:12px 3px 24px; border:1px solid #d39d68; border-radius:12px; background:#2a211b; }
+.request-summary-ability small { font-size:clamp(.55rem,.8vw,.7rem); text-align:center; color:#efd2b5; }
+.request-summary-ability strong { font-size:1.8rem; font-weight:800; color:#ffcd94; font-variant-numeric:tabular-nums; }
+.request-summary-score { position:absolute; bottom:-12px; left:50%; translate:-50% 0; display:grid; place-items:center; min-width:44px; height:27px; padding:2px 8px; border:1px solid #d39d68; border-radius:50%; background:#211a15; font-size:.85rem; font-weight:700; }
+.request-summary-bottom { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; }
+.request-summary-bottom > section { min-width:0; padding:14px; border:1px solid #b7805645; border-radius:12px; max-height:300px; overflow:auto; }
+.request-summary-bottom h4 { margin:0 0 12px; font-size:.8rem; color:#edc2a0; }
+.request-summary-bottom table { width:100%; border-collapse:collapse; font-size:.75rem; }
+.request-summary-bottom :is(th,td) { padding:7px 4px; text-align:left; border-bottom:1px solid #af805033; overflow-wrap:anywhere; }
+.request-summary-bottom p { white-space:pre-wrap; overflow-wrap:anywhere; font-size:.8rem; margin:0; }
+.request-summary-main > button { justify-self:start; }
+.request-sheet-dialog { width:min(1220px,calc(100vw - 40px)); max-height:calc(100dvh - 40px); height:90dvh; padding:0; color:#f7e8da; }
+.request-sheet-dialog[open] { display:flex; flex-direction:column; }
+.request-sheet-dialog > header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:18px 24px; border-bottom:1px solid #b7805655; flex-shrink:0; }
+.request-sheet-dialog > header h2 { font-size:1.15rem; margin:0; }
+.request-sheet-dialog .request-sheet-body { min-height:0; overflow:auto; margin:0; padding:20px; max-width:none; width:100%; }
+.request-sheet-dialog::backdrop { background:#090605bc; backdrop-filter:blur(5px); }
+.request-sheet-body .portrait-name > img { width:min(100%,220px); height:auto; aspect-ratio:1; object-fit:cover; justify-self:center; border-radius:12px; }
+@media(max-width:900px) { .request-summary-abilities { grid-template-columns:repeat(3,minmax(0,1fr)); row-gap:24px; } }
+@media(max-width:620px) { .workspace-content .request-summary { grid-template-columns:minmax(0,1fr); padding:16px; } .request-summary-portrait { max-width:240px; justify-self:center; width:100%; } .request-summary-bottom { grid-template-columns:minmax(0,1fr); } }
+
+/* Chat: dos iconos, audiencia explícita y paneles ligeros. */
+.session-shell .immersive-room .narrative-composer { overflow:visible; }
+.session-shell .chat-controls { grid-column:1 / -1; display:flex; align-items:center; gap:6px; min-width:0; }
+.session-shell .immersive-room .chat-controls .chat-icon { display:grid; place-items:center; flex-shrink:0; width:32px; min-height:32px; height:32px; padding:6px; border-radius:9px; }
+.session-shell .chat-icon svg { display:block; width:18px; height:18px; pointer-events:none; }
+.session-shell .chat-recipient-hint { min-width:0; flex:1; font-size:.65rem; overflow-wrap:anywhere; color:#c9b8aa; }
+.session-shell .chat-recipient-hint.is-private { color:#ffcc96; font-weight:700; }
+.session-shell .chat-settings-popover,.session-shell .chat-help-tooltip { position:absolute; bottom:calc(100% + 10px); left:0; width:min(320px,calc(100vw - 48px)); z-index:35; padding:14px; border:1px solid #c28c6266; border-radius:14px; background:#211a17fa; box-shadow:0 10px 36px #0008; max-height:50dvh; overflow:auto; }
+.session-shell .chat-settings-popover .narrative-composer-options { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; margin:0; }
+.session-shell .chat-help-tooltip { font-size:.75rem; line-height:1.65; }
+.session-shell .chat-help-tooltip p { margin:0; }
+.session-shell .chat-help-anchor { display:inline-flex; }
+
+/* Fichas: superficie de cristal oscuro, márgenes reales y borde de fuego al pasar. */
+.session-shell .room-roster .ember-card > .room-roster-card { padding:16px; border-radius:18px; background:#1d1a18; gap:12px; border:1px solid #aa805633; }
+.session-shell .room-roster .room-roster-card:has(.card-delete) { padding-right:66px; }
+.session-shell .room-roster .room-roster-card p { margin:0; line-height:1.55; }
+.session-shell .room-roster .room-roster-card > button:not(.card-delete) { margin:0; }
+
+/* Inspector: acciones alineadas y títulos plegables sin separadores vacíos. */
+.session-shell .board-control-section:empty { display:none; }
+.session-shell .board-token-inspector { gap:8px; padding:14px 0; border-bottom:0; }
+.session-shell .board-token-inspector .token-edit-form { display:grid; gap:10px; margin:0; }
+.session-shell .board-token-inspector .token-size-field { justify-self:start; }
+.session-shell .board-token-inspector .token-size-input { width:76px; min-width:76px; max-width:76px; padding:8px; margin:0; min-height:36px; appearance:textfield; font-variant-numeric:tabular-nums; }
+.session-shell .token-size-input::-webkit-inner-spin-button,.session-shell .token-size-input::-webkit-outer-spin-button { appearance:none; margin:0; }
+.session-shell .board-token-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.session-shell .board-token-actions button { width:100%; min-height:36px; margin:0; padding:8px 6px; font-size:.73rem; }
+.session-shell .board-control-section > .board-fold { border:0; padding:0; margin:4px 0 0; }
+.session-shell .board-fold > summary { display:block; list-style:none; min-height:0; padding:8px 0; font-size:.78rem; font-weight:700; color:#efc29a; }
+.session-shell .board-fold > summary::-webkit-details-marker { display:none; }
+.session-shell .board-fold > summary::marker { content:''; }
+.session-shell .board-fold[open] > summary { margin-bottom:10px; }
+.session-shell .board-fold > form { margin:0; }
+
+.session-shell .immersive-room .chat-entry .chat-private-badge { display:inline-block; padding:3px 7px; border:1px solid #c38a4a88; border-radius:7px; background:#5b361c55; color:#ffd2a0; font-size:.62rem; font-weight:700; line-height:1.4; }
+
+.session-shell :is(.chat-settings-popover,.chat-help-tooltip) { scrollbar-width:none; }
+.session-shell :is(.chat-settings-popover,.chat-help-tooltip)::-webkit-scrollbar { display:none; width:0; height:0; }
