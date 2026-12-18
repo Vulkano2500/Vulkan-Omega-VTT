@@ -1,5 +1,5 @@
 import {imageUrl} from './campaign-images.js';
-import {zoomAt,panFrom,wheelFactor} from '../shared/tactical-camera.mjs';
+import {zoomAt,panFrom,wheelFactor,pointerMode,tokenDragPoint} from '../shared/tactical-camera.mjs';
 import {distance,shapePath,DRAW_COLORS} from '../shared/tactical-geometry.mjs';
 import {tokenPreview} from '../shared/token-preview.mjs';
 const NS='http://www.w3.org/2000/svg';
@@ -65,13 +65,13 @@ export function tacticalView(parent,campaignId,{onSelect=()=>{},write=async()=>f
  function cancel(){const id=drag?.id;if(drag?.mode==='token')publish(drag,'cancel',drag.token);drag=null;preview.replaceChildren();if(id!==undefined&&viewport.hasPointerCapture(id))viewport.releasePointerCapture(id);if(state)render();}
  viewport.addEventListener('wheel',e=>{if(!enabled||!state?.scene)return;e.preventDefault();const r=viewport.getBoundingClientRect();zoom(wheelFactor(e.deltaY,e.deltaMode,viewport.clientHeight),{x:e.clientX-r.left,y:e.clientY-r.top});},{passive:false});
  viewport.addEventListener('pointerdown',e=>{
-  if(!enabled||!state?.scene||drag||![0,1].includes(e.button))return;e.preventDefault();const hit=e.target.closest('[data-id]'),t=state.tokens.find(v=>v.id===hit?.dataset.id);if(t)select(t.id);else select(null);
-  const canMove=t&&tokenTarget(t)?.canControl&&editing&&!saving.has(t.id)&&!isMoving(t.id);const mode=e.button===1||space?'pan':tool.value==='pan'?(canMove?'token':'pan'):tool.value;
+  if(!enabled||!state?.scene||drag||![0,1].includes(e.button))return;e.preventDefault();const hit=e.target.closest('.tactical-token[data-id]'),t=hit&&tokens.contains(hit)?state.tokens.find(v=>v.id===hit.dataset.id):null;if(t)select(t.id);else select(null);
+  const canMove=t&&tokenTarget(t)?.canControl&&editing&&!saving.has(t.id)&&!isMoving(t.id);const mode=pointerMode(tool.value,Boolean(t),Boolean(canMove),e.button,space);if(mode==='select')return;
   if(!editing&&!['pan','measure'].includes(mode))return;const start=point(e);drag={id:e.pointerId,mode,start,points:[start],camera:{...camera},client:{x:e.clientX,y:e.clientY},token:t?{...t}:null,dragId:crypto.randomUUID(),seq:0,version:state.scene.version,sceneId:state.scene.id};viewport.setPointerCapture(e.pointerId);viewport.focus({preventScroll:true});if(['reveal','cover','freehand'].includes(mode)){const end={x:Math.min(state.scene.width,Math.max(0,start.x+(start.x===state.scene.width?-.01:.01))),y:start.y};drag.data={type:mode,points:[start,end],color:color.value,width:Math.max(1,Math.min(['reveal','cover'].includes(mode)?512:30,Number(width.value)||4)),angle:60};preview.replaceChildren(path(drag.data,{stroke:mode==='cover'?'#222c':mode==='reveal'?'#f4cf8688':color.value}));}
  });
  viewport.addEventListener('pointermove',e=>{
   if(!state?.scene||!enabled)return;const p=point(e);if(!drag){if(editing&&['reveal','cover'].includes(tool.value))preview.replaceChildren(svg('circle',{cx:p.x,cy:p.y,r:Math.max(1,Math.min(512,Number(width.value)||100))/2,fill:'none',stroke:tool.value==='reveal'?'#ffd395':'#ff705e','stroke-width':2/camera.scale}));return;}if(drag.id!==e.pointerId)return;if(drag.mode==='pan'){camera=panFrom(drag.camera,drag.client,{x:e.clientX,y:e.clientY});transform();return;}
-  if(drag.mode==='token'){const n=[...tokens.children].find(n=>n.dataset.id===drag.token.id);if(n){n.classList.remove('remote-moving');n.style.left=`${p.x}px`;n.style.top=`${p.y}px`;}drag.end=p;publish(drag,'move',p);return;}
+  if(drag.mode==='token'){const xy=tokenDragPoint(drag.token,drag.start,p,state.scene),n=tokenNodes.get(drag.token.id);if(n){n.classList.remove('remote-moving');n.style.left=`${xy.x}px`;n.style.top=`${xy.y}px`;}drag.end=xy;publish(drag,'move',xy);return;}
   const free=['freehand','reveal','cover'].includes(drag.mode);if(free){const last=drag.points.at(-1);if(Math.hypot(p.x-last.x,p.y-last.y)>=2&&drag.points.length<511)drag.points.push(p);}else drag.points=[drag.start,p];
   const d={type:drag.mode==='measure'?'line':drag.mode,points:free?[...drag.points,p]:drag.points,color:color.value,width:Math.max(1,Math.min(['reveal','cover'].includes(drag.mode)?512:30,Number(width.value)||4)),angle:Math.max(15,Math.min(180,Number(angle.value)||60))};preview.replaceChildren(path(d,{stroke:drag.mode==='cover'?'#222c':drag.mode==='reveal'?'#f4cf8688':color.value}));drag.data=d;
   const meters=distance(drag.start,p,state.scene.grid_size,Number(state.scene.meters_per_cell));result.textContent=`${meters.toFixed(2)} m${drag.mode==='circle'?' de radio':drag.mode==='cone'?' de alcance':''}`;

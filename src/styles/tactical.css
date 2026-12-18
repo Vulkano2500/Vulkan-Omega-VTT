@@ -6,7 +6,7 @@
 .session-shell .tactical-viewport { touch-action: none; }
 .session-shell .tactical-surface { pointer-events: auto; overflow: hidden; }
 .session-shell .tactical-svg,.session-shell .tactical-tokens { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.session-shell .tactical-token { position: absolute; transform: translate(-50%,-50%); display: grid; place-items: center; pointer-events: auto; padding: 0; min-height: 0; border: 2px solid #e6b479; border-radius: 50%; overflow: hidden; background: #2e2020; color: #fff3da; box-shadow: 0 2px 8px #0008; font-size: 16px; }
+.session-shell .tactical-token { position: absolute; translate: -50% -50%; transform: none; display: grid; place-items: center; pointer-events: auto; padding: 0; min-height: 0; border: 2px solid #e6b479; border-radius: 50%; overflow: hidden; background: #2e2020; color: #fff3da; box-shadow: 0 2px 8px #0008; font-size: 16px; }
 .session-shell .tactical-token img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .session-shell .tactical-token.selected { outline: 3px solid #fff0c7; outline-offset: 3px; }
 .session-shell .tactical-token.private-token { opacity: .5; border-style: dashed; }
@@ -110,3 +110,8 @@
 @media(prefers-reduced-motion:reduce) { .tactical-token.remote-moving { transition: none; } }
 .session-shell .immersive-room .tactical-live-status { position:absolute; left:24px; bottom:88px; z-index:8; max-width:min(360px,calc(100% - 120px)); font-size:.75rem; background:#211817ed; border:1px solid #c8916655; border-radius:12px; padding:10px 14px; }
 .session-shell .immersive-room .tactical-live-status:empty { display:none; }
+
+/* El botón de una ficha no hereda la escala de pulsación de los controles de UI. */
+.session-shell .tactical-token:is(:hover,:active,:focus-visible) { transform: none; }
+.session-shell .tactical-viewport[data-tool=pan] .tactical-token { cursor: grab; }
+.session-shell .tactical-viewport[data-tool=pan] .tactical-token:active { cursor: grabbing; }

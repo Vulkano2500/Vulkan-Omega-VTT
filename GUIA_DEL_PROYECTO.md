@@ -2,9 +2,10 @@
 
 ## Estado de la entrega
 
-**17 de diciembre de 2026 · 0.5.2 aplicada; etapa 5 en pruebas.
-Entrega 0.5.3 · Arrastre simultáneo en vivo, mano, carril sin scrollbar y presentación NPC.
-Pendiente de compilación, configuración de Realtime, pruebas y validación del usuario.**
+**18 de diciembre de 2026 · 0.5.3 aplicada y configuración de Realtime realizada
+según lo indicado por el usuario; falta validar el movimiento multiusuario.
+Entrega 0.5.4 · Mano: selección de fichas y mapa sin saltos.
+Pendiente de compilación y pruebas a cargo del usuario. Etapa 5 en pruebas.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -24,11 +25,11 @@ Las instrucciones son para que tú las ejecutes. Las etapas anteriores conservan
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 5; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
-La versión 0.5.3 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.5.4 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.5.3 · Movimiento en vivo y presentaciones», al final.
-Se aplica sobre 0.5.2. Requiere SQL 010, canales privados de Realtime y dos variables
-nuevas. Actualiza juntos cliente y servidor. No hay dependencias nuevas ni cambios de bucket.**
+**Para aplicar esta entrega lee «0.5.4 · Mano: fichas y mapa sin saltos», al final.
+Se aplica sobre 0.5.3. No requiere SQL, variables nuevas, cambios de buckets ni dependencias.
+Conserva la configuración de Realtime de 0.5.3.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -3726,3 +3727,55 @@ No requiere instalar paquetes nuevos ni mantener un servidor WebSocket en Vercel
    también pausa, vuelta a Narrativa, cierre de sesión y expiración por inactividad.
 10. Repite en Vercel Production con tu dominio habitual. Solo después registra 0.5.3
     como validada. El éxito de una compilación no sustituye la prueba multiusuario.
+
+
+## 0.5.4 · Mano: fichas y mapa sin saltos
+
+**18/12/2026. Commit propuesto:** `fix: seleccionar y arrastrar fichas con Mano sin saltos (0.5.4)`.
+No se ha creado ningún commit ni ejecutado compilaciones, pruebas o despliegues.
+
+El usuario confirmó SQL 010 y la activación de la clave importada de Supabase; después
+indicó que la aplicación aparece bien tras configurar Vercel, pero que Mano no permite
+agarrar correctamente una ficha. Esto no se registra como validación del movimiento
+simultáneo de cuatro jugadores ni como cierre de la etapa 5.
+
+### Corrección
+
+La regla global de botones al pulsarlos reemplazaba la transformación que centraba cada
+ficha. Ahora el centrado usa `translate`, independiente de la animación, y las fichas
+quedan excluidas de la escala de pulsación. Al agarrar una ficha se conserva el punto
+de agarre: no salta para colocar su centro debajo del cursor.
+
+Con Mano, arrastrar una ficha controlable mueve esa ficha; arrastrar el fondo mueve
+el mapa. Una ficha sin permiso o con guardado pendiente se selecciona sin arrastrar
+el mapa por accidente. Espacio o botón central permiten desplazar deliberadamente
+el mapa desde cualquier punto. Medición, dibujos y niebla conservan sus gestos.
+Los permisos y la posición final siguen comprobándose en el servidor. Realtime
+transmite las mismas coordenadas que se ven localmente durante el arrastre.
+
+### Aplicar
+
+1. Copia todos los archivos de este ZIP sobre la raíz de tu proyecto 0.5.3 respetando
+   sus carpetas. No contiene archivos privados ni reemplaza `.env`.
+2. No repitas SQL 010, no vuelvas a rotar claves y no cambies las variables de Realtime.
+3. Ejecuta tus comprobaciones habituales. Se ampliaron las pruebas de
+   `tests/tactical-camera.test.js` para selección y punto de agarre, sin ejecutarlas aquí.
+4. Sube los cambios a GitHub; espera el despliegue de Production en Vercel y su estado
+   Ready. Recarga las pestañas de todos los jugadores para cargar el mismo cliente.
+
+### Validación del usuario
+
+- Selecciona Mano y haz clic en tu ficha: debe quedar seleccionada sin saltar.
+- Agárrala desde el centro y desde diferentes bordes: solo debe moverse esa ficha,
+  conservando el punto de agarre; el mapa permanece quieto.
+- Arrastra un espacio vacío del mapa: se desplaza el mapa sin cambiar coordenadas de fichas.
+- Prueba tras usar Medir, Dibujar y Niebla, y con diferentes niveles de zoom.
+- Como jugador, intenta arrastrar una ficha ajena: debe conservarse la restricción,
+  seleccionándola sin desplazar el mapa. Comprueba un NPC o familiar aprobado y asignado.
+- Comprueba Espacio y botón central sobre el fondo y sobre una ficha.
+- Repite con reducción de movimiento activada: pulsar la ficha tampoco debe desplazarla.
+- Con dos cuentas, comprueba arrastre en vivo y persistencia tras soltar y recargar.
+  Mantén pendiente la prueba con cuatro jugadores hasta realizarla.
+
+Se revisaron estáticamente las reglas de eventos, coordenadas y CSS. No se abrió ni
+se ejecutó el proyecto, y no se realizaron pruebas de navegador, compilación o despliegue.
