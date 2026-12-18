@@ -19,17 +19,17 @@ function install({router,route,campaign}) {
   const values=[c.id,req.user.id];let suffix='ORDER BY m.id DESC LIMIT 50';
   if(after!==null){values.push(after);suffix='AND m.revision>$3::bigint ORDER BY m.revision ASC LIMIT 100';}
   else if(before!==null){values.push(before);suffix='AND m.id<$3::bigint ORDER BY m.id DESC LIMIT 50';}
-  const messages=(await db.query(`SELECT m.*,u.username,e.number AS session_number,recipient.username AS recipient_name FROM vulkan_game.chat_messages m JOIN vulkan_auth.users u ON u.id=m.author_id JOIN vulkan_game.encounters e ON e.id=m.encounter_id LEFT JOIN vulkan_auth.users recipient ON recipient.id=m.recipient_id
+  const messages=(await db.query(`SELECT m.*,u.username,u.profile_portrait,e.number AS session_number,recipient.username AS recipient_name FROM vulkan_game.chat_messages m JOIN vulkan_auth.users u ON u.id=m.author_id JOIN vulkan_game.encounters e ON e.id=m.encounter_id LEFT JOIN vulkan_auth.users recipient ON recipient.id=m.recipient_id
    WHERE m.campaign_id=$1 AND ${visible} ${suffix}`,values)).rows;
   const next=after!==null&&messages.length===100?messages.at(-1).revision:s.activity_revision;
   const typing=(await db.query(`SELECT DISTINCT t.user_id,u.username FROM vulkan_game.chat_typing t JOIN vulkan_auth.users u ON u.id=t.user_id
    JOIN vulkan_auth.access_sessions a ON a.sid_hash=t.sid_hash AND a.user_id=u.id JOIN vulkan_game.members cm ON cm.user_id=u.id AND cm.campaign_id=t.campaign_id
    WHERE t.campaign_id=$1 AND t.user_id<>$2 AND t.expires_at>clock_timestamp() AND u.active AND a.auth_version=u.auth_version
    AND a.last_activity>clock_timestamp()-interval '2 hours' AND (t.audience='campaign' OR (t.audience IN('gm','private') AND t.recipient_id=$2))`,[c.id,req.user.id])).rows;
-  const session=await E.current(db,c.id);const colorMembers=(await db.query('SELECT u.id,u.username,u.active,m.chat_color AS "chatColor" FROM vulkan_game.members m JOIN vulkan_auth.users u ON u.id=m.user_id WHERE m.campaign_id=$1 ORDER BY u.username',[c.id])).rows;const members=colorMembers.filter(member=>member.active).map(({id,username,chatColor})=>({id,username,chatColor}));
+  const session=await E.current(db,c.id);const colorMembers=(await db.query('SELECT u.id,u.username,u.active,u.profile_portrait AS portrait,m.chat_color AS "chatColor" FROM vulkan_game.members m JOIN vulkan_auth.users u ON u.id=m.user_id WHERE m.campaign_id=$1 ORDER BY u.username',[c.id])).rows;const members=colorMembers.filter(member=>member.active).map(({id,username,chatColor,portrait})=>({id,username,chatColor,portrait}));
   return {campaign:{id:c.id,name:c.name,archived:c.archived,isGm:c.gm_id===req.user.id,coverImageId:c.cover_image_id,version:c.version,gmId:c.gm_id},
    state:Number(query.stateVersion)===s.version&&query.stateRole===(c.gm_id===req.user.id?'gm':'member')?null:{version:s.version,scene:s.scene,presentation:s.presentation,presentationRevision:s.presentation_revision,mode:s.mode,mapImageId:c.gm_id===req.user.id||s.mode==='tactical'?s.map_image_id:null,gridSize:s.grid_size,gridVisible:s.grid_visible},session:session?{id:session.id,number:session.number,state:session.state,version:session.version}:null,
-   takenColors:colorMembers.map(member=>member.chatColor).filter(Boolean),members,messages:messages.map(m=>({id:m.id,authorId:m.author_id,username:m.username,character:m.character_name,audience:m.audience,recipientId:m.recipient_id,recipientName:m.recipient_name,
+   takenColors:colorMembers.map(member=>member.chatColor).filter(Boolean),members,messages:messages.map(m=>({id:m.id,authorId:m.author_id,username:m.username,authorPortrait:m.profile_portrait,character:m.character_name,audience:m.audience,recipientId:m.recipient_id,recipientName:m.recipient_name,
     authorColor:m.author_color,authorIsGm:m.author_is_gm,kind:m.kind,content:m.content,roll:m.roll,deleted:m.deleted,editedAt:m.edited_at,createdAt:m.created_at,version:m.version,revision:m.revision,sessionId:m.encounter_id,sessionNumber:m.session_number})),
    roster:await roster(db,c,req.user),cursor:next,older:after===null&&messages.length===50?messages.at(-1).id:null,typing};
  })));

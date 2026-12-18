@@ -12,6 +12,7 @@ import './styles/campaigns.css';
 import './styles/npcs.css';
 import './styles/cards-and-controls.css';
 import './styles/tactical.css';
+import './styles/portability.css';
 import {beginLoading} from './loading.js';
 import {foregroundRequest} from '../shared/loading-model.mjs';
 import { createWorkspace } from './game.js';
@@ -113,6 +114,7 @@ function applySession(data) {
   $('account-view').hidden = false;
   $('welcome-user').textContent = user.username;
   $('header-user-name').textContent = user.username;
+  const toggle=$('user-menu-toggle'),icon=toggle.querySelector('svg');let avatar=toggle.querySelector('.header-avatar');if(user.portrait){if(!avatar){avatar=document.createElement('img');avatar.className='header-avatar';avatar.alt='';toggle.prepend(avatar);}const src=`/api/game/portraits/${user.portrait}`;if(avatar.getAttribute('src')!==src)avatar.src=src;}else avatar?.remove();if(icon)icon.style.display=user.portrait?'none':'';
   $('role-label').textContent = user.role === 'admin' ? 'Administrador' : 'Jugador';
   workspace.connect(user);
 }
@@ -150,7 +152,7 @@ async function refreshAfterExpiry(error) {
   if (error.status !== 401) return false;
   guest('Tu sesión terminó. Vuelve a entrar.');
   await syncSession();
-  $('access-message').textContent = 'Tu sesión terminó. Vuelve a entrar.';
+  $('access-message').textContent = error.message.startsWith('Contraseña actualizada.')?error.message:'Tu sesión terminó. Vuelve a entrar.';
   return true;
 }
 
@@ -345,3 +347,5 @@ $('copy-link').addEventListener('click', async () => {
 });
 configureForm();
 void syncSession();
+
+document.addEventListener('vulkan-profile-changed',()=>void syncSession());

@@ -9,11 +9,13 @@ class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 function username(value) {
-  if (typeof value !== 'string' || !/^[a-zA-Z0-9_]{3,32}$/.test(value)) {
-    throw new HttpError(400, 'El usuario debe tener entre 3 y 32 letras sin tildes, números o guiones bajos.');
-  }
-  return value.toLowerCase();
+  if(typeof value!=='string')throw new HttpError(400,'Nombre de usuario no válido.');
+  const name=value.normalize('NFKC').trim();
+  if([...name].length<3||[...name].length>32||!/^[-\p{L}\p{M}\p{N}_.@!#$%&*+ ]+$/u.test(name))
+    throw new HttpError(400,'Usa 3–32 caracteres: letras, números, espacios o signos _ . - @ ! # $ % & * +.');
+  return name;
 }
+function usernameKey(value){return username(value).toLowerCase();}
 function password(value) {
   if (typeof value !== 'string' || [...value].length < 12 || [...value].length > 128 || Buffer.byteLength(value) > 512) {
     throw new HttpError(400, 'La contraseña debe tener entre 12 y 128 caracteres.');
@@ -46,6 +48,6 @@ async function verifyPassword(value, stored) {
   return valid && equal(hash.toString('hex'), parts[5]);
 }
 function rateKey(value, secret) { return createHmac('sha256', secret).update(value).digest('hex'); }
-function publicUser(user) { return { id: user.id, username: user.username, role: user.role }; }
+function publicUser(user) { return { id: user.id, username: user.username, role: user.role, portrait: user.profile_portrait ?? null }; }
 
-module.exports = { IDLE_MS, WARNING_MS, HttpError, username, password, token, digest, tokenDigest, equal, hashPassword, verifyPassword, rateKey, publicUser };
+module.exports = { IDLE_MS, WARNING_MS, HttpError, username, usernameKey, password, token, digest, tokenDigest, equal, hashPassword, verifyPassword, rateKey, publicUser };

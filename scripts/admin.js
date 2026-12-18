@@ -37,7 +37,7 @@ async function main() {
         await client.query("INSERT INTO vulkan_auth.users (username, password_hash, role) VALUES ($1, $2, 'admin')", [name, hash]);
       } else {
         const admin = existing.rows[0];
-        if (!admin || admin.username !== name) throw new Error('No coincide con el administrador existente.');
+        if (!admin || admin.username.toLowerCase() !== name.toLowerCase()) throw new Error('No coincide con el administrador existente.');
         await changePassword(client, admin.id, hash);
         await client.query(`UPDATE vulkan_auth.links SET revoked_at = clock_timestamp()
           WHERE created_by = $1 AND used_at IS NULL AND revoked_at IS NULL`, [admin.id]);

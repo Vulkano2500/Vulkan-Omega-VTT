@@ -1,8 +1,8 @@
 {
   "name": "vulkan-omega",
-  "version": "0.5.7",
+  "version": "0.6.0",
   "private": true,
-  "description": "Vulkan — campañas, personajes y acceso privado",
+  "description": "Vulkan \u2014 campa\u00f1as, personajes y acceso privado",
   "engines": {
     "node": "24.x"
   },
@@ -19,7 +19,11 @@
     "auth:cleanup": "node --env-file=.env scripts/cleanup.js",
     "test:encounters": "node --env-file=.env.test --test tests/encounters.integration.js",
     "test:narrative": "node --env-file=.env.test --test tests/narrative.integration.js",
-    "test:tactical": "node --env-file=.env.test --test tests/tactical.integration.js"
+    "test:tactical": "node --env-file=.env.test --test tests/tactical.integration.js",
+    "backup:create": "node --env-file=.env.backup scripts/backup.js create",
+    "backup:verify": "node --env-file=.env.backup scripts/backup.js verify",
+    "backup:restore": "node --env-file=.env.restore scripts/backup.js restore",
+    "test:profile-import": "node --env-file=.env.test --test tests/profile-import.integration.js"
   },
   "dependencies": {
     "connect-pg-simple": "10.0.0",

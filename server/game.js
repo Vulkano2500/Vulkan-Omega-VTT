@@ -1,6 +1,6 @@
 const express = require('express');
 const { transaction } = require('./db');
-const { HttpError, digest } = require('./security');
+const { HttpError, digest, username } = require('./security');
 const R = require('./game-rules');
 const E = require('./encounters');
 const {prepareDeletion,finishDeletion}=require('./media-deletion');
@@ -169,8 +169,8 @@ route('post', '/campaigns/:id/update', async (db, actor, req) => {
 route('post', '/campaigns/:id/invite', async (db, actor, req) => {
   R.exact(req.body, ['username']);
   const c = await campaign(db, actor, req.params.id, true, true);
-  const name = R.text(req.body.username, 'Usuario', 32, true).toLowerCase();
-  const found = await db.query('SELECT id FROM vulkan_auth.users WHERE username=$1 AND active', [name]);
+  const name = username(req.body.username);
+  const found = await db.query('SELECT id FROM vulkan_auth.users WHERE username_key=lower($1) AND active', [name]);
   const target = found.rows[0];
   if (!target) throw new HttpError(404, 'No existe una cuenta activa con ese usuario.');
   const member = await db.query('SELECT user_id FROM vulkan_game.members WHERE campaign_id=$1 AND user_id=$2', [c.id, target.id]);
@@ -421,4 +421,6 @@ require('./narrative').install({router,route,campaign});
 require('./room-tools').install({router,route,campaign});
 require('./tactical').install({route,campaign});
 require('./companions').install({route,campaign});
+require('./profile').install({route});
+require('./portability').install({route,campaign,character});
 module.exports = { router };

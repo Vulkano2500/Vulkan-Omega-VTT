@@ -5,7 +5,7 @@ const { Passport } = require('passport');
 const LocalStrategy = require('passport-local').Strategy;
 const path = require('node:path');
 const { pool } = require('./db');
-const { IDLE_MS, WARNING_MS, HttpError, username, token, digest, equal, verifyPassword, publicUser } = require('./security');
+const { IDLE_MS, WARNING_MS, HttpError, username, usernameKey, token, digest, equal, verifyPassword, publicUser } = require('./security');
 const { limit, consumeLink, createLink, cancelLink } = require('./accounts');
 
 const app = express();
@@ -50,7 +50,7 @@ app.use('/api', session({
 passport.use(new LocalStrategy(async (name, pass, done) => {
   try {
     const normalized = username(name);
-    const { rows } = await pool.query('SELECT * FROM vulkan_auth.users WHERE username = $1', [normalized]);
+    const { rows } = await pool.query('SELECT * FROM vulkan_auth.users WHERE username_key = lower($1)', [normalized]);
     const user = rows[0];
     const valid = await verifyPassword(pass, user?.password_hash);
     done(null, valid && user.active ? user : false);
@@ -59,7 +59,7 @@ passport.use(new LocalStrategy(async (name, pass, done) => {
 passport.serializeUser((user, done) => done(null, { id: user.id, version: user.auth_version }));
 passport.deserializeUser(async (identity, done) => {
   try {
-    const { rows } = await pool.query(`SELECT id, username, role, auth_version FROM vulkan_auth.users
+    const { rows } = await pool.query(`SELECT id, username, role, auth_version, profile_portrait FROM vulkan_auth.users
       WHERE id = $1 AND auth_version = $2 AND active`, [identity.id, identity.version]);
     done(null, rows[0] || false);
   } catch (error) { done(error); }
@@ -110,7 +110,7 @@ function requireAdmin(req, res, next) {
 async function authLimit(req, res, next) {
   await limit(`auth-ip:${req.ip}`, 40, 900, secret);
   await limit('auth-global', 8, 10, secret);
-  if (typeof req.body?.username === 'string') await limit(`auth-user:${req.body.username.toLowerCase()}`, 10, 900, secret);
+  if (typeof req.body?.username === 'string') await limit(`auth-user:${usernameKey(req.body.username)}`, 10, 900, secret);
   next();
 }
 
@@ -189,6 +189,7 @@ app.post('/api/admin/links/:id/cancel', requireUser, requireAdmin, async (req, r
   await cancelLink(req.user, req.params.id);
   res.json({ message: 'Enlace cancelado.' });
 });
+app.use('/api/game/profile',requireUser,async(req,res,next)=>{if(req.method==='POST')await limit(`profile:${req.user.id}`,10,900,secret);next();});
 app.use('/api/game', requireUser, require('./game').router);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Ruta no disponible.' }));
 app.use(express.static(path.join(__dirname, '../dist'), { dotfiles: 'deny' }));

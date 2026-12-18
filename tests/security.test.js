@@ -1,10 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { username, password, token, tokenDigest, equal, hashPassword, verifyPassword } = require('../server/security');
+const { username, usernameKey, password, token, tokenDigest, equal, hashPassword, verifyPassword } = require('../server/security');
 
 test('la identidad no depende de mayúsculas y rechaza entradas ambiguas', () => {
-  assert.equal(username('Vulkano_01'), 'vulkano_01');
-  for (const value of [null, {}, '', 'ab', 'a'.repeat(33), ' con espacio ', '<script>', 'josé']) {
+  assert.equal(username('Glavenus_1527'),'Glavenus_1527');
+  assert.equal(usernameKey('Glavenus_1527'),'glavenus_1527');
+  assert.equal(username('José-Élfico!'),'José-Élfico!');
+  for (const value of [null, {}, '', 'ab', 'a'.repeat(33), '<script>', 'bad\nname', 'bad/user']) {
     assert.throws(() => username(value));
   }
 });

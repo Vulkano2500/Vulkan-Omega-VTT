@@ -6,7 +6,7 @@ function button(text,action) {const node=el('button',text,'secondary');node.type
 export function portraitImage(id,alt='Retrato del personaje',className='portrait-preview') {
   const image=el('img',undefined,className);image.src=`/api/game/portraits/${id}`;image.alt=alt;image.loading='lazy';image.width=256;image.height=256;return image;
 }
-export function portraitPicker(parent,{api,onError=()=>{},initial=null,onChange=async()=>{},uploadPath='/game/portraits/upload',imageSource=id=>`/api/game/portraits/${id}`,personalLibrary=true}) {
+export function portraitPicker(parent,{api,onError=()=>{},initial=null,onChange=async()=>{},uploadPath='/game/portraits/upload',imageSource=id=>`/api/game/portraits/${id}`,personalLibrary=true,outputSize=1024}) {
   let value=initial,working=false,disposed=false,dialog=null,bitmap=null;
   const root=el('div',undefined,'portrait-picker');parent.append(root);
   const preview=el('div',undefined,'portrait-drop');root.append(preview);
@@ -44,9 +44,9 @@ export function portraitPicker(parent,{api,onError=()=>{},initial=null,onChange=
     }catch(error){await fail(error);}
   }
   library.addEventListener('toggle',()=>{if(library.open)void refreshLibrary();});
-  const clear=button('Quitar retrato de esta ficha',async()=>{
+  const clear=button('Quitar imagen elegida',async()=>{
     if(working||!value)return;working=true;
-    try{await onChange(null);if(disposed)return;value=null;render();feedback.textContent='Retrato desvinculado. Puedes eliminarlo si ninguna otra ficha lo utiliza.';}
+    try{await onChange(null);if(disposed)return;value=null;render();feedback.textContent='Retrato desvinculado. Puedes eliminarlo si ninguna ficha o perfil lo utiliza.';}
     catch(error){await fail(error);}finally{working=false;}
   });root.append(clear);
   const choose=async source=>{
@@ -100,14 +100,14 @@ export function portraitPicker(parent,{api,onError=()=>{},initial=null,onChange=
       if(working)return;working=true;apply.disabled=true;cancel.disabled=true;Object.values(sliders).forEach(input=>input.disabled=true);status.textContent='Guardando retrato…';
       try {
         if(!pendingBlob) {
-          const output=el('canvas');output.width=1024;output.height=1024;const {side,x,y}=rect();output.getContext('2d').drawImage(bitmap,x,y,side,side,0,0,1024,1024);
+          const output=el('canvas');output.width=outputSize;output.height=outputSize;const {side,x,y}=rect();output.getContext('2d').drawImage(bitmap,x,y,side,side,0,0,outputSize,outputSize);
           pendingBlob=await new Promise(resolve=>output.toBlob(resolve,'image/webp',.88));operation=crypto.randomUUID();
           if(!pendingBlob||pendingBlob.type!=='image/webp'||pendingBlob.size>2000000){pendingBlob=null;throw new Error('No se pudo generar el recorte WebP de hasta 2 MB.');}
         }
         if(!uploadedId)uploadedId=(await api(uploadPath,pendingBlob,operation)).id;
         if(disposed)return;
         await onChange(uploadedId);if(disposed)return;
-        value=uploadedId;render();feedback.textContent='Retrato guardado. Se usará esta misma imagen en la ficha y el token.';closeEditor();
+        value=uploadedId;render();feedback.textContent='Retrato guardado. Se utilizará el recorte elegido.';closeEditor();
         if(library.open)void refreshLibrary();
       }catch(error){if(!disposed){status.textContent=error.message+' Puedes reintentar el mismo recorte.';apply.textContent='Reintentar';await onError(error);}}
       finally{working=false;apply.disabled=false;cancel.disabled=false;if(!pendingBlob)Object.values(sliders).forEach(input=>input.disabled=false);}
@@ -115,5 +115,5 @@ export function portraitPicker(parent,{api,onError=()=>{},initial=null,onChange=
     dialog.addEventListener('cancel',event=>{event.preventDefault();if(!working)closeEditor();});document.body.append(dialog);draw();dialog.showModal();
   }
   render();
-  return {value:()=>value,busy:()=>working||Boolean(dialog),destroy(){disposed=true;remove.destroy();closeEditor();}};
+  return {openFile:choose,value:()=>value,busy:()=>working||Boolean(dialog),destroy(){disposed=true;remove.destroy();closeEditor();}};
 }

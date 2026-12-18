@@ -2,10 +2,9 @@
 
 ## Estado de la entrega
 
-**18 de diciembre de 2026 · 0.5.6 aplicada en producción y validada por el usuario
-para los cambios solicitados: revisión de incorporaciones, chat privado y paneles.
-Entrega 0.5.7 · Chat compacto, tooltips y colores por participante.
-Pendiente de SQL 012, compilación, pruebas y validación del usuario. Etapa 5 en pruebas.**
+**18 de diciembre de 2026 · 0.5.7 validada por el usuario para los cambios entregados.
+Entrega 0.6.0 · Etapa 6: importación, exportación, copias manuales y perfiles.
+Pendiente de SQL 013, compilación, pruebas y validación del usuario.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -25,12 +24,12 @@ Las instrucciones son para que tú las ejecutes. Las etapas anteriores conservan
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 5; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
-La versión 0.5.7 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.6.0 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.5.7 · Chat compacto y colores de campaña», al final.
-Se aplica sobre 0.5.6 y requiere SQL 012 después de 011.
-Actualiza cliente y servidor juntos. Conserva las variables y claves de Realtime;
-no requiere nuevas dependencias, variables de entorno ni cambios de buckets.**
+**Para aplicar esta entrega lee «0.6.0 · Etapa 6 y perfiles», al final.
+Se aplica sobre 0.5.7 y requiere SQL 013 después de 012.
+Cliente y servidor se actualizan juntos. La aplicación conserva las variables de
+Vercel actuales; las credenciales de copia y restauración son solo para tu equipo.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -4165,3 +4164,381 @@ conserva la consulta periódica existente de 3 s; esta entrega no cambia ese tra
 Comprobaciones estáticas de la entrega: rutas de imports presentes entre los
 archivos nuevos y la base 0.5.6, metadatos de versión consistentes, dependencias
 sin cambios y diferencias sin errores de espacios. No sustituyen tus pruebas.
+
+
+## 0.6.0 · Etapa 6 y perfiles
+
+### Estado y alcance
+
+El usuario confirmó que 0.5.7 funciona y le gusta el resultado. Se registra esa
+validación comunicada por él. Esta entrega incorpora el código de la etapa 6 y
+las mejoras de perfil solicitadas; sus pruebas siguen pendientes. No se declara
+validada una restauración real ni cerradas las pruebas generales de capacidad.
+
+Ponytail: se reutilizan Passport, las transacciones e idempotencia existentes,
+Supabase Storage privado, el recortador y Sharp. No se añaden paquetes de npm.
+Las herramientas administrativas son locales: no ejecutan copias ni restauran
+bases desde Vercel. Los cambios se aplican mediante ZIP incremental.
+
+### Perfil de usuario
+
+- El menú del nombre → **Configuración de cuenta** abre el perfil editable.
+- El nombre conserva mayúsculas y admite tildes, números, espacios y los signos
+  `_ . - @ ! # $ % & * +`. Entre 3 y 32 caracteres después de normalizar Unicode
+  NFKC y quitar espacios exteriores. `Glavenus_1527` se conserva así.
+- El acceso y las invitaciones no distinguen mayúsculas. No pueden coexistir
+  nombres que solo difieran en ellas. Los nombres actuales no se renombrarán solos.
+- El usuario se identifica internamente por el mismo UUID. Cambiar el nombre no
+  cambia personajes, NPC controlados, campañas, permisos ni el color de chat.
+- Cambiar el nombre requiere contraseña actual; cambiar solo la imagen no.
+  El guardado detecta ediciones concurrentes y conserva los reintentos de perfil.
+- Cada usuario cambia su contraseña con la actual y confirmación de la nueva.
+  Se mantienen 12–128 caracteres y scrypt. Cierra todas sus sesiones y cancela
+  enlaces de recuperación pendientes; vuelve a entrar con la contraseña nueva.
+  El cambio de contraseña no se reintenta ciegamente si se pierde la respuesta.
+- El administrador solo necesita emitir recuperación cuando alguien no puede
+  entrar. No hace falta un enlace para cambiar la contraseña desde una sesión.
+- Avatar: subida o arrastre, vista previa, zoom/posición, recorte cuadrado,
+  optimización WebP a 256 × 256, eliminación de metadatos y uso en perfil, menú
+  superior y chat. La imagen se almacena en `vulkan-portraits`, dentro de las cuotas
+  personales de 20 MB y global de 800 MB; no se crea un bucket nuevo.
+- El avatar de otro usuario se sirve a miembros de una campaña común. No es una
+  imagen pública. Las referencias de perfil impiden borrar un retrato en uso.
+  La imagen anterior queda en la biblioteca para reutilizarla o eliminarla sin uso.
+
+### Importar una ficha del tablero original
+
+1. **Personajes → Importar ficha JSON**.
+2. **Leer archivo**: selecciona el JSON, hasta 32 MB. Se analiza como datos; no
+   ejecuta contenido ni descarga direcciones externas.
+3. **Revisar datos**: comprueba todos los campos convertidos y avisos. La muestra
+   adjunta contiene números como texto, vacíos, competencias booleanas, ataques
+   numerados y el retrato incrustado dos veces. Se convierten enteros válidos y
+   vacíos a valores por defecto; se conservan los cuatro ataques rellenados,
+   incluidos los que superan los tres primeros espacios. Los PG del bloque vivo
+   `hp` prevalecen sobre una copia antigua de `sheet` cuando están presentes.
+4. Los valores fuera de rango, números no válidos y textos demasiado largos
+   bloquean la importación con un aviso; no se truncan silenciosamente. Los campos
+   adicionales se avisan y conservan en el registro privado junto a la procedencia.
+5. **Asignar destino**: la ficha queda en tu biblioteca personal. Usa **Encuadrar
+   el retrato del JSON** o sube uno distinto. El editor permite ajustar antes de
+   guardar. Si no lo guardas, la ficha se importará sin retrato; puedes añadirlo
+   después. Las referencias externas necesitan una subida manual.
+6. **Confirmar**: crea una ficha nueva, sin sobrescribir otra. Una coincidencia
+   de nombre genera aviso. El mismo archivo ya confirmado no se importa otra vez;
+   el reintento de una operación incierta devuelve la misma confirmación.
+7. Después utiliza la incorporación habitual a campaña y la revisión del GM.
+   Importar una ficha no concede acceso a otra cuenta ni evita las aprobaciones.
+
+Las exportaciones parciales de jugador permiten recuperar su ficha propia y se
+identifican como parciales. No se tratan como respaldo completo del GM.
+
+**Exportar ficha JSON**, disponible para el propietario en su ficha, incluye
+ficha, descripción, notas privadas propias y retrato. Se descarga a tu equipo,
+no aloja documentos en Vulkan. Contiene información personal: compártelo solo
+con quien quieras. No permite exportar fichas ajenas por poder consultarlas.
+
+### Importar o exportar una mesa del GM
+
+En el detalle de una campaña que diriges aparece **Trasladar una mesa**.
+
+- **Importar mesa JSON** usa los mismos cuatro pasos. Admite el formato original
+  de mapa, fichas, escala, dibujos, formas y niebla, y el nuevo formato versionado
+  `vulkan-table` v1. Un archivo parcial de jugador se anuncia como parcial.
+- Selecciona el mapa incrustado o súbelo si solo hay una URL antigua. Se optimiza
+  a WebP y se carga por fragmentos, con el límite de 8 MB / 4096 px existente.
+- Asigna a cada ficha **Vincular**, **Crear nueva** u **Omitir**. No hay vinculación
+  automática por nombre. Para un personaje nuevo debes elegir expresamente un
+  miembro activo como propietario. Para un NPC, su clasificación.
+- Vincular una ficha existente de esa campaña solo importa posición, tamaño y
+  visibilidad del token. Conserva ficha, nivel, equipo, PG, recursos y retrato.
+- Para personajes con retrato que deban pertenecer a otro jugador, importa primero
+  la ficha desde la cuenta del jugador y luego vincúlala. No se transfiere una
+  imagen de la biblioteca personal del GM a otro propietario sin ese paso.
+- Una ficha existente solo ocupa un token por escena. Puedes vincularla en otras
+  escenas sin duplicar su ficha. Las creaciones/asignaciones del importador de
+  mesa son una decisión explícita del GM en el paso de revisión.
+- La mesa importada es una **escena nueva y no activa**. La publicación del conjunto
+  de fichas y escena es transaccional: si falla, se revierte todo ese conjunto.
+  Después puedes abrirla desde Escenas tácticas y mostrarla cuando decidas.
+- Se escala la posición al mapa optimizado y se conservan metros por casilla y
+  configuración compatible. No se importan audio ni documentos. Los colores de
+  dibujo se adaptan a la paleta actual; triángulos antiguos usan su caja envolvente.
+  Objetos del módulo antiguo sin equivalente se excluyen con aviso; conserva el
+  JSON original. Formas desconocidas, pinceles de niebla de más de 512 px, trazos
+  fuera del mapa o archivos de más de 80 fichas / 300 trazos requieren revisión
+  manual; no se anuncia una compatibilidad universal sin probarlos.
+- Los datos sin imágenes del archivo están limitados a 150 KB por importación.
+  Las imágenes preparadas cuentan en las cuotas. Si la confirmación falla, no
+  aparece media ficha, pero puede haber imágenes sin uso: reutilízalas o elimínalas
+  manualmente desde Galería o la biblioteca de retratos.
+- El registro de procedencia conserva campos adicionales mientras existen las
+  entidades asociadas. Al eliminarlas se retira el registro que las referencia,
+  evitando conservar una copia oculta de una ficha borrada.
+- **Exportar mesa** permite elegir una escena, incluye mapa, retratos, fichas y
+  marcas; solo el GM puede hacerlo. Las imágenes grandes se leen por fragmentos.
+  El archivo contiene preparación privada del GM y no equivale a una copia de toda
+  la instalación. Importa en una campaña de prueba antes de depender del traslado.
+
+### Aplicar código y SQL 013
+
+1. Parte de 0.5.7. Guarda tu versión anterior y superpón los archivos del ZIP en la
+   raíz del proyecto. No hay archivos que debas retirar.
+2. En Supabase → SQL Editor → consulta nueva, ejecuta completo y una sola vez
+   `sql/013_perfiles_importaciones.sql`, desde `BEGIN` hasta `COMMIT`. Requiere 012.
+   Si informa un error, conserva el mensaje y detente: no borres tablas para repetirlo.
+3. Mantén RLS y los esquemas privados. El script añade perfiles, nombre de acceso
+   único sin distinguir mayúsculas, registro de importaciones y limpieza asociada.
+   No concede acceso a `anon` o `authenticated` sobre datos privados.
+4. En una consulta separada puedes comprobar:
+
+   ```sql
+   SELECT
+     EXISTS(SELECT 1 FROM vulkan_game.schema_versions WHERE version=13) AS sql_013,
+     EXISTS(SELECT 1 FROM information_schema.columns
+       WHERE table_schema='vulkan_auth' AND table_name='users'
+         AND column_name='profile_portrait') AS perfil,
+     to_regclass('vulkan_game.import_sources') IS NOT NULL AS importaciones;
+   ```
+
+   Los tres resultados deben ser `true`. El asistente no ejecutó esta consulta.
+5. No hay nuevas variables de Vercel ni cambios de buckets para la aplicación.
+   Mantén sus claves, dominio, `APP_ORIGIN`, límites actuales y certificados.
+6. Ejecuta tus compilaciones y pruebas, revisa y crea el commit. Mensaje propuesto:
+   `feat: importar fichas y mesas, copias cifradas y perfiles (0.6.0)`.
+   El commit y su hash los crearás tú; no se ha inventado un hash de entrega.
+7. Sube a la rama de producción conectada a Vercel. Comprueba el último commit,
+   espera **Ready** y recarga. Si no se inicia: Deployments → menú del despliegue
+   de producción → Redeploy. Actualiza cliente y servidor juntos tras SQL 013.
+
+### Copia manual cifrada de toda la instalación
+
+La copia contiene ambos esquemas privados, identidades, relaciones, fichas,
+inventario, chat, escenas, notas, imágenes en estado listo, políticas Realtime de
+Vulkan, fecha, versión y hashes. Se cifra con AES-256-GCM y verifica al terminar.
+Las claves de infraestructura **no** van en ella. Se excluyen filas de sesiones,
+enlaces temporales y contadores de acceso; las cuentas y contraseñas protegidas
+se conservan. Una copia SQL sola no conserva los archivos de Storage.
+
+Referencias técnicas: [copias de Supabase](https://supabase.com/docs/guides/platform/backups)
+y [pg_dump y snapshots](https://www.postgresql.org/docs/current/app-pgdump.html).
+
+Preparación, solo en tu equipo:
+
+1. Necesitas Node 24, dependencias habituales instaladas y herramientas PostgreSQL
+   `pg_dump` / `pg_restore` compatibles con la versión del servidor. No son nuevas
+   dependencias npm ni se instalan en Vercel. Tu usuario de la base debe poder
+   leer todo el contenido y los esquemas privados; usa una cuenta administrativa
+   exclusiva para la operación manual, no la URL restringida de `vulkan_app`.
+2. Copia `config/backup.env.example` a `.env.backup`. Coloca la URL administrativa
+   **Direct connection o Session pooler**; nunca Transaction pooler. Conserva TLS
+   con validación de CA. No agregues `sslmode` a esa URL: la herramienta configura
+   `verify-full`. Define `DATABASE_CA` cuando el certificado lo necesite.
+3. Introduce `SUPABASE_URL` y `SUPABASE_SECRET_KEY` del origen, únicamente ahí.
+4. Genera una clave una sola vez, por ejemplo con `openssl rand -hex 32`, y guarda
+   sus 64 caracteres en `VULKAN_BACKUP_KEY`. Custódiala separada de las copias.
+   Sin ella no se recupera el archivo. No la publiques ni la subas a Git/Vercel.
+5. `.env.backup` y `.env.restore` quedan ignorados por el `.gitignore` existente.
+   Los archivos `config/*.env.example` son plantillas sin valores reales y sí
+   forman parte de la entrega.
+6. Prepara una carpeta privada fuera del repositorio y espacio local suficiente
+   para copia y temporales. No uses una carpeta pública o compartida sin protección.
+
+Al finalizar las sesiones o antes de actualizar:
+
+```bash
+npm run backup:create -- "/ruta/privada/vulkan-2026-12-18.vulkan-backup"
+npm run backup:verify -- "/ruta/privada/vulkan-2026-12-18.vulkan-backup"
+```
+
+- Finaliza todas las sesiones y resuelve cargas/borrados pendientes. Avisa al grupo
+  para que no opere durante la copia: la herramienta bloquea escrituras de Vulkan
+  mientras obtiene un snapshot coherente y descarga las imágenes.
+- La fecha del ejemplo es solo un nombre: utiliza uno nuevo cada vez. No sobrescribe
+  una copia existente. La verificación descifra en una carpeta temporal privada,
+  valida autenticidad, inventario y hashes, y retira los temporales al terminar.
+- Conserva manualmente las **tres últimas copias válidas** fuera de Storage de Vulkan.
+  Verifica la nueva antes de retirar una anterior. No se borran copias automáticamente.
+- Una interrupción puede dejar el archivo final incompleto; no lo consideres válido
+  si la herramienta no terminó y `backup:verify` no confirmó integridad.
+
+### Restauración completa en un entorno aislado
+
+La herramienta rechaza el proyecto de origen y cualquier destino que ya tenga
+esquemas Vulkan. No restaura por encima de producción. El procedimiento de
+recuperación consiste en restaurar toda la instalación aparte, validarla y luego
+promover ese entorno. Solo usa copias propias y de confianza: el dump incluye DDL.
+
+1. Crea un proyecto Supabase separado y vacío. No ejecutes 001–013 antes de restaurar:
+   la copia ya incluye esquema, datos, restricciones y políticas de las tablas.
+2. Copia `config/restore.env.example` a `.env.restore`. Configura la URL PostgreSQL
+   administrativa directa/Session pooler y la CA **del destino**, además de su
+   `SUPABASE_URL` y clave secreta. Comprueba esas referencias antes de continuar.
+3. Coloca la misma `VULKAN_BACKUP_KEY` que usaste al crear la copia y
+   `VULKAN_RESTORE_ISOLATED=YES`. El destino debe ser otro proyecto.
+4. Los buckets privados `vulkan-portraits` y `vulkan-campaign-images` deben faltar
+   o estar vacíos; si faltan, la herramienta los crea con límites 2 MB y 8 MB.
+   Si ya existen, conserva esos límites y `image/webp`. Rechaza buckets públicos
+   o no vacíos; no borra archivos para abrirse paso.
+5. Ejecuta manualmente:
+
+   ```bash
+   npm run backup:restore -- "/ruta/privada/vulkan-2026-12-18.vulkan-backup"
+   ```
+
+6. Valida que termina sin errores. Se restaura la base, se invalidan accesos y
+   enlaces recuperados, se restauran las políticas Realtime de Vulkan y se suben
+   las imágenes, descargándolas de nuevo para comprobar sus hashes. El rol
+   `vulkan_app` se crea sin LOGIN si no existe: configura una contraseña nueva y
+   LOGIN por el procedimiento administrativo habitual antes de conectar la app.
+7. Un fallo no declara éxito. El destino aislado puede quedar incompleto; conserva
+   el origen y la copia. Para repetir desde cero usa otro destino vacío, sin borrar
+   automáticamente datos del intento anterior.
+8. Prepara un despliegue separado con código 0.6.0 y variables **del destino**.
+   Genera otro `SESSION_SECRET`. Configura su dominio/`APP_ORIGIN`, CA, Storage,
+   publishable key y `SUPABASE_REALTIME_SIGNING_JWK` registrados en ese proyecto,
+   siguiendo los pasos de Realtime de esta guía. La copia no contiene esas claves.
+9. Prueba con varias cuentas: contraseña existente, perfiles, personajes y campañas,
+   imágenes, permisos, notas privadas, chat privado, dados, movimientos y dibujos
+   concurrentes. Comprueba que ninguna sesión ni enlace anterior se reactiva.
+10. Solo después de esa validación, sin partidas activas y con una copia reciente,
+    cambia las variables de la instalación principal al entorno recuperado, ajusta
+    `APP_ORIGIN` a su dirección de producción y despliega. Documenta la fecha de
+    la copia: cualquier cambio posterior a ella no se recupera automáticamente.
+
+No hay restauración parcial ni copia automática en esta versión. El objetivo
+previo de recuperación en cuatro horas sigue pendiente de medición real; una
+copia manual no garantiza una pérdida máxima de 24 horas.
+
+### Validaciones de 0.6.0 a tu cargo
+
+- `npm run build` y `npm test` habituales. Incluye casos nuevos de nombres,
+  conversión legacy, prioridad de PG vivos, ataques adicionales y copia cifrada.
+- Con servidor y base/Storage descartables con SQL 001–013:
+  `npm run test:profile-import`. Usa exclusivamente `.env.test` con
+  `VULKAN_TEST_ISOLATED=YES` y cuentas de pruebas. Cambia temporalmente el nombre
+  de la cuenta de prueba y crea una ficha; no debe ejecutarse contra producción.
+- Con `Glavenus_1527`, entra también usando `glavenus_1527`, cambia a un nombre
+  con tildes/signos y verifica que no admite un duplicado por diferencias de caso.
+  Comprueba campañas, personajes, NPC y color después de recargar y reingresar.
+- Prueba contraseña incorrecta, confirmación distinta y cambio correcto. La sesión
+  actual y las otras deben dejar de servir; solo entra la contraseña nueva.
+- Sube avatar, encuadra, guarda, revisa menú y chat desde otra cuenta de campaña;
+  verifica que no se puede eliminar mientras el perfil lo use.
+- Importa el JSON adjunto, revisa todas las hojas y cuatro ataques, ajusta retrato,
+  confirma y solicita incorporación. Repite el envío: no debe duplicarse la ficha.
+- Importa una mesa en una campaña de pruebas, vincula una ficha con PG/equipo ya
+  modificados y verifica que no cambian. Comprueba escena activa intacta, niebla,
+  tamaños, posiciones, exportación y reimportación revisada en otra cuenta de prueba.
+- Crea y verifica una copia; altera una copia de prueba o usa clave equivocada y
+  comprueba el rechazo. Haz una restauración completa aislada y valida lo descrito.
+
+**Limitaciones declaradas:** revisión estática y preparación de entrega por el
+asistente. No instaló dependencias, arrancó Vulkan, compiló, ejecutó pruebas,
+aplicó SQL, creó una copia real, restauró datos ni modificó GitHub/Vercel/Supabase.
+La compatibilidad con otras exportaciones y la recuperación real necesitan tus
+pruebas. El JSON adjunto se leyó como datos; no se ejecutó ni se incluyó con tus
+personajes dentro del ZIP de código.
+
+
+Comprobaciones estáticas de preparación: imports relativos presentes entre esta
+entrega y la base 0.5.7; metadatos 0.6.0 coincidentes en package y lockfile;
+dependencias npm sin cambios; diferencias sin errores de espacios. Estas
+comprobaciones no validan sintaxis por compilación, comportamiento ni recuperación.
+
+Archivos de esta entrega incremental:
+
+- `GUIA_DEL_PROYECTO.md`
+- `config/backup.env.example`
+- `config/restore.env.example`
+- `index.html`
+- `package-lock.json`
+- `package.json`
+- `scripts/admin.js`
+- `scripts/backup.js`
+- `server/app.js`
+- `server/game.js`
+- `server/media-deletion.js`
+- `server/narrative.js`
+- `server/portability.js`
+- `server/portraits.js`
+- `server/profile.js`
+- `server/security.js`
+- `shared/legacy-import.mjs`
+- `sql/013_perfiles_importaciones.sql`
+- `src/access.js`
+- `src/game.js`
+- `src/narrative-room.js`
+- `src/portability.js`
+- `src/portrait-picker.js`
+- `src/profile.js`
+- `src/styles/portability.css`
+- `tests/backup-container.test.js`
+- `tests/legacy-import.test.js`
+- `tests/profile-import.integration.js`
+- `tests/security.test.js`
+
+
+## 0.6.0 · Corrección del nombre de índice en SQL 013
+
+Error comunicado: `42P07: relation "users_username_key" already exists`.
+La definición original `username text NOT NULL UNIQUE` del SQL 001 ya crea el
+índice de unicidad `vulkan_auth.users_username_key`. El SQL 013 entregado intentaba
+usar ese nombre para un índice diferente, sobre la columna normalizada.
+
+Se corrige exclusivamente el nombre del índice nuevo a
+`users_username_normalized_unique`. Se mantiene el índice/restricción original y
+se crea igualmente la unicidad de los nombres sin distinguir mayúsculas. No se
+usa `IF NOT EXISTS`, porque omitir la creación confundiría dos índices distintos.
+No cambian el código, la versión 0.6.0, las variables ni el número de migración 13.
+
+Referencia: [restricciones únicas e índices en PostgreSQL](https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-UNIQUE-CONSTRAINTS).
+
+### Aplicar la corrección
+
+1. Sustituye únicamente `sql/013_perfiles_importaciones.sql` y esta guía con los
+   del ZIP de corrección. No elimines tablas, columnas, restricciones ni índices.
+2. En SQL Editor ejecuta primero, como consulta separada:
+
+   ```sql
+   ROLLBACK;
+   ```
+
+   Cierra una transacción fallida si siguiera abierta. Si no hay ninguna, puede
+   mostrar un aviso sin modificar datos.
+3. Si ejecutaste el SQL 013 completo, de `BEGIN` a `COMMIT`, el fallo impide que
+   esa transacción se confirme. Ejecuta ahora completo el SQL 013 corregido.
+   No ejecutes solo la línea del índice ni repitas 001–012.
+4. Si habías ejecutado y confirmado fragmentos del archivo por separado, no se
+   puede asumir la reversión completa. Antes de repetirlo consulta:
+
+   ```sql
+   SELECT
+     EXISTS(SELECT 1 FROM vulkan_game.schema_versions WHERE version=13) AS sql_013,
+     EXISTS(SELECT 1 FROM information_schema.columns
+       WHERE table_schema='vulkan_auth' AND table_name='users'
+       AND column_name='username_key') AS columna_normalizada;
+   ```
+
+   Si `sql_013` es false y la columna true, comunica ese resultado para revisar el
+   estado parcial sin borrar datos. Si SQL 013 ya está registrada, no la repitas.
+5. Después de una ejecución satisfactoria verifica:
+
+   ```sql
+   SELECT
+     EXISTS(SELECT 1 FROM vulkan_game.schema_versions WHERE version=13) AS sql_013,
+     to_regclass('vulkan_auth.users_username_key') IS NOT NULL AS indice_original,
+     to_regclass('vulkan_auth.users_username_normalized_unique') IS NOT NULL AS indice_normalizado;
+   ```
+
+   Los tres resultados deben ser true.
+6. Sigue los pasos de despliegue de 0.6.0 si aún no los completaste. Este parche
+   modifica solamente SQL y documentación; por sí mismo no requiere recompilar ni
+   volver a desplegar un código 0.6.0 que ya esté actualizado. Guarda los archivos
+   corregidos en Git para que futuras instalaciones no repitan el error.
+
+Commit sugerido: `fix: evitar conflicto de nombre de índice en SQL 013`.
+No hay hash de commit creado por el asistente.
+
+Corrección revisada estáticamente frente a SQL 001 y 013; no se ejecutó SQL,
+compilación ni prueba en tus servicios. La aplicación y comprobación quedan a tu cargo.

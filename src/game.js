@@ -1,3 +1,5 @@
+import {profileEditor} from './profile.js';
+import {importDialog,exportCharacter,exportTable} from './portability.js';
 import {requestSummary} from './request-summary.js';
 import {portraitCard,deletionDialog} from './card-actions.js';
 import {enhanceCheckboxes} from './checkboxes.js';
@@ -69,7 +71,7 @@ function diffTable(parent, rows) {
 export function createWorkspace({ api, expired }) {
   const requestSummaries=new Set();function destroyRequestSummaries(){for(const review of requestSummaries)review.destroy();requestSummaries.clear();}
   const root = document.getElementById('workspace');
-  let user; let generation = 0; let view = { type: 'campaigns' }; let home;
+  let profileView=null,importView=null,exportView=null;let user; let generation = 0; let view = { type: 'campaigns' }; let home;
   let dirty = false; let loading = false; let pending = null; let checking = false; let focusView = false; let creator = null; let portraitEditor = null;
   let encounterView=null,liveBar=null,liveText=null,room=null,coverLibrary=null,campaignCreator=null,campaignEdit=null,campaignNpcs=null,characterRemoval=null;
   const connection=createEncounterConnection({api,onState(data,target){
@@ -166,7 +168,7 @@ export function createWorkspace({ api, expired }) {
     characterRemoval?.destroy();characterRemoval=null;destroyRequestSummaries();campaignNpcs?.destroy();campaignNpcs=null;room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;campaignCreator?.destroy();campaignCreator=null;campaignEdit?.destroy();campaignEdit=null;
     connection.stop();encounterView?.destroy();encounterView=null;
     generation++; user = null; home = null; pending = null; dirty = false; loading = false; focusView = false;
-    creator?.destroy(); portraitEditor?.destroy(); portraitEditor=null; creator = null;
+    exportView?.destroy();exportView=null;profileView?.destroy();profileView=null;importView?.destroy();importView=null;creator?.destroy(); portraitEditor?.destroy(); portraitEditor=null; creator = null;
     dirtyForms.clear();
     activeCampaign = null; activeCharacter = null;
     closeMenu(); closeSearch(); sheetLocation = { id: null, tab: 'overview' };
@@ -261,7 +263,7 @@ export function createWorkspace({ api, expired }) {
     if (!user) return;
     const finishLoading=beginLoading('Cargando página…');
     loading=true;content.setAttribute('aria-busy','true');content.hidden=true;
-    encounterView?.destroy();encounterView=null;creator?.destroy();creator=null;portraitEditor?.destroy();portraitEditor=null;
+    encounterView?.destroy();encounterView=null;exportView?.destroy();exportView=null;profileView?.destroy();profileView=null;importView?.destroy();importView=null;creator?.destroy();creator=null;portraitEditor?.destroy();portraitEditor=null;
     characterRemoval?.destroy();characterRemoval=null;destroyRequestSummaries();campaignNpcs?.destroy();campaignNpcs=null;room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;campaignCreator?.destroy();campaignCreator=null;campaignEdit?.destroy();campaignEdit=null;
     activeCampaign=null;activeCharacter=null;dirtyForms.clear();content.replaceChildren();
     skeletonArea.hidden=false;pageSkeleton(skeletonArea,view.type);
@@ -280,7 +282,7 @@ export function createWorkspace({ api, expired }) {
       if (['campaign','narrative'].includes(view.type)) data = await api(`/game/campaigns/${view.id}`);
       if (view.type === 'character') data = await api(`/game/characters/${view.id}`);
       if (current !== generation) return;
-      encounterView?.destroy();encounterView=null; creator?.destroy(); portraitEditor?.destroy(); portraitEditor=null; content.replaceChildren(); creator = null; content.className = `workspace-content view-${view.type}`; dirtyForms.clear(); activeCampaign = null; activeCharacter = null;
+      encounterView?.destroy();encounterView=null; exportView?.destroy();exportView=null;profileView?.destroy();profileView=null;importView?.destroy();importView=null;creator?.destroy(); portraitEditor?.destroy(); portraitEditor=null; content.replaceChildren(); creator = null; content.className = `workspace-content view-${view.type}`; dirtyForms.clear(); activeCampaign = null; activeCharacter = null;
       if (view.type === 'campaigns') renderCampaigns();
       else if (view.type === 'characters') renderCharacters();
       else if (view.type === 'campaign') { activeCampaign = data.campaign; renderCampaign(data); }
@@ -299,12 +301,8 @@ export function createWorkspace({ api, expired }) {
       }
       else {
         heading('Configuración de cuenta', 'Tu identidad y las opciones de acceso de tu grupo.');
-        const profile = card(content, 'Tu perfil'); profile.classList.add('profile-card');
-        const account = node('dl', undefined, 'profile-data');
-        for (const [label, value] of [['Usuario', user.username], ['Rol de instalación', user.role === 'admin' ? 'Administrador' : 'Jugador'], ['Acceso', 'Usuario y contraseña · sin correo']]) account.append(node('dt', label), node('dd', value));
-        profile.append(account);
-        const recovery = card(content, 'Acceso y recuperación');
-        paragraph(recovery, 'Para cambiar o recuperar tu contraseña, solicita al administrador un enlace privado. La recuperación conserva tus personajes y campañas y cierra los accesos anteriores.');
+        profileView=profileEditor(content,{api,onError:fail,onDraft:value=>{dirty=value;},onSaved:value=>{Object.assign(user,value);},onSignOut:()=>{dirty=false;expired(Object.assign(new Error('Contraseña actualizada. Vuelve a entrar con la nueva contraseña.'),{status:401}));}});
+        const recovery=card(content,'¿No puedes entrar?');paragraph(recovery,'Solo si olvidaste tu contraseña, solicita al administrador un enlace privado de recuperación.');
         if(user.role==='admin')await adminEncounters(content,{api,mutate,reload:load,onError:fail,isCurrent:()=>current===generation});
         if (user?.role === 'admin') paragraph(recovery, 'La gestión de invitaciones y recuperación de cuentas aparece debajo. Tu rol técnico no concede acceso a campañas ajenas.', 'note');
       }
@@ -315,11 +313,11 @@ export function createWorkspace({ api, expired }) {
     } catch (error) {
       if (current !== generation) return;
       if (error.status === 404 || error.status === 403) {
-        encounterView?.destroy();encounterView=null;creator?.destroy();portraitEditor?.destroy();
+        encounterView?.destroy();encounterView=null;exportView?.destroy();exportView=null;profileView?.destroy();profileView=null;importView?.destroy();importView=null;creator?.destroy();portraitEditor?.destroy();
         content.replaceChildren(); activeCampaign = null; activeCharacter = null;
         tell('El contenido ya no está disponible para tu cuenta.');
       } else {
-        encounterView?.destroy();encounterView=null;creator?.destroy();creator=null;portraitEditor?.destroy();portraitEditor=null;
+        encounterView?.destroy();encounterView=null;exportView?.destroy();exportView=null;profileView?.destroy();profileView=null;importView?.destroy();importView=null;creator?.destroy();creator=null;portraitEditor?.destroy();portraitEditor=null;
         content.replaceChildren();const errorBox=card(content,'No se pudo cargar esta página');
         paragraph(errorBox,'Comprueba la conexión y vuelve a intentarlo.');actions(errorBox).append(button('Reintentar',()=>void load()));
         await fail(error);
@@ -347,6 +345,7 @@ export function createWorkspace({ api, expired }) {
     if(!characterRemoval)characterRemoval=deletionDialog({api,onError:fail,onPendingChange:value=>{dirty=value||dirtyForms.size>0;},onComplete:async result=>{dirty=false;await load();tell(result.portraitKept?'Personaje eliminado. Su retrato se conserva porque lo usa otra ficha.':result.media?'Personaje y retrato sin uso eliminados.':'Personaje eliminado.');}});
     characterRemoval.open({name:ch.name,path:`/game/characters/${ch.id}/delete`,body:{version:ch.version},preview:ch.portrait?`/api/game/portraits/${ch.portrait}`:null,trigger,hint:'Se eliminarán definitivamente el personaje, su ficha, notas y solicitudes. Su retrato también se eliminará si ninguna otra ficha lo utiliza. No hay papelera.'});
   }
+  function openImport(campaignId=null){if(importView)return;importView=importDialog({api,campaignId,onError:fail,onDraft:value=>{dirty=value;},onClose:()=>{importView=null;dirty=false;},onComplete:async()=>{importView=null;dirty=false;await load();}});}
   function renderCharacters() {
     heading('Mis personajes', 'Tus fichas permanecen contigo, incluso al abandonar una mesa.');
     const layout = overviewLayout();
@@ -356,7 +355,7 @@ export function createWorkspace({ api, expired }) {
     if (!home.characters.length) empty(grid, 'Tu próxima historia empieza con un personaje.');
     const box = card(layout.aside, 'Forjar un personaje');
     paragraph(box,'Completa identidad y aventura, apariencia e historia y conjuros. Revisa las tres hojas antes de crear tu personaje.');
-    actions(box).append(button('Comenzar creación',()=>navigate({type:'creator'}),'primary'));
+    actions(box).append(button('Comenzar creación',()=>navigate({type:'creator'}),'primary'),button('Importar ficha JSON',()=>openImport()));
   }
   function renderCampaign(data) {
     const c = data.campaign;
@@ -393,6 +392,7 @@ export function createWorkspace({ api, expired }) {
     for(const ch of data.shared){const own=home.characters.find(item=>item.id===ch.id);portraitCard(grid,{title:own?.name||`Compartido por ${ch.owner}`,description:ch.description,badge:`Compartido por ${ch.owner}`,portrait:ch.portrait?`/api/game/portraits/${ch.portrait}`:null,onOpen:own?()=>navigate({type:'character',id:ch.id}):null,onDelete:own&&!c.archived?trigger=>openCharacterDeletion(own,trigger):null});}
     if (!data.shared.length) empty(grid, 'Nadie ha compartido todavía su personaje.');
     renderRequests(data.requests, c, layout.main);
+    if(c.isGm){const portable=card(layout.main,'Trasladar una mesa');paragraph(portable,'Importa una escena nueva sin sustituir la activa, o exporta una copia portátil.');actions(portable).append(button('Importar mesa JSON',()=>openImport(c.id)),button('Exportar mesa',()=>{const current=generation;void exportTable(api,c.id,fail,{isCurrent:()=>current===generation,onDialog:value=>{exportView=value;}});}));}
     if (c.isGm) renderCampaignManagement(data, layout.aside);
     campaignNpcs=npcCollection(content,{campaign:c,api,onError:fail,onDraft:value=>{dirty=value||dirtyForms.size>0;}});
     if(c.isGm){const gallery=card(content,'Galería');gallery.classList.add('campaign-gallery');paragraph(gallery,'Mapas, retratos, escenas y portadas. Filtra por categoría; una imagen puede aparecer en varios filtros según su uso.','note');
@@ -459,6 +459,7 @@ export function createWorkspace({ api, expired }) {
   }
   async function renderCharacter(ch, currentGeneration) {
     heading(ch.sheet.char_name, `${ch.isOwner ? 'Tu personaje' : 'Ficha de campaña · acceso del GM'}${ch.campaign ? ' · ' + ch.campaign.name : ' · Sin campaña'}`);
+    if(ch.isOwner)actions(content).append(button('Exportar ficha JSON',()=>void exportCharacter(api,ch.id,fail,()=>currentGeneration===generation)));
     if (ch.readOnly) paragraph(content, ch.pending?.kind === 'join' ? 'Incorporación pendiente: cancélala antes de editar y volver a presentar la ficha.' : 'Campaña archivada: consulta de ficha y notas.', 'conflict');
     const ownerNeedsReview = ch.isOwner && ch.campaignId && !ch.campaign?.isGm;
     if (sheetLocation.id !== ch.id) sheetLocation = { id: ch.id, tab: 'overview' };
@@ -671,7 +672,7 @@ export function createWorkspace({ api, expired }) {
       if(view.type==='narrative'){if(activeCampaign&&result.campaign){activeCampaign.version=result.campaign.version;activeCampaign.gmId=result.campaign.gmId;}await room?.refresh();return;}
       if (activeCampaign?.isGm && result.campaign.gmId !== user.id) {
         characterRemoval?.destroy();characterRemoval=null;destroyRequestSummaries();campaignNpcs?.destroy();campaignNpcs=null;campaignEdit?.destroy();campaignEdit=null;
-        encounterView?.destroy();encounterView=null;creator?.destroy();portraitEditor?.destroy();
+        encounterView?.destroy();encounterView=null;exportView?.destroy();exportView=null;profileView?.destroy();profileView=null;importView?.destroy();importView=null;creator?.destroy();portraitEditor?.destroy();
         closeSearch();
         content.replaceChildren(); dirty = false;
         if (!pending) await load();
@@ -700,7 +701,7 @@ export function createWorkspace({ api, expired }) {
       if (current !== generation) return;
       if (error.status === 403 || error.status === 404) {
         closeSearch();
-        encounterView?.destroy();encounterView=null;creator?.destroy();portraitEditor?.destroy();
+        encounterView?.destroy();encounterView=null;exportView?.destroy();exportView=null;profileView?.destroy();profileView=null;importView?.destroy();importView=null;creator?.destroy();portraitEditor?.destroy();
         characterRemoval?.destroy();characterRemoval=null;destroyRequestSummaries();campaignNpcs?.destroy();campaignNpcs=null;room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;campaignCreator?.destroy();campaignCreator=null;campaignEdit?.destroy();campaignEdit=null;
         generation++; content.replaceChildren(); activeCharacter = null; activeCampaign = null; dirty = false;
         pending = null; retry.hidden = true;
@@ -714,7 +715,7 @@ export function createWorkspace({ api, expired }) {
   window.addEventListener('offline',()=>setGameplayGate(activeCharacter?.encounter,true));
   window.addEventListener('beforeunload', event => { if (dirty || pending) { event.preventDefault(); event.returnValue = ''; } });
   return { reset, connect(account) {
-    if (user?.id === account.id) return;
+    if (user?.id === account.id){Object.assign(user,account);return;}
     const restore=savedEncounter();reset(); user = account; view = restore?{type:'narrative',id:restore.campaignId,encounterId:restore.encounterId}:{ type: 'campaigns' }; document.body.classList.add('is-authenticated');
     document.getElementById('primary-navigation').hidden = false;
     document.getElementById('header-controls').hidden = false;

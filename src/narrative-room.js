@@ -218,8 +218,8 @@ function immersiveRoom(parent,{campaign,characters,userId,username='Mi usuario',
   const card=el('article',undefined,`chat-entry ${message.kind==='roll'?'chat-roll':''}`);card.dataset.message=message.id;
   const appearance=chatAppearance(message,userId,data.campaign.gmId,data.members);card.style.setProperty('--chat-color',appearance.color);card.classList.toggle('chat-glowing',appearance.glow);
   const header=el('header'),avatar=el('span',undefined,'room-avatar message-avatar'),identity=el('div',undefined,'message-identity');
-  const author=data.roster.players.find(ch=>ch.owner_id===message.authorId&&ch.portrait);
-  if(author){const image=el('img');image.src=`/api/game/portraits/${author.portrait}`;image.alt='';avatar.append(image);}else avatar.textContent=message.username.slice(0,2).toUpperCase();
+  const member=data.members?.find(person=>person.id===message.authorId),portrait=member?member.portrait:message.authorPortrait;
+  if(portrait){const image=el('img');image.src=`/api/game/portraits/${portrait}`;image.alt='';image.addEventListener('error',()=>{avatar.textContent=message.username.slice(0,2).toUpperCase();},{once:true});avatar.append(image);}else avatar.textContent=message.username.slice(0,2).toUpperCase();
   identity.append(el('strong',`${message.username}${message.character?` - ${message.character}`:''}`),el('small',`Sesión #${message.sessionNumber} · ${new Date(message.createdAt).toLocaleString([],{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}${message.editedAt?' · Editado':''}`));
   const privateLabel=privateMessageLabel(message);if(privateLabel)identity.append(el('span',privateLabel,'chat-private-badge'));
   header.append(avatar,identity);card.append(header);

@@ -1,0 +1,22 @@
+.header-avatar { width:26px; height:26px; border-radius:50%; object-fit:cover; }
+.profile-editor-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; }
+.profile-editor { display:flex; flex-direction:column; align-items:stretch; gap:16px; padding:24px; min-width:0; }
+.profile-editor .portrait-preview { width:128px; height:128px; border-radius:50%; object-fit:cover; }
+.profile-editor h3,.profile-editor p { margin:0; }
+.profile-editor-grid > .note { grid-column:1/-1; }
+.portability-dialog { width:min(1120px,calc(100vw - 32px)); max-width:none; max-height:calc(100dvh - 32px); padding:24px; overflow:auto; }
+.portability-dialog h2 { margin:0 0 20px; }
+.portability-stepper { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:20px; }
+.portability-stepper span { padding:12px; border:1px solid #93694955; border-radius:10px; color:#c5b6a9; }
+.portability-stepper [aria-current=step] { border-color:#f29765; background:#742a2244; color:#ffe3bf; }
+.portability-body { min-height:200px; max-height:62dvh; overflow:auto; padding:4px 4px 20px; }
+.portability-dialog footer { margin-top:18px; display:flex; gap:12px; justify-content:flex-end; }
+.import-sheet-summary { display:grid; grid-template-columns:minmax(140px,1fr) minmax(0,3fr); gap:8px 18px; }
+.import-sheet-summary dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.import-sheet-summary dt { color:#d7aa85; }
+.import-warning { padding:12px; border:1px solid #d6995d66; border-radius:10px; background:#4c2c1a55; }
+.import-binding { padding:18px; margin:16px 0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.import-binding h4 { grid-column:1/-1; margin:0; }
+.import-token-preview { width:90px; height:90px; object-fit:cover; border-radius:12px; }
+.import-map-preview { max-height:200px; max-width:100%; object-fit:contain; margin:16px 0; }
+@media(max-width:700px){.profile-editor-grid{grid-template-columns:1fr}.portability-stepper{grid-template-columns:repeat(2,minmax(0,1fr))}.import-binding{grid-template-columns:1fr}.import-sheet-summary{grid-template-columns:1fr}.portability-dialog{padding:16px}}
