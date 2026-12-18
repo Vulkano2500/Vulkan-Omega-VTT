@@ -105,3 +105,18 @@ dialog.npc-dialog[open] { display: flex; flex-direction: column; }
 .campaign-image-library { display: flex; flex-direction: column; gap: var(--space-block); }
 .campaign-image-library > :is(p,label,nav,.campaign-image-drop,.campaign-image-grid) { margin-block: 0; }
 .campaign-image-library > button { align-self: flex-start; }
+
+/* Una presentación ocupa el mismo marco 16:9 desde el primer momento. */
+.session-shell .immersive-room .narrative-presentation.has-npc-card.glass {
+ position:fixed; inset:50% auto auto 50%; transform:translate(-50%,-50%);
+ width:min(720px,calc(100vw - 48px),calc((100dvh - 136px) * 16 / 9)); max-height:calc(100dvh - 48px);
+ padding:18px; overflow-y:auto; z-index:29;
+}
+.session-shell .immersive-room .narrative-presentation.has-npc-card .npc-presentation {
+ position:relative; inset:auto; transform:none; width:100%; height:auto;
+ max-height:none; aspect-ratio:16 / 9; padding:0; margin:0; display:block;
+}
+.session-shell .immersive-room .narrative-presentation.has-npc-card .npc-presentation-text {
+ position:absolute; inset:0 auto 0 0; transform:none; width:60%; height:100%;
+ padding:clamp(16px,3vw,36px); margin:0; overflow-y:auto; z-index:1;
+}

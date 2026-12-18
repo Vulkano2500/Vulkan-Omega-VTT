@@ -1,5 +1,6 @@
 const R=require('./game-rules'),E=require('./encounters'),T=require('./tactical-rules');
 const {HttpError}=require('./security');const {storage}=require('./media-storage');const {readyImage}=require('./campaign-images');
+const realtime=require('./tactical-realtime');
 const missing=()=>new HttpError(404,'Escena o elemento no disponible.');
 async function geometry(db,campaignId,imageId){
  await readyImage(db,campaignId,imageId);const row=(await db.query('SELECT * FROM vulkan_game.campaign_images WHERE id=$1',[imageId])).rows[0];
@@ -35,7 +36,7 @@ async function targets(db,c,actor){
   const control=T.controlsTarget(row,actor,gm),known=gm||control||row.kind==='npc'||row.shared;
   return {id:row.id,kind:row.kind,classification:row.classification,version:row.version,name:row.kind==='character'?(known?row.sheet.char_name:`Personaje de ${row.username}`):row.name,
    portrait:known?(row.kind==='character'?(row.portrait?{scope:'personal',id:row.portrait}:null):row.image_id?{scope:'campaign',id:row.image_id}:row.personal_portrait_id?{scope:'personal',id:row.personal_portrait_id}:null):null,
-   canControl:control,isOwner:row.kind==='character'?row.owner_id===actor.id:row.controller_id===actor.id,visible:row.kind==='character'||row.visible,
+   controllerId:row.kind==='character'?row.owner_id:row.controller_id,canControl:control,isOwner:row.kind==='character'?row.owner_id===actor.id:row.controller_id===actor.id,visible:row.kind==='character'||row.visible,
    ...(control?{classLevel:row.sheet.class_level||'',hp:row.sheet.hp_current??null,maxHp:row.sheet.hp_max??null,tempHp:row.sheet.hp_temp??0}: {})};
  });
 }
@@ -47,6 +48,11 @@ async function compatibleBoard(db,c,body){
  await db.query('UPDATE vulkan_game.narrative_state SET active_tactical_scene_id=$2 WHERE campaign_id=$1',[c.id,s.id]);
 }
 function install({route,campaign}){
+ route('get','/campaigns/:id/tactical/realtime',async(db,actor,req)=>{
+  const c=await campaign(db,actor,req.params.id),query=R.query(req,['sceneId']);
+  const s=await scene(db,c,actor,query.sceneId);
+  return realtime.credentials(await realtime.descriptor(db,c,s),actor);
+ });
  route('get','/campaigns/:id/tactical',async(db,actor,req)=>{
   const c=await campaign(db,actor,req.params.id),query=R.query(req,['sceneId','stamp']),gm=c.gm_id===actor.id;
   const ns=(await db.query('SELECT * FROM vulkan_game.narrative_state WHERE campaign_id=$1',[c.id])).rows[0];
@@ -54,7 +60,8 @@ function install({route,campaign}){
   const s=await scene(db,c,actor,query.sceneId);const list=gm?(await db.query('SELECT id,name,image_id,version FROM vulkan_game.tactical_scenes WHERE campaign_id=$1 ORDER BY created_at,id',[c.id])).rows:[];
   const entities=await targets(db,c,actor),allowed=new Map(entities.map(t=>[`${t.kind}:${t.id}`,t]));
   const members=gm?(await db.query('SELECT m.user_id AS id,u.username FROM vulkan_game.members m JOIN vulkan_auth.users u ON u.id=m.user_id WHERE m.campaign_id=$1 ORDER BY u.username',[c.id])).rows:[];
-  const base={members,isGm:gm,archived:c.archived,activeSceneId:ns?.active_tactical_scene_id??null,scene:s,scenes:list,targets:entities};
+  const live=await realtime.descriptor(db,c,s);
+  const base={live,members,isGm:gm,archived:c.archived,activeSceneId:ns?.active_tactical_scene_id??null,scene:s,scenes:list,targets:entities};
   const stamp=require('node:crypto').createHash('sha256').update(JSON.stringify(base)).digest('hex');
   if(query.stamp===stamp)return {unchanged:true};
   const tokens=s?(await db.query('SELECT * FROM vulkan_game.tactical_tokens WHERE scene_id=$1 AND ($2 OR visible)',[s.id,gm])).rows.filter(row=>allowed.has(`${row.character_id?'character':'npc'}:${row.character_id||row.npc_id}`)):[];

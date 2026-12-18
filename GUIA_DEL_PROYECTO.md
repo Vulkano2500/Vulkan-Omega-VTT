@@ -2,10 +2,9 @@
 
 ## Estado de la entrega
 
-**17 de diciembre de 2026 · 0.5.1 aplicada, con correcciones parciales confirmadas
-por el usuario. La etapa 5 sigue en pruebas.
-Entrega 0.5.2 · Paneles plegables, fichas, pincel de niebla y handouts preparados.
-Pendiente de compilación, pruebas y validación visual a cargo del usuario.**
+**17 de diciembre de 2026 · 0.5.2 aplicada; etapa 5 en pruebas.
+Entrega 0.5.3 · Arrastre simultáneo en vivo, mano, carril sin scrollbar y presentación NPC.
+Pendiente de compilación, configuración de Realtime, pruebas y validación del usuario.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -25,11 +24,11 @@ Las instrucciones son para que tú las ejecutes. Las etapas anteriores conservan
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 5; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
-La versión 0.5.2 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.5.3 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.5.2 · Sala despejada y herramientas por panel», al final.
-Se aplica sobre 0.5.1, con SQL 009 ya aplicado. No requiere SQL, cambios de buckets,
-variables ni dependencias. Deben actualizarse juntos cliente y servidor.**
+**Para aplicar esta entrega lee «0.5.3 · Movimiento en vivo y presentaciones», al final.
+Se aplica sobre 0.5.2. Requiere SQL 010, canales privados de Realtime y dos variables
+nuevas. Actualiza juntos cliente y servidor. No hay dependencias nuevas ni cambios de bucket.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -3557,3 +3556,173 @@ consultas aproximadamente cada tres segundos, con confirmación del servidor.
 izquierda de la barra derecha y cierre independiente; dibujo/medición/niebla en sus
 paneles; pincel de revelar/cubrir; fichas y creación desde sala; NPC de jugadores
 sujetos a aprobación/control del GM; navegación Narrativa/Táctico y handouts preparados.
+
+## 0.5.3 · Movimiento en vivo y presentaciones
+
+**17/12/2026. Commit propuesto:** `fix: sincronizar arrastres y corregir presentación NPC (0.5.3)`.
+No se ha creado ningún commit ni ejecutado compilaciones, pruebas, SQL o despliegues.
+0.5.2 está aplicada según las capturas del usuario; estos nuevos cambios siguen pendientes
+de validar. No se da por cerrada la etapa 5.
+
+### Cambios incluidos
+
+- Carril derecho desplazable con rueda, táctil y teclado, con scrollbar invisible.
+- Presentación de NPC centrada desde el inicio, en marco 16:9, con retrato a la derecha,
+  nombre y descripción a la izquierda. Las descripciones largas conservan su scroll.
+- Botón Mano en el carril: vuelve a desplazar/seleccionar y cierra el panel abierto.
+  Rueda para zoom, Espacio o botón central para desplazar siguen disponibles.
+- Arrastres de fichas mediante WebSocket de Supabase Realtime, independientes entre jugadores.
+  Se conservan los nodos de las fichas y sus imágenes al recibir posiciones nuevas, incluso
+  mientras tú arrastras otra ficha. No se reconstruye la página ni se activa su carga general.
+- Solo la posición final se guarda por HTTP en Vulkan, con los permisos, versión de ficha
+  y confirmación idempotente existentes. Un conflicto obliga a aceptar el estado confirmado.
+- Si no llega la respuesta del guardado aparece «Reintentar guardado»: reutiliza el mismo
+  identificador para comprobar/terminar esa operación, sin duplicarla.
+- El resto del tablero, chat, dados, niebla, fichas y sus permisos mantienen su funcionamiento.
+
+### Aplicación, en este orden
+
+1. Conserva tu copia manual habitual y aplica TODOS los archivos del ZIP sobre la raíz
+   del proyecto 0.5.2, respetando sus carpetas. No sustituyas `.env` por `.env.example`.
+2. En Supabase → SQL Editor, abre el contenido íntegro de `sql/010_realtime.sql`, elige
+   el rol `postgres` y ejecútalo completo una sola vez. Exige 009; no repitas 001–009.
+   Esta migración añade políticas sobre `realtime.messages`, que ya tiene RLS habilitada;
+   no intentes desactivar RLS ni cambiar su propietario. No publica las tablas del juego.
+3. Comprueba el registro:
+
+   ```sql
+   SELECT version FROM vulkan_game.schema_versions WHERE version = 10;
+   ```
+
+   Debe devolver `10`. Si la ejecución falla, conserva el error y no marques la versión a mano.
+4. En los ajustes de **Realtime** del proyecto, desactiva **Allow public access** para
+   trabajar exclusivamente con canales privados. No añadas tablas a la publicación
+   `supabase_realtime`: este flujo usa Broadcast, no Postgres Changes.
+5. Prepara la clave de firma y las variables según el apartado siguiente.
+6. Ejecuta tus comprobaciones locales y sube los archivos a GitHub. Vercel debe desplegar
+   un commit que incluya todos estos cambios. Si cambias variables después, crea un nuevo
+   despliegue de Production. Conserva `APP_ORIGIN`, `NODE_ENV=production`, las variables
+   anteriores y los límites de los buckets tal como estaban.
+7. Espera `Ready`, abre tu dominio de Production y recarga las pestañas de todos los jugadores.
+   Un cliente antiguo no participa en el nuevo arrastre en vivo.
+
+### Clave privada de firma y variables nuevas
+
+Vulkan conserva Passport y sus sesiones sin correo. Supabase recibe un JWT temporal de
+60 segundos para autorizar el canal privado; no se crean cuentas nuevas en Supabase Auth.
+La clave `SUPABASE_SECRET_KEY` de Storage **no** es una clave de firma de JWT.
+
+Usamos una clave ES256 importada, siguiendo la documentación oficial de
+[Signing Keys](https://supabase.com/docs/guides/auth/signing-keys#how-to-create-mint-jwts-if-access-to-the-private-key-or-shared-secret-is-not-possible).
+No se incorpora una biblioteca de autenticación nueva ni se copia una clave privada al navegador.
+
+1. En la terminal de TU proyecto genera el archivo privado con este comando de Node
+   (tú lo ejecutas; el asistente no ha generado ni leído claves reales):
+
+   ```bash
+   node -e 'const {generateKeyPairSync,randomUUID}=require("node:crypto");const {writeFileSync}=require("node:fs");const {privateKey}=generateKeyPairSync("ec",{namedCurve:"P-256"});writeFileSync("realtime-signing.key",JSON.stringify({...privateKey.export({format:"jwk"}),kid:randomUUID()}),{mode:0o600,flag:"wx"});console.log("Clave guardada en realtime-signing.key");'
+   ```
+
+   No reemplaza un archivo existente: si ya tienes uno para este proyecto, reutilízalo.
+   Comprueba `git check-ignore realtime-signing.key`: debe mostrar ese archivo, porque
+   `.gitignore` contiene `*.key`. Mantén una copia privada, fuera de GitHub y de los ZIP.
+2. Abre Supabase → **Settings → JWT Signing Keys**. Importa el JSON de ese archivo
+   como nueva clave **ES256**. Deben coincidir todos los campos, incluido `kid`.
+   Si el panel aún usa la configuración Legacy, la opción **Migrate JWT secret**
+   permite pasar a Signing Keys. Sigue después la importación de tu propia clave.
+3. Activa la clave importada con **Rotate key**, según el flujo de Supabase.
+   No revoques ni borres las claves anteriores durante esta configuración. Este cambio
+   es de las firmas de Supabase Auth; Vulkan sigue iniciando sesión con Passport.
+   La clave secret moderna de Storage permanece configurada.
+4. Añade a tu `.env` local:
+
+   ```dotenv
+   SUPABASE_PUBLISHABLE_KEY=sb_publishable_TU_CLAVE
+   SUPABASE_REALTIME_SIGNING_JWK='JSON_COMPLETO_DEL_ARCHIVO_EN_UNA_LINEA'
+   ```
+
+   Sustituye el marcador por el JSON real, conservando las comillas simples externas
+   en `.env`. El valor incluye `d`, `kid`, `kty`, `crv`, `x`, `y`. No uses el marcador
+   literalmente ni la clave `sb_secret_...` en ninguno de estos dos campos.
+5. En Vercel → Environment Variables → **Production**, añade:
+
+   | Nombre | Valor | Tipo |
+   | --- | --- | --- |
+   | `SUPABASE_PUBLISHABLE_KEY` | Clave `sb_publishable_...` de Supabase → API Keys | Config |
+   | `SUPABASE_REALTIME_SIGNING_JWK` | JSON íntegro del archivo, en una línea y sin comillas externas | Secret |
+
+   La publicable es intencionalmente pública. La JWK privada debe quedar exclusivamente
+   en el servidor: nunca nombres con `VITE_` o `NEXT_PUBLIC_`, ni en código fuente.
+   Usa Preview solo si has decidido conectar esos despliegues a tu proyecto de pruebas.
+6. Reinicia tu servidor local después de editar `.env`; en Vercel crea el despliegue
+   con estas variables. `SUPABASE_URL` debe seguir apuntando al mismo proyecto donde
+   importaste la clave y ejecutaste 010.
+
+Si falta configuración verás «Arrastre en vivo sin configurar». Puedes seguir guardando
+posiciones finales, pero eso **no valida** la sincronización en vivo. Si aparece el aviso
+de reconexión, revisa SQL 010, acceso privado, clave importada/activa y coincidencia de `kid`.
+La política CSP de `vercel.json` permite ahora WebSocket únicamente a `*.supabase.co`.
+
+### Seguridad, simultaneidad y límites
+
+Cada miembro publica en su propio canal privado. Las políticas RLS impiden publicar
+como otro miembro; al recibir una posición también se comprueba que esa ficha pertenece
+al emisor o que este sea el GM. No se aceptan identidades indicadas por el mensaje.
+Las fichas ocultas del GM no emiten posiciones; los canales no transportan fichas de
+personaje, PG, notas, retratos ni imágenes. Las posiciones finales siempre pasan por
+las comprobaciones del servidor, incluso con el socket desconectado.
+
+El alcance del canal cambia al cambiar integrantes, controlador/aprobación/visibilidad
+de fichas, GM o sesión. El sondeo de estado existente detecta esos cambios y reconecta;
+los JWT cortos se renuevan con la sesión de Vulkan, sin contar como actividad del usuario.
+La retirada de permisos del canal se refleja con el siguiente sondeo, no instantáneamente;
+los JWT anteriores expiran en un máximo de 60 segundos y no autorizan canales del alcance nuevo.
+El guardado persistente aplica los permisos actuales de inmediato.
+
+Hay un flujo independiente por ficha: cuatro jugadores pueden arrastrar cuatro fichas
+simultáneamente. Dos personas moviendo LA MISMA ficha se resuelven por versión al guardar;
+no se fusionan dos posiciones finales incompatibles. Si se corta un arrastre, su vista
+provisional caduca y vuelve a la posición guardada.
+
+Se limitan los envíos de arrastre a unas 2–4 actualizaciones/segundo según integrantes,
+con interpolación visual entre posiciones. El ajuste reduce el consumo del plan gratuito;
+no promete capacidad ilimitada. Todas las campañas comparten la cuota de Realtime del
+proyecto. Si se alcanza, se muestra el aviso de conexión y se conserva el guardado final.
+Revisa Usage en Supabase durante tu prueba con cuatro jugadores y, después, con varias mesas.
+No hay guardados en base de datos por cada movimiento del ratón.
+
+El protocolo WebSocket nativo está documentado en
+[Realtime Protocol](https://supabase.com/docs/guides/realtime/protocol), con autorización
+por [canales privados y RLS](https://supabase.com/docs/guides/realtime/authorization).
+No requiere instalar paquetes nuevos ni mantener un servidor WebSocket en Vercel.
+
+### Pruebas a cargo del usuario
+
+1. Ejecuta tus comprobaciones habituales (`npm test`, `npm run build`, `npm run test:tactical`
+   en tu base de pruebas, nunca sobre datos reales). Se añade `tests/token-realtime.test.js`;
+   `npm test` incluye firma ES256, alcance de permisos, validación de emisor y socket privado.
+   Esas pruebas están escritas, **no ejecutadas** por el asistente.
+2. A distintas alturas de ventana, desplaza el carril hasta el último icono: no debe
+   verse la scrollbar y no debe impedir llegar a ningún botón con teclado.
+3. Presenta un NPC con retrato, título y descripción. Deben aparecer completos desde
+   el inicio, en 16:9, sin pulsar Ampliar. Prueba texto largo, pantalla pequeña y cierre.
+4. Mide una distancia, pulsa Mano y arrastra el mapa y tu ficha. Repite después de dibujar
+   y pintar niebla; esas herramientas y sus paneles deben seguir abriendo/cerrando.
+5. Inicia sesión de campaña, muestra un mapa y entra con GM + cuatro cuentas de jugador
+   en perfiles/navegadores separados. Cada jugador coloca una ficha propia o criatura
+   aprobada. Todos arrastran una ficha diferente **a la vez**: los demás deben ver cada
+   desplazamiento antes de soltar, también mientras ellos mismos arrastran.
+6. En Network, mantén un arrastre: debe existir el WebSocket con frames `broadcast`.
+   No debe haber un POST por cada movimiento del ratón ni nuevas cargas del documento,
+   mapa o retratos. Al soltar hay un guardado HTTP de la ficha y lecturas de conciliación.
+   El sondeo normal de otros datos de la sala sigue funcionando.
+7. Recarga tras soltar: comprueba la posición final y el ajuste a casillas. Haz que GM
+   y propietario muevan la misma ficha: una versión debe ganar y la otra conciliarse.
+8. Desconecta/reconecta la red: debe avisar y reconectar; si el guardado queda incierto,
+   utiliza Reintentar guardado y comprueba que no se duplica ni se pierde el estado final.
+   Mantén una sala abierta más de dos minutos para comprobar renovación del JWT.
+9. Retira el control de una criatura, oculta una ficha y expulsa a un miembro: los canales
+   deben cambiar y las nuevas operaciones no autorizadas deben rechazarse. Comprueba
+   también pausa, vuelta a Narrativa, cierre de sesión y expiración por inactividad.
+10. Repite en Vercel Production con tu dominio habitual. Solo después registra 0.5.3
+    como validada. El éxito de una compilación no sustituye la prueba multiusuario.

@@ -67,8 +67,8 @@
 .session-shell .immersive-room:not(.panel-collapsed):not(.ui-minimized) { --panel-space: 448px; }
 .session-shell .immersive-room:not(.chat-hidden):not(.ui-minimized) { --chat-space: 330px; }
 .session-shell .immersive-room .narrative-toolbar { display: none; }
-.session-shell .immersive-room .room-rail { right: 16px; top: 20px; bottom: auto; width: 60px; padding: 5px 4px; max-height: calc(100dvh - 40px); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: #a24a34 transparent; }
-.session-shell .immersive-room .room-rail::-webkit-scrollbar { display: block; width: 6px; }
+.session-shell .immersive-room .room-rail { right: 16px; top: 20px; bottom: auto; width: 60px; padding: 5px 4px; max-height: calc(100dvh - 40px); overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.session-shell .immersive-room .room-rail::-webkit-scrollbar { display: none; width: 0; }
 .session-shell .immersive-room .room-rail::-webkit-scrollbar-thumb { background: #a24a34; border-radius: 8px; }
 .session-shell .immersive-room .room-panel.glass { left: auto; right: 88px; top: 20px; bottom: 20px; width: min(340px,calc(100% - 112px)); }
 .session-shell .room-profile { display: none; }
@@ -102,3 +102,11 @@
 
 .session-shell .tactical-viewport[data-tool]:not([data-tool=pan]) { cursor: crosshair; }
 .session-shell .tactical-viewport[data-tool=pan] { cursor: grab; }
+
+/* El carril conserva scroll de rueda, táctil y teclado sin ocupar ancho. */
+.session-shell .immersive-room .room-rail { scrollbar-width: none; }
+.session-shell .immersive-room .room-rail::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.tactical-token.remote-moving { transition: left 260ms linear, top 260ms linear; }
+@media(prefers-reduced-motion:reduce) { .tactical-token.remote-moving { transition: none; } }
+.session-shell .immersive-room .tactical-live-status { position:absolute; left:24px; bottom:88px; z-index:8; max-width:min(360px,calc(100% - 120px)); font-size:.75rem; background:#211817ed; border:1px solid #c8916655; border-radius:12px; padding:10px 14px; }
+.session-shell .immersive-room .tactical-live-status:empty { display:none; }
