@@ -242,6 +242,7 @@ route('post', '/campaigns/:id/transfer/respond', async (db, actor, req) => {
   const c = await campaign(db, actor, req.params.id, false, true);
   R.checkVersion(c, req.body.version);
   if (typeof req.body.accept !== 'boolean' || c.pending_gm_id !== actor.id) throw unavailable();
+  if(req.body.accept)await db.query('UPDATE vulkan_game.members SET chat_color=NULL WHERE campaign_id=$1 AND user_id=$2',[c.id,actor.id]);
   await db.query('UPDATE vulkan_game.campaigns SET gm_id=$2,pending_gm_id=NULL,version=version+1 WHERE id=$1', [c.id, req.body.accept ? actor.id : c.gm_id]);
   await E.synchronize(db);
   return { ok: true, id: c.id };

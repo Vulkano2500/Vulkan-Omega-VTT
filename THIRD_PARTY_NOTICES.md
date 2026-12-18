@@ -29,3 +29,17 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+## Tooltips de la barra · 0.5.7
+
+Adaptación de la aparición por opacidad de 300 ms, fondo oscuro con desenfoque,
+borde cálido y brillo al pasar el ratón del componente Tooltip by themrsami:
+https://uiverse.io/themrsami/bad-bear-23
+
+Copyright - 2026 themrsami (themrsami)
+
+Licencia MIT: se aplican el permiso y la exclusión de garantías reproducidos arriba.
+La implementación se adapta a barra vertical, portal fuera del área desplazable,
+foco de teclado, Escape y movimiento reducido, sin Tailwind ni dependencias nuevas.
+Los iconos Lucide de edición, papelera, confirmación y paleta se obtuvieron con
+Better Icons; se conserva su licencia en `licenses/lucide.txt`.

@@ -172,8 +172,8 @@ body.has-session-room .brand-bar, body.has-session-room footer { display: none; 
  .session-shell .lobby-people { gap: 16px; }
 }
 @media(prefers-reduced-motion:reduce) { .session-shell button { transition: none; } }
-.session-shell .immersive-room .chat-entry { padding-top: 26px; margin-top: 20px; }
-.session-shell .immersive-room .message-avatar { position: absolute; top: -18px; left: calc(50% - 18px); width: 36px; height: 36px; font-size: .65rem; background-color: #35241b; }
+
+
 .session-shell .lobby-emblem.is-portrait { padding: 0; object-fit: cover; }
 
 body.has-session-room .encounter-live-bar { display: none; }

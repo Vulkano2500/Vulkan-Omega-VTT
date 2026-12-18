@@ -2,9 +2,10 @@
 
 ## Estado de la entrega
 
-**18 de diciembre de 2026 · 0.5.5 aplicada según el usuario, con correcciones solicitadas.
-Entrega 0.5.6 · Revisión de incorporaciones, chat privado y paneles compactos.
-Pendiente de SQL 011, compilación, pruebas y validación del usuario. Etapa 5 en pruebas.**
+**18 de diciembre de 2026 · 0.5.6 aplicada en producción y validada por el usuario
+para los cambios solicitados: revisión de incorporaciones, chat privado y paneles.
+Entrega 0.5.7 · Chat compacto, tooltips y colores por participante.
+Pendiente de SQL 012, compilación, pruebas y validación del usuario. Etapa 5 en pruebas.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -20,16 +21,16 @@ con demasiado desplazamiento. La distribución 0.2.3 recibió su aprobación vis
 los controles de 0.2.4 fueron después validados por el usuario, que confirmó que todo funciona.
 El asistente solo leyó fuentes, editó archivos y preparó el ZIP: no instaló paquetes,
 compiló, ejecutó pruebas, aplicó SQL ni modificó GitHub, Vercel o Supabase.
-Las instrucciones son para que tú las ejecutes. Las etapas anteriores conservan sus validaciones registradas; la confirmación más reciente valida 0.4.8. Ahora se entrega la etapa 5 para tus pruebas.
+Las instrucciones son para que tú las ejecutes. Las etapas anteriores conservan sus validaciones registradas; la confirmación más reciente valida los cambios solicitados en 0.5.6. La etapa 5 continúa en pruebas.
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 5; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
-La versión 0.5.6 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.5.7 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.5.6 · Revisión de fichas y chat privado», al final.
-Se aplica sobre 0.5.5 y requiere SQL 011 para ampliar las audiencias del chat.
+**Para aplicar esta entrega lee «0.5.7 · Chat compacto y colores de campaña», al final.
+Se aplica sobre 0.5.6 y requiere SQL 012 después de 011.
 Actualiza cliente y servidor juntos. Conserva las variables y claves de Realtime;
-no requiere nuevas dependencias ni cambios de buckets.**
+no requiere nuevas dependencias, variables de entorno ni cambios de buckets.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -4037,3 +4038,130 @@ Se mantienen los permisos del GM, del propietario y de las criaturas aprobadas.
 La revisión del asistente fue estática: código, consultas de visibilidad, referencias,
 contenido de la entrega y guía. No se ejecutaron el proyecto, SQL, pruebas o compilaciones,
 ni se comprobaron estas pantallas en navegador. La fase 5 permanece en pruebas.
+
+
+## 0.5.7 · Chat compacto y colores de campaña
+
+### Validación anterior
+
+El usuario confirmó que los cambios de 0.5.6 están en producción y que todo lo
+solicitado se aplicó correctamente. Se registra como validación comunicada por
+el usuario. No implica una nueva ejecución de pruebas por el asistente ni el
+cierre de las pruebas multijugador pendientes de la etapa 5.
+
+### Cambios de esta entrega
+
+- Ayuda de formato con el mismo ancho que el chat, sin sobresalir por los lados.
+- Mensajes compactos: retrato dentro de la esquina superior izquierda; usuario,
+  personaje cuando se usa esa identidad, sesión, fecha y hora junto al retrato.
+- Editar y eliminar son iconos pequeños con brillo y tooltip. Se conservan los
+  permisos: solo el autor edita; autor o GM eliminan texto. Las tiradas confirmadas
+  siguen siendo inmutables y los privados solo llegan al autor y destinatario.
+- Tiradas en horizontal: fórmula a la izquierda, total y desglose a la derecha;
+  check pequeño arriba a la derecha. Se retira la línea «Tirada confirmada».
+- Tooltips de los iconos de la barra: aparición por opacidad de 300 ms, cristal
+  oscuro y paleta cálida, inspirados en themrsami / Uiverse. También funcionan con
+  foco de teclado y Escape; respetan movimiento reducido. Se dibujan fuera del
+  área desplazable para que el scroll invisible de la barra no los recorte.
+- Ocho colores de jugador: azul, cian, turquesa, verde, dorado, violeta, lila y plata.
+  Carmesí (`#dc143c`) es exclusivo del GM. No hay tonos rojos entre los ocho.
+- En la primera entrada de cada jugador a cada campaña aparece el selector. Cada
+  color es exclusivo de un miembro en esa campaña y se conserva entre sesiones.
+  «Más tarde» permite consultar la sala; el icono de paleta del chat permite elegir
+  después. Se necesita elegir antes de enviar texto o lanzar dados. El GM no elige.
+- Tus mensajes y tiradas muestran brillo de tu color; los ajenos muestran un borde
+  apagado de su color. El GM muestra brillo carmesí para todos los participantes.
+- Dos elecciones simultáneas del mismo color no se duplican: el segundo jugador
+  recibe un aviso y debe elegir uno libre. El servidor valida la paleta y no acepta
+  un color o rol enviado junto al mensaje. Se mantienen los reintentos idempotentes.
+- Los mensajes nuevos conservan el color y rol del autor al enviarlos. Transferir
+  GM libera el color de jugador del nuevo GM; el antiguo GM elige uno disponible.
+  Al retirar un miembro, se libera su color; si vuelve, debe elegir de nuevo.
+
+**Historial anterior:** SQL 012 no reescribe mensajes ni tiradas. Las entradas
+anteriores sin color guardado usan el color actual de su autor y el GM actual;
+si el autor ya no pertenece, usan un borde neutro. La conservación del color y
+rol históricos exactos comienza con los mensajes enviados desde 0.5.7.
+
+### Archivos entregados
+
+- `sql/012_colores_chat.sql`: columnas y restricciones de colores; versión 12.
+- `shared/chat-colors.json`, `shared/chat-appearance.mjs`: paleta y presentación.
+- `server/chat-colors.js`, `server/narrative.js`, `server/game.js`: elección,
+  reserva, guardado del color por mensaje y transferencia del GM.
+- `src/narrative-room.js`, `src/chat-icons.js`, `src/room-tooltips.js`: chat,
+  selector, iconos y tooltips.
+- `src/styles/immersive.css`, `src/styles/tactical.css`: composición y estilos.
+- `tests/chat-appearance.test.js`, `tests/narrative.integration.js`: casos para tu
+  ejecución, incluida exclusividad, reintentos, privados y transferencia de GM.
+- `package.json`, `package-lock.json`: solo metadatos de versión 0.5.7.
+- `THIRD_PARTY_NOTICES.md` y esta guía acumulativa.
+
+### Aplicación paso a paso
+
+1. Parte del proyecto 0.5.6 que ya validaste. Conserva un respaldo y superpón
+   los archivos de este ZIP respetando sus rutas. No elimines archivos existentes.
+   El ZIP es incremental, no contiene el proyecto completo.
+2. En Supabase, abre el proyecto de Vulkan → **SQL Editor** → consulta nueva.
+   Copia todo `sql/012_colores_chat.sql`, desde `BEGIN` hasta `COMMIT`, y ejecútalo
+   una sola vez con el usuario administrativo habitual del editor.
+3. El script comprueba que 011 existe y que 012 aún no está aplicada. Si informa
+   error, detente y conserva el mensaje completo; no borres tablas ni repitas 001–011.
+   No deshabilites RLS ni reemplaces políticas: 012 conserva los permisos privados
+   actuales y no crea acceso para `anon` o `authenticated`.
+4. En una consulta separada puedes comprobar:
+
+   ```sql
+   SELECT
+     EXISTS(SELECT 1 FROM vulkan_game.schema_versions WHERE version=12) AS sql_012_aplicada,
+     EXISTS(SELECT 1 FROM information_schema.columns
+       WHERE table_schema='vulkan_game' AND table_name='members'
+       AND column_name='chat_color') AS color_miembro,
+     EXISTS(SELECT 1 FROM information_schema.columns
+       WHERE table_schema='vulkan_game' AND table_name='chat_messages'
+       AND column_name='author_is_gm') AS rol_mensaje;
+   ```
+
+   Los tres valores deben ser `true`. Es una consulta para que tú la ejecutes;
+   el asistente no se conectó a tu base.
+5. No hay que cambiar Storage, Realtime, JWT, certificados ni variables de entorno.
+   Instala únicamente lo que ya exija tu proyecto; esta entrega no añade paquetes.
+6. Ejecuta tus comprobaciones locales habituales y `npm run build` / `npm test`.
+   Para `npm run test:narrative`, utiliza exclusivamente la base/Storage descartables
+   con SQL 001–012 y `.env.test`, tal como indica la sección de pruebas anterior.
+   Nunca ejecutes esa suite de integración contra producción.
+7. Revisa `git status` y añade solo archivos de la entrega. No incluyas `.env`,
+   claves, `node_modules`, `dist` ni el ZIP. Mensaje de commit propuesto:
+   `feat: compactar chat y añadir colores de campaña (0.5.7)`.
+   No hay hash registrado: el commit lo realizarás tú.
+8. Sube a la rama de producción conectada a Vercel. Espera el despliegue automático
+   y comprueba que corresponde a tu último commit y figura **Ready**. Si no se
+   inicia automáticamente: proyecto → Deployments → despliegue de producción →
+   menú de tres puntos → Redeploy. Cliente y servidor deben corresponder a 0.5.7.
+9. Abre la dirección gratuita de producción, recarga la página y valida con cuentas
+   separadas. Conserva `APP_ORIGIN` y las demás variables actuales.
+
+### Pruebas pendientes a tu cargo
+
+1. Revisa ayuda y mensajes en escritorio y pantalla estrecha: retratos internos,
+   sin desbordes, iconos pequeños y metadatos legibles. Prueba teclado y tooltips.
+2. Con GM y dos jugadores, elige colores distintos. Comprueba brillo propio,
+   borde ajeno apagado y carmesí del GM en mensajes y tiradas.
+3. Intenta elegir el mismo color desde dos cuentas a la vez. Solo una debe poder
+   reservarlo. Recarga y sal/reentra: no se debe pedir elegir otra vez.
+4. Comprueba fórmula, total y desglose de `1d20+6` y de ventaja/desventaja. El check
+   aparece arriba; las tiradas no ofrecen editar ni borrar.
+5. Edita y elimina texto con los iconos. Repite los privados entre dos jugadores
+   y hacia el GM: ninguna tercera cuenta debe ver esos mensajes ni tiradas privadas.
+6. Si pruebas transferir el GM, usa una campaña descartable: el nuevo GM pasa a
+   carmesí, libera su color y el antiguo GM puede elegirlo. Los mensajes nuevos ya
+   guardados conservan el rol/color con que se enviaron.
+
+**Estado:** código preparado y revisado estáticamente; sin instalación, compilación,
+pruebas de ejecución, SQL aplicado ni cambios en GitHub, Supabase o Vercel por el
+asistente. No se verificaron visualmente estas pantallas en ejecución. El chat
+conserva la consulta periódica existente de 3 s; esta entrega no cambia ese transporte.
+
+Comprobaciones estáticas de la entrega: rutas de imports presentes entre los
+archivos nuevos y la base 0.5.6, metadatos de versión consistentes, dependencias
+sin cambios y diferencias sin errores de espacios. No sustituyen tus pruebas.

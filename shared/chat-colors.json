@@ -1,0 +1,37 @@
+{
+  "gm": "#dc143c",
+  "players": [
+    {
+      "name": "Azul",
+      "value": "#4c9dff"
+    },
+    {
+      "name": "Cian",
+      "value": "#32cee0"
+    },
+    {
+      "name": "Turquesa",
+      "value": "#34bfa3"
+    },
+    {
+      "name": "Verde",
+      "value": "#7cc76b"
+    },
+    {
+      "name": "Dorado",
+      "value": "#e4c55b"
+    },
+    {
+      "name": "Violeta",
+      "value": "#9b87e8"
+    },
+    {
+      "name": "Lila",
+      "value": "#c2a0f5"
+    },
+    {
+      "name": "Plata",
+      "value": "#cad6df"
+    }
+  ]
+}
