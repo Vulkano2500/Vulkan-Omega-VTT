@@ -2,10 +2,9 @@
 
 ## Estado de la entrega
 
-**18 de diciembre de 2026 · 0.5.3 aplicada y configuración de Realtime realizada
-según lo indicado por el usuario; falta validar el movimiento multiusuario.
-Entrega 0.5.4 · Mano: selección de fichas y mapa sin saltos.
-Pendiente de compilación y pruebas a cargo del usuario. Etapa 5 en pruebas.**
+**18 de diciembre de 2026 · 0.5.4 aplicada según el usuario; etapa 5 en pruebas.
+Entrega 0.5.5 · Iconos, dibujos en vivo, cuadrícula y panel de fichas con salud privada.
+Pendiente de compilación, pruebas multiusuario y validación del usuario.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -25,11 +24,11 @@ Las instrucciones son para que tú las ejecutes. Las etapas anteriores conservan
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 5; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
-La versión 0.5.4 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.5.5 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.5.4 · Mano: fichas y mapa sin saltos», al final.
-Se aplica sobre 0.5.3. No requiere SQL, variables nuevas, cambios de buckets ni dependencias.
-Conserva la configuración de Realtime de 0.5.3.**
+**Para aplicar esta entrega lee «0.5.5 · Herramientas, dibujos y fichas», al final.
+Se aplica sobre 0.5.4. Actualiza cliente y servidor juntos. No requiere SQL, variables
+nuevas, cambios de buckets, rotaciones de claves ni dependencias. Conserva Realtime.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -3779,3 +3778,135 @@ transmite las mismas coordenadas que se ven localmente durante el arrastre.
 
 Se revisaron estáticamente las reglas de eventos, coordenadas y CSS. No se abrió ni
 se ejecutó el proyecto, y no se realizaron pruebas de navegador, compilación o despliegue.
+
+
+## 0.5.5 · Herramientas, dibujos y fichas
+
+**18/12/2026. Commit propuesto:** `feat: renovar herramientas y fichas con dibujos en vivo y salud privada (0.5.5)`.
+No se ha creado ningún commit ni ejecutado compilaciones, pruebas, SQL o despliegues.
+El usuario confirmó la aplicación de 0.5.4; no se registra como cierre de las pruebas
+multiusuario de Realtime ni de la etapa 5.
+
+### Iconos y chat
+
+Se reemplazaron los símbolos y emojis del carril por 15 SVG locales Lucide, obtenidos
+con Better Icons. Son distintos para sesión, personajes, fichas, fondos, handouts,
+dibujos, medición, niebla, mapas, notas, mano, panel, minimizar, salir y chat. Conservan
+etiquetas accesibles, tooltips y el color de selección de Vulkan. La licencia está
+en `licenses/lucide.txt`. No hay paquetes nuevos ni peticiones externas para los iconos.
+El chat conserva scroll de rueda, táctil y teclado sin mostrar scrollbar.
+
+### Dibujos en vivo
+
+El lápiz y las formas (línea, círculo, cono, rectángulo, cuadrado, triángulo) usan el
+mismo canal privado de Realtime que el movimiento de fichas. Los demás ven la vista
+previa mientras se dibuja y el resultado confirmado al terminar. El guardado final
+mantiene permisos e idempotencia por HTTP, sin activar la carga general de la sala.
+Varias personas pueden dibujar o mover fichas a la vez.
+
+Las vistas previas están limitadas a 64 puntos y unas 2–4 actualizaciones por segundo;
+el trazo definitivo conserva hasta 512 puntos. Si se interrumpe un dibujo provisional,
+este caduca y prevalece lo guardado. El botón Reintentar guardado comprueba también
+un dibujo cuya confirmación se perdió. Realtime necesita una sesión en curso, modo
+Táctico y la escena compartida. La preparación privada del GM permanece privada.
+La niebla y el borrado/deshacer conservan su guardado y conciliación existentes;
+no se transmiten pinceladas de niebla como dibujos públicos provisionales.
+
+### Cuadrícula y tamaño
+
+En Escenas y mapas tácticos puedes escribir directamente el tamaño de casilla en
+píxeles, sin controles de incremento: por ejemplo `70`. Se conserva el intervalo
+actual de 16–200 px y la escala en metros para medir. Guarda la configuración.
+
+La ficha se calcula por `tamaño en casillas × píxeles de casilla`:
+
+| Casilla | Tamaño de ficha | Tamaño dibujado |
+| --- | --- | --- |
+| 70 px | 1 | 70 × 70 px |
+| 70 px | 2 | 140 × 140 px |
+| 70 px | 0,5 | 35 × 35 px |
+
+Las fichas nuevas entran con tamaño 1. Cambiar la cuadrícula mantiene su proporción;
+las fichas cuyo tamaño personalizó el GM conservan ese multiplicador. El zoom afecta
+al mapa y sus fichas por igual. Las posiciones existentes no se reubican al cambiar
+el tamaño de cuadrícula; puedes volver a colocarlas si deseas ajustarlas a la nueva.
+
+### Panel de fichas
+
+Se revisaron `referencia/vulkan-online/src/pages/board/tokens.js` y
+`tokenCreateModal.js` para recuperar selección, inspector y visibilidad inicial.
+
+- Jugadores: la lista muestra únicamente sus personajes y criaturas aprobadas bajo
+  su control. Las solicitudes propias continúan disponibles en el apartado plegable.
+- GM: ve todas las fichas, por grupos: Jugadores y sus NPC (con subgrupos por usuario),
+  NPC de la campaña y Enemigos. Los nombres se ordenan alfabéticamente dentro de cada grupo.
+- Seleccionar en el mapa o por nombre resalta la ficha y su fila. Debajo de la lista
+  aparece el inspector, con HP desplegados, tamaño y visibilidad según permisos.
+- El GM puede alterar tamaño y visibilidad de todas las fichas y sus HP definidos;
+  el jugador conserva el control de HP de sus fichas. Tamaño y ocultación siguen
+  reservados al GM, conforme a los permisos existentes.
+- Antes de colocar una ficha como GM aparece la confirmación de visibilidad inicial.
+  Puedes colocar NPC y enemigos ocultos desde el inicio. Si publicas un NPC cuya ficha
+  estaba oculta en la campaña, se informa y pasa también a ser visible en su listado
+  narrativo; eso no da acceso a sus estadísticas privadas ni a sus HP exactos.
+- Colocar añade la ficha al centro de la vista. Retirar del mapa conserva la ficha
+  de personaje/NPC y el retrato; no equivale a eliminar esa entidad de la campaña.
+
+### Salud al pasar el cursor
+
+No se dibujan barras de HP sobre ninguna ficha. El tooltip funciona también al
+recibir foco por teclado. Para tus fichas y criaturas controladas se muestran enteros,
+por ejemplo `34 / 75`. El GM conserva la lectura exacta de todas las fichas.
+Los demás reciben únicamente una etiqueta calculada en el servidor:
+
+| Porcentaje de HP actuales sobre máximos | Etiqueta |
+| --- | --- |
+| 100% o más | Sin Heridas |
+| 90% hasta menos de 100% | Pequeñas heridas |
+| 80% hasta menos de 90% | Rasguños |
+| 60% hasta menos de 80% | Herido |
+| 40% hasta menos de 60% | Debilitado |
+| 20% hasta menos de 40% | Débil |
+| Mayor que 0% y menor que 20% | Moribundo |
+| 0 HP | Fuera de combate |
+| Sin HP máximos válidos | Sin datos de salud |
+
+Estos rangos completan los valores intermedios de la lista solicitada, incluido
+Moribundo al 10%. El estado a cero no determina automáticamente muerte o salvaciones.
+Los HP temporales se gestionan en el inspector y no modifican este porcentaje.
+Los valores exactos de fichas ajenas no se envían en la respuesta táctica del jugador,
+ni en los mensajes de Realtime. Las políticas de la biblioteca compartida se conservan.
+
+### Aplicación y pruebas del usuario
+
+1. Aplica todos los archivos del ZIP sobre 0.5.4 respetando carpetas; contiene cambios
+   de cliente y servidor. Conserva `.env` y las variables de Realtime de 0.5.3.
+2. No ejecutes SQL adicional, no repitas 010 ni rotes claves. No hay dependencias nuevas.
+3. Ejecuta tus comprobaciones habituales: `npm test`, `npm run build` y, sobre tu base
+   aislada, `npm run test:tactical`. Se añadieron pruebas de estados de salud, proyección
+   de datos privados, grupos, escala de fichas y validación de dibujos. No se ejecutaron aquí.
+4. Sube los cambios a GitHub y espera Ready en Vercel Production. Recarga todas las
+   cuentas participantes: deben usar la misma versión para ver dibujos provisionales.
+5. Comprueba los 15 iconos, sus tooltips, cierre independiente del panel y chat sin
+   scrollbar. El carril debe seguir siendo desplazable.
+6. Como GM establece 70 px por casilla y coloca una ficha: debe ocupar una casilla.
+   Cambia su tamaño a 2, después vuelve a 1. Comprueba también zoom y medición en metros.
+7. Abre GM y dos jugadores en perfiles separados. Comprueba listas propias, subgrupos,
+   orden alfabético y selección sincronizada entre mapa y panel. Modifica HP desde el
+   inspector; cambiar otra ficha no debe borrar un formulario de HP sin cambios externos.
+8. Añade un enemigo oculto: el jugador no debe recibir ese token. Hazlo visible desde
+   su inspector y comprueba el estado de salud, sin números. Repite con un NPC privado
+   confirmado como visible al colocarlo, revisando el aviso del formulario.
+9. Prueba cada rango con HP máximos 100; verifica que solo GM/controlador reciben los
+   valores exactos en Network. Tu ficha debe mostrar `actuales / máximos`; las ajenas,
+   una etiqueta. No deben aparecer barras ni porcentajes numéricos de salud ajena.
+10. Dibuja y coloca formas con dos cuentas a la vez. Cada una debe ver el trazo ajeno
+    antes de soltar, sin nuevas cargas del documento o imágenes ni POST por cada punto.
+    Al terminar, recarga y comprueba el trazo completo. Repite con cuatro participantes.
+11. Prueba Escape durante un dibujo, pérdida/reconexión de red, Reintentar guardado,
+    pausa, cambio a Narrativa y revocación de permisos. Las vistas previas provisionales
+    deben desaparecer y las operaciones no autorizadas rechazarse.
+
+La revisión realizada por el asistente fue estática: fuentes, permisos, datos enviados,
+llamadores y contenido de la entrega. No se ejecutó el proyecto ni se validó el aspecto
+en navegador. La confirmación de esas pruebas queda a cargo del usuario.

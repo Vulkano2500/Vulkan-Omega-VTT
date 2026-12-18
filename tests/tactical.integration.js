@@ -52,6 +52,16 @@ test('escenas, control, versiones, PG canónicos, solicitudes y cargas por fragm
   await denied(player,`${base}/tactical/tokens`,{sceneId:first,targetId:ally,kind:'npc',x:300,y:300,size:1,visible:true});
   const pendingAlly=await ok(gm,`${base}/narrative/npcs/${ally}`);await ok(gm,`${base}/companions/${ally}/resolve`,{version:pendingAlly.version,approve:true});
   await ok(player,`${base}/tactical/tokens`,{sceneId:first,targetId:ally,kind:'npc',x:300,y:300,size:1,visible:true});
+  // La visibilidad inicial se confirma al colocar; la salud ajena nunca incluye números.
+  const enemy=(await ok(gm,`${base}/narrative/npcs`,{name:'Enemigo de salud',description:'Prueba de privacidad',classification:'enemy',imageId:null,visible:false,sheet:{hp_max:75,hp_current:34}})).id;
+  const enemyBody={sceneId:first,targetId:enemy,kind:'npc',x:250,y:250,size:1,visible:false};const enemyToken=(await ok(gm,`${base}/tactical/tokens`,enemyBody)).id;
+  let playerBoard=await ok(player,`${base}/tactical`);assert.equal(playerBoard.targets.some(t=>t.id===enemy),false);
+  let gmBoard=await ok(gm,`${base}/tactical`),et=gmBoard.tokens.find(t=>t.id===enemyToken);await ok(gm,`${base}/tactical/tokens`,{...enemyBody,id:et.id,version:et.version,visible:true});
+  playerBoard=await ok(player,`${base}/tactical`);const publicHealth=playerBoard.targets.find(t=>t.id===enemy);assert.equal(publicHealth.healthState,'Debilitado');for(const key of ['hp','maxHp','tempHp'])assert.equal(key in publicHealth,false);
+  gmBoard=await ok(gm,`${base}/tactical`);const exact=gmBoard.targets.find(t=>t.id===enemy);assert.equal(exact.hp,34);assert.equal(exact.maxHp,75);assert.equal(playerBoard.targets.find(t=>t.id===pc).hp,9);
+  await denied(player,`${base}/tactical/hp`,{kind:'npc',targetId:enemy,version:exact.version,current:1,temp:0});
+  await ok(gm,`${base}/tactical/hp`,{kind:'npc',targetId:enemy,version:exact.version,current:10,temp:0});assert.equal((await ok(player,`${base}/tactical`)).targets.find(t=>t.id===enemy).healthState,'Moribundo');
+  gmBoard=await ok(gm,`${base}/tactical`);await ok(gm,`${base}/tactical/scenes`,{...config,id:first,version:gmBoard.scene.version,gridSize:70});gmBoard=await ok(gm,`${base}/tactical`);assert.equal(gmBoard.scene.grid_size,70);assert.equal(Number(gmBoard.tokens.find(t=>t.id===token).size),1);
   const session=(await ok(gm,`${base}/encounter`)).current;await ok(gm,`${base}/encounter/pause`,{encounterId:session.id,version:session.version});await denied(player,`${base}/tactical/marks`,{sceneId:first,data:mark},409);
   let afterPause=await ok(gm,`${base}/narrative`);await ok(gm,`${base}/narrative/mode`,{version:afterPause.state.version,mode:'narrative'});assert.equal((await ok(player,`${base}/narrative`)).state.mode,'narrative');
   const paused=(await ok(gm,`${base}/encounter`)).current;await ok(gm,`${base}/encounter/end`,{encounterId:paused.id,version:paused.version});encounter=null;

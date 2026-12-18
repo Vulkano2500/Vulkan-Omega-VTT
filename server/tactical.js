@@ -1,6 +1,7 @@
 const R=require('./game-rules'),E=require('./encounters'),T=require('./tactical-rules');
 const {HttpError}=require('./security');const {storage}=require('./media-storage');const {readyImage}=require('./campaign-images');
 const realtime=require('./tactical-realtime');
+const {healthInfo}=require('./token-health');
 const missing=()=>new HttpError(404,'Escena o elemento no disponible.');
 async function geometry(db,campaignId,imageId){
  await readyImage(db,campaignId,imageId);const row=(await db.query('SELECT * FROM vulkan_game.campaign_images WHERE id=$1',[imageId])).rows[0];
@@ -37,7 +38,7 @@ async function targets(db,c,actor){
   return {id:row.id,kind:row.kind,classification:row.classification,version:row.version,name:row.kind==='character'?(known?row.sheet.char_name:`Personaje de ${row.username}`):row.name,
    portrait:known?(row.kind==='character'?(row.portrait?{scope:'personal',id:row.portrait}:null):row.image_id?{scope:'campaign',id:row.image_id}:row.personal_portrait_id?{scope:'personal',id:row.personal_portrait_id}:null):null,
    controllerId:row.kind==='character'?row.owner_id:row.controller_id,canControl:control,isOwner:row.kind==='character'?row.owner_id===actor.id:row.controller_id===actor.id,visible:row.kind==='character'||row.visible,
-   ...(control?{classLevel:row.sheet.class_level||'',hp:row.sheet.hp_current??null,maxHp:row.sheet.hp_max??null,tempHp:row.sheet.hp_temp??0}: {})};
+   ...healthInfo(row.sheet,control),...(control?{classLevel:row.sheet.class_level||''}: {})};
  });
 }
 async function compatibleBoard(db,c,body){
@@ -106,7 +107,7 @@ function install({route,campaign}){
   const c=await campaign(db,actor,req.params.id,false,true);R.exact(req.body,['sceneId','id','version','targetId','kind','x','y','size','visible']);const b=req.body,s=await scene(db,c,actor,b.sceneId);await editable(db,c,actor,s);const gm=c.gm_id===actor.id;
   let old=null;if(b.id){old=(await db.query('SELECT * FROM vulkan_game.tactical_tokens WHERE id=$1 AND scene_id=$2',[R.id(b.id),s.id])).rows[0];if(!old)throw missing();R.checkVersion(old,b.version);if(old.character_id&&b.kind!=='character'||old.npc_id&&b.kind!=='npc'||(old.character_id||old.npc_id)!==b.targetId)throw missing();}
   const target=(await targets(db,c,actor)).find(t=>t.kind===b.kind&&t.id===b.targetId);if(!target||!target.canControl)throw missing();
-  if(!gm&&(b.visible!==true||old?.visible===false))throw missing();if(b.visible&&!target.visible)throw new HttpError(409,'Haz visible el NPC en su ficha antes de revelar su token.');
+  if(!gm&&(b.visible!==true||old?.visible===false))throw missing();if(b.visible&&!target.visible){if(!gm||b.kind!=='npc')throw missing();await db.query('UPDATE vulkan_game.campaign_npcs SET visible=true,version=version+1 WHERE id=$1 AND campaign_id=$2',[target.id,c.id]);}
   const xy=T.point({x:b.x,y:b.y},s.width,s.height);T.number(b.size,.25,8,'Tamaño');if(typeof b.visible!=='boolean')throw new HttpError(400,'Visibilidad no válida.');
   if(!gm&&old&&Number(old.size)!==b.size)throw missing();
   const snapped=s.snap?(await import('../shared/tactical-geometry.mjs')).snapPoint(xy,s.grid_size,s.grid_type):xy;snapped.x=Math.max(0,Math.min(s.width,snapped.x));snapped.y=Math.max(0,Math.min(s.height,snapped.y));let id;

@@ -20,7 +20,7 @@ export function tacticalRealtime({api,campaignId,onMove,onSaved,onReset,onStatus
     ws.onopen=()=>{if(socket!==ws)return;for(const name of value.topics){const topic=`realtime:${name}`,id=send(topic,'phx_join',{config:{private:true,broadcast:{ack:false,self:false},presence:{enabled:false}},access_token:value.token});joined.set(topic,id);}
      heartbeat=setInterval(()=>{if(heartbeatRef){broken(ws);return;}heartbeatRef=send('phoenix','heartbeat',{});},20000);
     };
-    ws.onmessage=event=>{if(socket!==ws||typeof event.data!=='string'||event.data.length>4096)return;let m;try{m=JSON.parse(event.data);}catch{return;}if(!m||typeof m!=='object'||Array.isArray(m))return;
+    ws.onmessage=event=>{if(socket!==ws||typeof event.data!=='string'||event.data.length>12000)return;let m;try{m=JSON.parse(event.data);}catch{return;}if(!m||typeof m!=='object'||Array.isArray(m))return;
      if(m.event==='phx_reply'&&m.topic==='phoenix'&&m.ref===heartbeatRef){heartbeatRef=null;return;}
      if(m.event==='phx_error'||m.event==='phx_close'){broken(ws);return;}
      if(!joined.has(m.topic)||m.join_ref&&m.join_ref!==joined.get(m.topic))return;

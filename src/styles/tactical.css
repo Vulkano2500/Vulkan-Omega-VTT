@@ -115,3 +115,24 @@
 .session-shell .tactical-token:is(:hover,:active,:focus-visible) { transform: none; }
 .session-shell .tactical-viewport[data-tool=pan] .tactical-token { cursor: grab; }
 .session-shell .tactical-viewport[data-tool=pan] .tactical-token:active { cursor: grabbing; }
+
+.session-shell .immersive-room .room-rail .room-tool svg { width:22px; height:22px; display:block; pointer-events:none; flex-shrink:0; }
+.session-shell .immersive-room .narrative-chat-log { scrollbar-width:none; scrollbar-gutter:auto; padding-right:0; }
+.session-shell .immersive-room .narrative-chat-log::-webkit-scrollbar { display:none; width:0; height:0; }
+.session-shell .board-target-group { display:grid; gap:8px; margin-block:18px; }
+.session-shell .board-target-group h5 { margin:0 0 4px; color:#e6b479; font-size:.8rem; }
+.session-shell .board-target-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:center; padding:8px; border:1px solid #ad794140; border-radius:12px; }
+.session-shell .board-target-row.is-selected { border-color:#ffb77c; background:#803b243b; box-shadow:inset 3px 0 #ffb77c; }
+.session-shell .board-target-row.is-selected strong { color:#ffca9a; }
+.session-shell .board-target-name { min-width:0; overflow-wrap:anywhere; }
+.session-shell .board-token-preview { display:grid; gap:12px; padding:14px; border:1px solid #d49b6355; border-radius:12px; margin-block:14px; }
+.session-shell .board-control-section > form,.session-shell .board-control-section > details { margin-block:14px; }
+.session-shell .board-control-section form { display:grid; gap:12px; }
+.session-shell .board-control-section form label { margin:0; }
+.session-shell .tactical-tooltip { position:absolute; z-index:2; pointer-events:none; translate:-50% calc(-100% - 12px); border:1px solid #d7a26988; border-radius:9px; padding:7px 10px; background:#191311f5; color:#fff2dc; font:600 13px system-ui; white-space:pre-line; text-align:center; min-width:90px; max-width:230px; }
+
+.session-shell .board-targets { max-height:min(34dvh,320px); overflow-y:auto; overscroll-behavior:contain; padding:2px; }
+.session-shell .board-targets > h4 { margin:14px 0 8px; font-size:.78rem; color:#f3c59c; }
+
+.session-shell .immersive-room .narrative-composer textarea { scrollbar-width:none; }
+.session-shell .immersive-room .narrative-composer textarea::-webkit-scrollbar { display:none; width:0; height:0; }
