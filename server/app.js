@@ -5,7 +5,7 @@ const { Passport } = require('passport');
 const LocalStrategy = require('passport-local').Strategy;
 const path = require('node:path');
 const { pool } = require('./db');
-const { IDLE_MS, WARNING_MS, HttpError, username, usernameKey, token, digest, equal, verifyPassword, publicUser } = require('./security');
+const { IDLE_MS, WARNING_MS, HttpError, username, usernameKey, token, tokenDigest, digest, equal, verifyPassword, publicUser } = require('./security');
 const { limit, consumeLink, createLink, cancelLink } = require('./accounts');
 
 const app = express();
@@ -110,7 +110,7 @@ function requireAdmin(req, res, next) {
 async function authLimit(req, res, next) {
   await limit(`auth-ip:${req.ip}`, 40, 900, secret);
   await limit('auth-global', 8, 10, secret);
-  if (typeof req.body?.username === 'string') await limit(`auth-user:${usernameKey(req.body.username)}`, 10, 900, secret);
+  if (req.path !== '/api/auth/recover' && typeof req.body?.username === 'string') await limit(`auth-user:${usernameKey(req.body.username)}`, 10, 900, secret);
   next();
 }
 
@@ -147,6 +147,21 @@ app.post('/api/auth/login', authLimit, (req, res, next) => {
       }
     });
   })(req, res, next);
+});
+
+app.post('/api/auth/username-availability',async(req,res)=>{
+  require('./game-rules').exact(req.body,['username','token']);
+  await limit(`username-availability-ip:${req.ip}`,60,60,secret);
+  await limit(`username-availability-session:${digest(req.sessionID)}`,40,60,secret);
+  let exceptId=null;
+  if(req.body.token!==undefined){
+    const link=await pool.query("SELECT 1 FROM vulkan_auth.links WHERE token_hash=$1 AND kind='register' AND used_at IS NULL AND revoked_at IS NULL AND expires_at>clock_timestamp()",[tokenDigest(req.body.token)]);
+    if(!link.rowCount)throw new HttpError(400,'El enlace de registro no está disponible. Pide uno nuevo.');
+  }else{
+    if(!await access(req))throw new HttpError(401,'Entra en tu cuenta o utiliza un enlace de registro válido.');
+    exceptId=req.user.id;
+  }
+  res.json(await require('./account-availability').usernameAvailability(pool,req.body.username,exceptId));
 });
 
 app.post('/api/auth/register', authLimit, async (req, res) => {

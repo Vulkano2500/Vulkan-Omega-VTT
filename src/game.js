@@ -302,9 +302,7 @@ export function createWorkspace({ api, expired }) {
       else {
         heading('Configuración de cuenta', 'Tu identidad y las opciones de acceso de tu grupo.');
         profileView=profileEditor(content,{api,onError:fail,onDraft:value=>{dirty=value;},onSaved:value=>{Object.assign(user,value);},onSignOut:()=>{dirty=false;expired(Object.assign(new Error('Contraseña actualizada. Vuelve a entrar con la nueva contraseña.'),{status:401}));}});
-        const recovery=card(content,'¿No puedes entrar?');paragraph(recovery,'Solo si olvidaste tu contraseña, solicita al administrador un enlace privado de recuperación.');
         if(user.role==='admin')await adminEncounters(content,{api,mutate,reload:load,onError:fail,isCurrent:()=>current===generation});
-        if (user?.role === 'admin') paragraph(recovery, 'La gestión de invitaciones y recuperación de cuentas aparece debajo. Tu rol técnico no concede acceso a campañas ajenas.', 'note');
       }
       if (current === generation) {
         revealContent(content);tell('Actualizado.');if(view.type!=='narrative')dirty=false;

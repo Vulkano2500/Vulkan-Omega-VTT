@@ -1,3 +1,4 @@
+import {usernameAvailability,passwordMatch} from './account-validation.js';
 import {enhanceCheckboxes} from './checkboxes.js';
 import './styles/variables.css';
 import './styles/access.css';
@@ -23,7 +24,7 @@ let mode = fragment.has('register') ? 'register' : fragment.has('recover') ? 're
 let linkToken = fragment.get(mode);
 // El secreto no llega al servidor en la URL ni permanece en el historial visible.
 if (fragment.has('register') || fragment.has('recover')) history.replaceState(null, '', location.pathname);
-let csrf;
+let csrf;let accessSubmitting=false;
 let user;
 let deadline = 0;
 let epoch = 0;
@@ -40,6 +41,7 @@ const workspace = createWorkspace({ api, expired: refreshAfterExpiry });
 async function api(path, body, operationId, options = {}) {
   const finish=foregroundRequest(path,body,options)?beginLoading(options.label || (body===undefined?'Cargando contenido…':'Procesando…')):()=>{};
   try {
+    if(body instanceof Blob&&options.onUploadProgress)return await uploadWithProgress(path,body,operationId,options);
     const response = await fetch(`/api${path}`, {
       method: body === undefined ? 'GET' : 'POST',
       credentials: 'same-origin',
@@ -57,6 +59,15 @@ async function api(path, body, operationId, options = {}) {
     }
     return result;
   } finally { finish(); }
+}
+function uploadWithProgress(path,body,operationId,options){
+  return new Promise((resolve,reject)=>{
+    const xhr=new XMLHttpRequest();xhr.open('POST',`/api${path}`);xhr.withCredentials=true;xhr.responseType='json';xhr.timeout=options.timeout??25000;
+    xhr.setRequestHeader('Content-Type',body.type);xhr.setRequestHeader('X-CSRF-Token',csrf||'');if(operationId)xhr.setRequestHeader('X-Operation-Id',operationId);
+    xhr.upload.addEventListener('progress',event=>options.onUploadProgress({loaded:event.loaded,total:event.lengthComputable?event.total:null}));
+    xhr.addEventListener('load',()=>{if(xhr.status>=200&&xhr.status<300)resolve(xhr.response||{});else reject(Object.assign(new Error(xhr.response?.error||'No se pudo subir la imagen.'),{status:xhr.status}));});
+    xhr.addEventListener('error',()=>reject(new Error('No se pudo conectar para subir la imagen.')));xhr.addEventListener('timeout',()=>reject(new Error('La subida no se confirmó a tiempo. Puedes reintentar el mismo recorte.')));xhr.addEventListener('abort',()=>reject(new Error('Subida cancelada.')));xhr.send(body);
+  });
 }
 function message(target, error) {
   $(target).textContent = error instanceof Error && error.name !== 'TimeoutError' && error.name !== 'TypeError'
@@ -77,6 +88,7 @@ function configureForm() {
   $('back-login').hidden = login;
   $('help-access').hidden = !login;
   $('submit-access').textContent = login ? 'Entrar en Vulkan' : registering ? 'Crear cuenta' : 'Guardar nueva contraseña';
+  registrationNames.refresh();registrationPasswords.refresh();updateAccessGate();
 }
 function closeWarning() { if ($('idle-dialog').open) $('idle-dialog').close(); }
 function clearPrivateUI() {
@@ -86,8 +98,6 @@ function clearPrivateUI() {
   $('links-list').replaceChildren();
   $('recover-user').replaceChildren();
   $('welcome-user').textContent = '';
-  $('header-user-name').textContent = '';
-  $('role-label').textContent = '';
 }
 function guest(text = '') {
   epoch++;
@@ -103,6 +113,12 @@ function guest(text = '') {
   $('access-message').textContent = text;
   configureForm();
 }
+function paintAccount(account){
+  $('welcome-user').textContent=account.username;
+  const toggle=$('user-menu-toggle'),icon=toggle.querySelector('svg');let avatar=toggle.querySelector('.header-avatar');
+  if(account.portrait){if(!avatar){avatar=document.createElement('img');avatar.className='header-avatar';avatar.alt='';toggle.prepend(avatar);}const src=`/api/game/portraits/${account.portrait}`;if(avatar.getAttribute('src')!==src)avatar.src=src;}else avatar?.remove();
+  if(icon)icon.style.display=account.portrait?'none':'';
+}
 function applySession(data) {
   csrf = data.csrf;
   user = data.user;
@@ -112,10 +128,7 @@ function applySession(data) {
   if (mode !== 'login') return;
   $('access-view').hidden = true;
   $('account-view').hidden = false;
-  $('welcome-user').textContent = user.username;
-  $('header-user-name').textContent = user.username;
-  const toggle=$('user-menu-toggle'),icon=toggle.querySelector('svg');let avatar=toggle.querySelector('.header-avatar');if(user.portrait){if(!avatar){avatar=document.createElement('img');avatar.className='header-avatar';avatar.alt='';toggle.prepend(avatar);}const src=`/api/game/portraits/${user.portrait}`;if(avatar.getAttribute('src')!==src)avatar.src=src;}else avatar?.remove();if(icon)icon.style.display=user.portrait?'none':'';
-  $('role-label').textContent = user.role === 'admin' ? 'Administrador' : 'Jugador';
+  paintAccount(user);
   workspace.connect(user);
 }
 async function syncSession() {
@@ -131,14 +144,15 @@ async function syncSession() {
       guest('Tu sesión terminó. Vuelve a entrar.');
       data = await api('/auth/session');
       csrf = data.csrf;
-      $('submit-access').disabled = false;
+      updateAccessGate();
       return;
     }
     if (currentEpoch !== epoch) return;
     const previousId = user?.id;
     applySession(data);
-    $('submit-access').disabled = false;
+    updateAccessGate();
     $('retry').hidden = true;
+    if(mode==='register'&&registrationNames.state().status==='idle')registrationNames.refresh();
     if (user?.role === 'admin' && previousId !== user.id && mode === 'login') await loadAdmin();
   } catch (error) {
     message(user ? 'account-message' : 'access-message', error);
@@ -157,43 +171,17 @@ async function refreshAfterExpiry(error) {
 }
 
 $('access-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  if (mode !== 'login' && $('password').value !== $('confirmation').value) {
-    $('access-message').textContent = 'Las contraseñas no coinciden.';
-    $('confirmation').focus();
-    return;
-  }
-  const button = $('submit-access');
-  button.disabled = true;
-  button.textContent = 'Guardando…';
-  $('access-message').textContent = '';
-  try {
-    const result = await api(`/auth/${mode}`, {
-      username: $('username').value,
-      password: $('password').value,
-      ...(mode !== 'login' ? { token: linkToken } : {}),
-    });
-    $('password').value = '';
-    $('confirmation').value = '';
-    if (mode === 'login') {
-      epoch++;
-      applySession(result);
-      channel?.postMessage('changed');
-      if (user.role === 'admin') await loadAdmin();
-      $('account-title').setAttribute('tabindex', '-1');
-      $('account-title').focus();
-    } else {
-      mode = 'login'; linkToken = null;
-      guest(result.message);
-      // Puede haber invalidado la sesión de esta misma cuenta al recuperarla.
-      await syncSession();
-      $('access-message').textContent = result.message;
-      channel?.postMessage('changed');
-    }
-  } catch (error) {
-    message('access-message', error);
-    if (error.status === 403) $('retry').hidden = false;
-  } finally { button.disabled = false; configureForm(); }
+  event.preventDefault();if(accessSubmitting)return;
+  if(mode!=='login'&&!registrationPasswords.refresh().valid){$('access-message').textContent='Revisa la contraseña y su confirmación.';$('confirmation').focus();return;}
+  accessSubmitting=true;updateAccessGate();const button=$('submit-access');$('access-message').textContent='';
+  try{
+    if(mode==='register'){const check=await registrationNames.checkNow();if(!check.available){$('access-message').textContent=check.message||'Comprueba la disponibilidad del nombre.';return;}}
+    button.textContent='Guardando…';const result=await api(`/auth/${mode}`,{username:$('username').value,password:$('password').value,...(mode!=='login'?{token:linkToken}:{})});
+    $('password').value='';$('confirmation').value='';
+    if(mode==='login'){epoch++;applySession(result);channel?.postMessage('changed');if(user.role==='admin')await loadAdmin();$('account-title').setAttribute('tabindex','-1');$('account-title').focus();}
+    else{mode='login';linkToken=null;guest(result.message);await syncSession();$('access-message').textContent=result.message;channel?.postMessage('changed');}
+  }catch(error){message('access-message',error);if(error.status===403)$('retry').hidden=false;}
+  finally{accessSubmitting=false;configureForm();}
 });
 $('show-password').addEventListener('change', event => {
   $('password').type = $('confirmation').type = event.target.checked ? 'text' : 'password';
@@ -345,7 +333,11 @@ $('copy-link').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText($('link-output').value); $('account-message').textContent = 'Enlace copiado. Envíalo en privado.'; }
   catch { $('link-output').focus(); $('link-output').select(); $('account-message').textContent = 'Copia el enlace seleccionado con el teclado.'; }
 });
+const registrationName=document.createElement('p');registrationName.className='validation-feedback';$('username-field').append(registrationName);
+const registrationNames=usernameAvailability($('username'),registrationName,{api,token:()=>mode==='register'?linkToken:null,isActive:()=>mode==='register'&&Boolean(csrf),onChange:()=>updateAccessGate()});
+const registrationPasswords=passwordMatch($('confirmation-field'),$('password'),$('confirmation'),{isActive:()=>mode!=='login',onChange:()=>updateAccessGate()});
+function updateAccessGate(){const name=registrationNames.state();$('submit-access').disabled=!csrf||accessSubmitting||(mode!=='login'&&!registrationPasswords.valid())||(mode==='register'&&(!name.available||name.normalized!==$('username').value.normalize('NFKC').trim()));}
 configureForm();
 void syncSession();
 
-document.addEventListener('vulkan-profile-changed',()=>void syncSession());
+document.addEventListener('vulkan-profile-changed',event=>{if(event.detail?.id===user?.id){Object.assign(user,event.detail);paintAccount(user);workspace.connect(user);}void syncSession();});

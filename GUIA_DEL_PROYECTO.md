@@ -2,9 +2,9 @@
 
 ## Estado de la entrega
 
-**18 de diciembre de 2026 · 0.5.7 validada por el usuario para los cambios entregados.
-Entrega 0.6.0 · Etapa 6: importación, exportación, copias manuales y perfiles.
-Pendiente de SQL 013, compilación, pruebas y validación del usuario.**
+**18 de diciembre de 2026 · 0.6.0 y SQL 013 corregido aplicados por el usuario.
+Entrega 0.6.1 · Perfil horizontal, menú de avatar y validaciones de cuenta.
+Pendiente de compilación, pruebas y validación del usuario. Etapa 6 en pruebas.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -24,12 +24,12 @@ Las instrucciones son para que tú las ejecutes. Las etapas anteriores conservan
 
 Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas anteriores.
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 5; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
-La versión 0.6.0 identifica el código; no reemplaza la versión documental 2.3.
+La versión 0.6.1 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.6.0 · Etapa 6 y perfiles», al final.
-Se aplica sobre 0.5.7 y requiere SQL 013 después de 012.
-Cliente y servidor se actualizan juntos. La aplicación conserva las variables de
-Vercel actuales; las credenciales de copia y restauración son solo para tu equipo.**
+**Para aplicar esta entrega lee «0.6.1 · Perfil y registro», al final.
+Se aplica sobre 0.6.0 con SQL 013 corregido ya instalado. No requiere SQL nuevo,
+variables de entorno, cambios de buckets ni dependencias nuevas.
+Actualiza cliente y servidor juntos en Vercel.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -4542,3 +4542,174 @@ No hay hash de commit creado por el asistente.
 
 Corrección revisada estáticamente frente a SQL 001 y 013; no se ejecutó SQL,
 compilación ni prueba en tus servicios. La aplicación y comprobación quedan a tu cargo.
+
+
+## 0.6.1 · Perfil y registro
+
+### Estado de la corrección
+
+El usuario confirmó que aplicó 0.6.0 y el SQL 013 corregido. Reportó una interfaz
+redundante y que guardar el nombre no producía cambios ni mensaje visible. No se
+registra esa versión como plenamente validada.
+
+En el código se encontró una cuadrícula de cuenta de dos columnas que contenía
+otra cuadrícula para las dos tarjetas de perfil: esto reducía el ancho de los
+formularios y dejaba una tarjeta de recuperación ocupando la otra mitad. Se
+sustituye esa composición por una tarjeta horizontal de ancho completo. El flujo
+anterior también podía salir sin feedback si el recortador estaba ocupado; ahora
+los estados bloqueados se reflejan en los controles y las respuestas del guardado
+se muestran en el panel activo. Sin una respuesta de Network del fallo anterior,
+no se afirma haber confirmado su causa en producción.
+
+### Menú de usuario
+
+- El disparador del header muestra solo la imagen de perfil en un círculo. Cuando
+  no hay imagen, muestra un icono de usuario como alternativa.
+- Al pulsarlo se abre un menú con solo dos acciones: el nombre de usuario, que
+  abre Configuración de cuenta, y Cerrar sesión con texto rojo.
+- Se retiran el nombre y la flecha del disparador, la opción redundante
+  Configuración de cuenta y los dos accesos de búsqueda del desplegable.
+  Campañas, Personajes y Buscar permanecen en el header.
+- El menú conserva teclado, cierre con Escape y retorno de foco existentes.
+
+### Perfil horizontal y avatar
+
+- Una sola tarjeta ocupa el ancho disponible. Imagen arriba a la izquierda;
+  nombre, edición y acción de contraseña a la derecha. En escritorio la imagen
+  ocupa aproximadamente el 60 % de la altura mínima de la tarjeta. En móvil se
+  apilan las secciones sin desbordar.
+- Desaparece la tarjeta «¿No puedes entrar?» de la cuenta conectada. Los enlaces
+  de recuperación y el texto del acceso para quienes no pueden entrar permanecen.
+- En el perfil no aparece la biblioteca ni la gestión de retratos de personajes
+  o NPC. Se reutiliza el almacenamiento privado y las cuotas actuales como detalle
+  interno: no hace falta crear ni configurar otro bucket.
+- El área de imagen no contiene un botón Subir. Dice «Arrastre su imagen aquí o
+  Haga clic para subirla» y abre el selector al pulsarla. También admite teclado.
+- El editor de recorte mantiene zoom y posición. Se guarda un WebP cuadrado de
+  256 × 256, verificado y optimizado por el servidor.
+- Tras guardar, la imagen ocupa el área. Al pasar el ratón se oscurece y vuelven
+  a aparecer el texto y el icono de subida. Puede sustituirse pulsándola otra vez.
+- Se muestra el progreso de transferencia real de los bytes y después un estado
+  de procesamiento mientras se confirma el servidor. El mensaje verde aparece
+  cuando la imagen está subida **y vinculada al perfil**, no solo al llegar a 100 %.
+  Un fallo muestra texto rojo y permite reintentar el mismo recorte.
+- La imagen se vincula automáticamente desde el recortador; no depende de guardar
+  también el nombre. El menú y el chat usan el avatar ya confirmado.
+
+La subida con progreso utiliza la API nativa XMLHttpRequest únicamente para ese
+caso; conserva cookies de sesión, origen, CSRF, identificador de operación y timeout.
+No se añaden bibliotecas. Referencia: [progreso de subida en MDN](https://developer.mozilla.org/en-US/docs/Web/API/XMLHttpRequest/upload).
+
+### Nombre de usuario
+
+1. El nombre se muestra inicialmente como texto, junto a un lápiz con tooltip.
+2. Pulsar el lápiz abre el campo editable dentro de la tarjeta.
+3. Un indicador comprueba la disponibilidad: verde si está libre y rojo si está
+   ocupado o no es válido. Se descartan respuestas antiguas al seguir escribiendo.
+   La consulta no distingue mayúsculas y permite conservar el nombre propio.
+4. Guardar cambios solo aparece para un nombre distinto, válido y disponible.
+   Perder el foco sin cambiar el texto no reinicia la comprobación ni esconde el
+   botón que estás intentando pulsar.
+5. Guardar abre un modal sobre fondo oscuro que pide la contraseña actual.
+6. La petición cambia solo el nombre. Se lee el perfil después y se comprueba el
+   nombre persistido antes de mostrar éxito y cerrar la edición. El avatar no se
+   envía como parte de ese cambio y no se sobrescribe por accidente.
+7. Los errores aparecen en el propio modal. Un guardado incierto conserva la misma
+   operación para Reintentar. Un conflicto pide revisar el perfil; no sobrescribe
+   versiones concurrentes. El nombre se mantiene vinculado al mismo UUID.
+
+Se conservan los endpoints anteriores por compatibilidad, y se añaden dos
+operaciones independientes para cambiar nombre y avatar. Utilizan el mismo
+control de versión, autenticación e idempotencia de Vulkan; no cambian el esquema.
+
+### Contraseña e indicadores durante el registro
+
+- Cambiar contraseña es un botón de la tarjeta. Abre un modal con contraseña
+  actual, nueva contraseña y repetición, sobre fondo oscuro.
+- La barra bajo los campos nuevos indica coincidencia; no es un medidor de fuerza.
+  El texto es verde cuando coinciden y cumplen 12–128 caracteres, rojo si no.
+  Se respetan espacios y Unicode. El servidor conserva su validación y scrypt.
+- Confirmar permanece deshabilitado mientras no sean válidas. Un cambio correcto
+  cierra las sesiones, cancela enlaces pendientes y solicita volver a entrar.
+  Un resultado incierto no dispara automáticamente otro cambio de contraseña.
+- El alta inicial tiene el mismo indicador de disponibilidad y la misma barra de
+  coincidencia. La comprobación del nombre requiere un enlace de registro válido
+  o una sesión activa; no permite consultar nombres sin autorización.
+- Comprobar disponibilidad no consume la invitación y está limitado por sesión/IP.
+  El índice único sigue siendo la autoridad al confirmar: la disponibilidad no
+  reserva el nombre ni evita que otra cuenta lo registre mientras tanto.
+- También se evita validar el usuario oculto y vacío al recuperar acceso: ese
+  flujo solo necesita su enlace válido y la contraseña nueva.
+
+### Aplicación
+
+1. Parte de 0.6.0 con SQL 013 **corregido y aplicado**, como ya confirmaste.
+2. Superpón los archivos de este ZIP respetando sus rutas. No retires archivos
+   existentes ni repitas SQL 001–013.
+3. No hay SQL nuevo, variables nuevas, buckets nuevos ni dependencias npm nuevas.
+   Se actualizan HTML, cliente, servidor, estilos, validación, pruebas y guía.
+4. Ejecuta tus comprobaciones locales. `npm run build` y `npm test` son los pasos
+   habituales; las pruebas añadidas cubren validación, Unicode, respuestas de
+   disponibilidad fuera de orden y el cambio de foco al intentar guardar.
+5. Solo en servidor local y base/Storage descartables con 001–013 y `.env.test`:
+   `npm run test:account` comprueba autorización de disponibilidad y que no consume
+   el enlace; `npm run test:profile-import` comprueba nombre persistido, idempotencia,
+   avatar independiente y continuidad de la importación. No las ejecutes en producción.
+6. Revisa y crea tu commit, por ejemplo:
+   `fix: reorganizar perfil y validar nombres y contraseñas (0.6.1)`.
+   Su hash lo generarás tú; no hay commit creado por el asistente.
+7. Sube a la rama de producción conectada a Vercel. Espera Ready en el despliegue
+   correspondiente a ese commit y recarga la aplicación. Si el despliegue no se
+   inicia solo, usa Redeploy. Cliente y servidor deben actualizarse juntos para
+   disponer de las rutas nuevas.
+
+### Pruebas visuales y funcionales a tu cargo
+
+- Con y sin avatar: header solo con imagen/icono; menú de dos acciones, nombre
+  enlazado y salida roja. Comprueba escritorio, móvil, teclado y Escape.
+- Perfil de ancho completo: sin tarjeta de recuperación ni biblioteca de retratos;
+  ningún botón toca bordes ni se enciman campos.
+- Nombre libre/ocupado, diferencias de mayúsculas, signos y tildes. Pulsa Guardar
+  después de esperar el indicador: debe abrir el modal a la primera. Prueba contraseña
+  actual incorrecta y correcta; comprueba nombre al recargar y volver a entrar.
+  Conserva campañas, personajes, NPC controlados y color de chat.
+- Sube, recorta y sustituye la imagen. Comprueba progreso, éxito verde, actualización
+  del header/chat y fallo rojo. Para observar el progreso puedes limitar la red
+  desde DevTools; la imagen optimizada es pequeña y puede transferirse enseguida.
+- En un registro de prueba, prueba un nombre ocupado y otro libre, confirmación
+  diferente, contraseña corta y válida. La invitación no se consume al comprobar.
+- Cambia contraseña en una cuenta de prueba: las demás sesiones deben cerrarse,
+  la nueva contraseña debe entrar y la anterior dejar de servir.
+
+**Verificación del asistente:** lectura y revisión estática de fuentes y preparación
+de ZIP. No ejecutó Vulkan, compilaciones, pruebas, SQL, subidas reales, commits ni
+operaciones de despliegue. El guardado en producción y el resultado visual quedan
+pendientes de tu validación.
+
+
+Comprobaciones estáticas de esta entrega: imports relativos presentes, IDs de
+acceso presentes y únicos en HTML, metadatos 0.6.1 coincidentes, dependencias npm
+sin cambios y diferencias sin errores de espacios. No sustituyen compilación ni
+pruebas en navegador o servidor.
+
+Archivos incluidos en el ZIP incremental:
+
+- `GUIA_DEL_PROYECTO.md`
+- `index.html`
+- `package-lock.json`
+- `package.json`
+- `server/account-availability.js`
+- `server/app.js`
+- `server/profile.js`
+- `shared/account-validation.mjs`
+- `src/access.js`
+- `src/account-validation.js`
+- `src/chat-icons.js`
+- `src/game.js`
+- `src/portrait-picker.js`
+- `src/profile.js`
+- `src/styles/portability.css`
+- `tests/account-availability.integration.js`
+- `tests/account-validation-ui.test.js`
+- `tests/account-validation.test.js`
+- `tests/profile-import.integration.js`
