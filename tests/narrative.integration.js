@@ -167,7 +167,7 @@ test('narración, imágenes privadas, chat, audiencias, dados y continuidad',asy
   await denied(gm,`/campaigns/${otherCampaign}/narrative/npcs/${deep}`);
   await denied(player,`/campaign-images/${campaignId}/${a}/category`,{category:'map'});
   await ok(gm,`/campaign-images/${campaignId}/${a}/category`,{category:'portrait'});
-  const categorized=(await ok(gm,`/campaign-images/${campaignId}`)).items.find(row=>row.id===a);assert.ok(categorized.categories.includes('portrait'));
+  const categorized=(await ok(gm,`/campaign-images/${campaignId}`)).items.find(row=>row.id===a);assert.deepEqual(categorized.categories,['portrait'],'El uso como escena no añade una segunda categoría.');
   await denied(gm,`/campaign-images/${campaignId}/${a}/category`,{category:'audio'},400);
   await sessionAction('pause');
   await denied(gm,`/campaigns/${campaignId}/narrative/npcs`,{...deepBody,id:deep,version:3,visible:true},409);

@@ -80,7 +80,8 @@ test('plazas concurrentes, presencia, pausa, permisos, continuidad e idempotenci
     assert.equal(snapshot.people.some(person=>person.id===gm.user.id),false);
     assert.equal((await ok(player,`/characters/${chId}`)).sheet.hp_current,9);
     assert.equal((await ok(player,`/characters/${chId}/notes`)).content,'Editada durante pausa');
-    await action(gm,id,'end');snapshot=await state(player,id);assert.equal(snapshot.current,null);assert.equal(snapshot.history[0].number,1);assert.equal(snapshot.capacity.used,2);
+    const playerConnectionA=randomUUID(),playerConnectionB=randomUUID();await presence(player,id,encounterId,playerConnectionA,1);await presence(player,id,encounterId,playerConnectionB,1);await presence(player,id,encounterId,playerConnectionA,2,'leave');await presence(player,id,encounterId,playerConnectionB,2,'leave');
+    await action(gm,id,'end');snapshot=await state(player,id);assert.equal(snapshot.current,null);assert.equal(snapshot.history[0].number,1);assert.equal(snapshot.capacity.used,2);assert.equal(snapshot.history[0].players_attended,1);assert.equal(snapshot.history[0].registered_players,1);assert.equal(snapshot.history[0].attendance_complete,true);
     assert.equal((await ok(player,`/characters/${chId}`)).sheet.hp_current,9);
     await ok(gm,`/campaigns/${fourthId}/encounter/start`,bodies[blockedIndex]);
     const forgotten=(await ok(admin,'/encounters/admin')).items.find(item=>item.campaign_id!==fourthId);

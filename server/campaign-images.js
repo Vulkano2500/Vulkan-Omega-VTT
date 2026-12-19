@@ -35,13 +35,7 @@ function createRouter({campaign}) {
  });
  router.get('/:campaignId',async(req,res)=>res.json(await locked(req,false,async db=>{
   await campaign(db,req.user,req.params.campaignId,true);
-  const items=(await db.query(`SELECT i.id,i.bytes,i.state,i.category,ARRAY(
-   SELECT i.category
-   UNION SELECT 'map' WHERE EXISTS(SELECT 1 FROM vulkan_game.narrative_state WHERE map_image_id=i.id) OR EXISTS(SELECT 1 FROM vulkan_game.tactical_scenes WHERE image_id=i.id)
-   UNION SELECT 'portrait' WHERE EXISTS(SELECT 1 FROM vulkan_game.campaign_npcs WHERE image_id=i.id)
-   UNION SELECT 'cover' WHERE EXISTS(SELECT 1 FROM vulkan_game.campaigns WHERE cover_image_id=i.id)
-   UNION SELECT 'scene' WHERE EXISTS(SELECT 1 FROM vulkan_game.narrative_scenes WHERE image_id=i.id)
-   ) AS categories,ARRAY(
+  const items=(await db.query(`SELECT i.id,i.bytes,i.state,i.category,ARRAY[i.category] AS categories,ARRAY(
    SELECT 'Portada de campaña' WHERE EXISTS(SELECT 1 FROM vulkan_game.campaigns WHERE cover_image_id=i.id)
    UNION ALL SELECT title FROM vulkan_game.narrative_scenes WHERE image_id=i.id
    UNION ALL SELECT 'Fondo publicado' FROM vulkan_game.narrative_state WHERE scene_image_id=i.id

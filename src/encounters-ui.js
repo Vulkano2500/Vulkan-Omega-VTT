@@ -1,3 +1,4 @@
+import {sessionTitle,sessionDuration,sessionPlayers} from '../shared/session-history.mjs';
 import {overlayPanel} from './overlay-panel.js';
 import {revealContent} from './loading.js';
 function node(tag,text,className) {
@@ -36,7 +37,7 @@ export function encounterPanel(parent,{campaign,participantCount,api,mutate,conn
   const pause=button('Pausar',change('pause'));const resume=button('Reanudar',change('resume'),'primary');const end=button('Finalizar sesión',change('end'),'secondary danger');
   actions.append(enter,leave,pause,resume,end);
   const historyPanel=overlayPanel('Historial de sesiones',{onOpen:()=>{if(!historyLoaded)return refreshHistory();}});const details=historyPanel.button;
-  const list=node('ol');const older=button('Cargar anteriores',()=>void refreshHistory());older.hidden=true;historyPanel.body.append(list,older);box.append(details);
+  const table=node('table',undefined,'session-history-table'),head=node('thead'),headers=node('tr');for(const label of ['Sesión','Fecha y hora','Duración','Jugadores']){const th=node('th',label);th.scope='col';headers.append(th);}head.append(headers);const list=node('tbody');table.append(head,list);const tableWrap=node('div',undefined,'session-history-scroll');tableWrap.append(table);const older=button('Cargar anteriores',()=>void refreshHistory());older.hidden=true;historyPanel.body.append(tableWrap,older);box.append(details);
   const localLoading=node('div',undefined,'encounter-local-loading');localLoading.setAttribute('aria-hidden','true');
   for(let i=0;i<3;i++)localLoading.append(node('span',undefined,'skeleton-line'));box.insertBefore(localLoading,form);
   const retry=button('Reintentar carga de sesión',()=>void refresh({foreground:true}));retry.hidden=true;box.append(retry);
@@ -48,9 +49,9 @@ export function encounterPanel(parent,{campaign,participantCount,api,mutate,conn
       const result=await api(`/game/campaigns/${campaign.id}/encounter${before?`?before=${before}`:''}`);if(disposed)return;
       if(!historyLoaded){list.replaceChildren();historyLoaded=true;}
       for(const row of result.history) {
-        const item=node('li');item.append(node('strong',`#${row.number} · ${row.title||'Sesión'}`),node('span',`${date(row.started_at)} → ${date(row.ended_at)}`));list.append(item);
+        const item=node('tr');for(const text of [sessionTitle(row),date(row.started_at),sessionDuration(row),sessionPlayers(row)]){const cell=node('td'),value=node('span',text);value.title=text;cell.append(value);item.append(cell);}if(!row.attendance_complete)item.lastElementChild.firstElementChild.title='Registro anterior a esta actualización: la asistencia completa no está disponible.';list.append(item);
       }
-      if(!list.children.length)list.append(node('li','Todavía no hay sesiones finalizadas.'));
+      if(!list.children.length){const empty=node('tr'),cell=node('td','Todavía no hay sesiones finalizadas.');cell.colSpan=4;empty.append(cell);list.append(empty);}
       before=result.nextBefore;older.hidden=!before;
     }catch(error){if(!disposed){older.hidden=false;older.textContent='Reintentar historial';await onError(error);}}finally{historyLoading=false;older.disabled=false;if(older.textContent==='Cargando historial…')older.textContent='Cargar anteriores';}
   }

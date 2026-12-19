@@ -393,7 +393,7 @@ export function createWorkspace({ api, expired }) {
     if(c.isGm){const portable=card(layout.main,'Trasladar una mesa');paragraph(portable,'Importa una escena nueva sin sustituir la activa, o exporta una copia portátil.');actions(portable).append(button('Importar mesa JSON',()=>openImport(c.id)),button('Exportar mesa',()=>{const current=generation;void exportTable(api,c.id,fail,{isCurrent:()=>current===generation,onDialog:value=>{exportView=value;}});}));}
     if (c.isGm) renderCampaignManagement(data, layout.aside);
     campaignNpcs=npcCollection(content,{campaign:c,api,onError:fail,onDraft:value=>{dirty=value||dirtyForms.size>0;}});
-    if(c.isGm){const gallery=card(content,'Galería');gallery.classList.add('campaign-gallery');paragraph(gallery,'Mapas, retratos, escenas y portadas. Filtra por categoría; una imagen puede aparecer en varios filtros según su uso.','note');
+    if(c.isGm){const gallery=card(content,'Galería');gallery.classList.add('campaign-gallery');paragraph(gallery,'Mapas, retratos, escenas y portadas. Selecciona una categoría para filtrar; cada imagen pertenece a una sola categoría.','note');
       coverLibrary=campaignImages(gallery,{campaignId:c.id,api,writable:!c.archived,onError:fail});
     }
   }

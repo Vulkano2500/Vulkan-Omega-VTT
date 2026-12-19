@@ -20,12 +20,12 @@
 .notification strong { display:block; font-size:.9rem; line-height:1.4; }
 .notification p { margin:7px 0 0; color:#e5d9d6; font-size:.78rem; line-height:1.5; overflow-wrap:anywhere; }
 .notification .notification-close { flex:none; margin:-6px -6px 0 auto; width:32px; height:32px; min-height:32px; padding:0; border:0; background:transparent; color:inherit; font-size:1.35rem; }
-.notification-lifetime { position:absolute; bottom:0; left:0; width:100%; height:4px; background:var(--notice-color); transform-origin:left; animation:notification-life 5s linear forwards; }
+.notification-lifetime { position:absolute; bottom:0; left:0; width:100%; height:4px; background:var(--notice-color); transform-origin:left; animation:notification-life 3s linear forwards; }
 @keyframes notification-life { to{transform:scaleX(0)} }
 @keyframes notification-enter { from{opacity:0;translate:0 -6px}to{opacity:1;translate:0 0} }
 .portrait-crop-progress { position:relative; display:grid; place-items:center; border-radius:14px; overflow:hidden; }
 .portrait-crop-progress canvas { max-width:100%; }
-@media(prefers-reduced-motion:reduce){.ember-dot,.ember-outline,.button-spinner,.notification{animation:none}.ember-outline{opacity:.45}.notification-lifetime{animation-timing-function:steps(5)}}
+@media(prefers-reduced-motion:reduce){.ember-dot,.ember-outline,.button-spinner,.notification{animation:none}.ember-outline{opacity:.45}.notification-lifetime{animation-timing-function:steps(3)}}
 @media(max-width:600px){.notification-stack{right:16px;top:16px}.image-operation{padding:16px;gap:12px}}
 
 .campaign-wizard-preview,.import-upload-area { position:relative; min-height:180px; border-radius:16px; overflow:hidden; }

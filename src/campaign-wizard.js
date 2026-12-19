@@ -38,7 +38,7 @@ export function campaignWizard({api,onDraft,onComplete,onClose,onError}){
  async function create(){if(busy||disposed)return;if(!snapshot)snapshot={name:name.value.trim(),description:description.value,ruleset:rules.value,playerCapacity:Number(capacity.value),cardColor:color.value};locked=true;busy=true;updateControls();onDraft(true);
   try{
    if(!createdId){feedback.textContent='Creando campaña…';const result=await api('/game/campaigns',snapshot,createId);if(disposed)return;createdId=result.id;}
-   if(blob&&!uploadedId){feedback.textContent='Campaña creada. Subiendo portada…';const result=await sendImage(api,`/game/campaign-images/${createdId}/upload`,blob,uploadId,value=>{drop.progress.update(value);coverUpload.update(value);});if(disposed)return;uploadedId=result.id;}
+   if(blob&&!uploadedId){feedback.textContent='Campaña creada. Subiendo portada…';const result=await sendImage(api,`/game/campaign-images/${createdId}/upload?category=cover`,blob,uploadId,value=>{drop.progress.update(value);coverUpload.update(value);});if(disposed)return;uploadedId=result.id;}
    if(uploadedId){coverUpload.update({percent:99,stage:'Guardar portada',message:'Aplicando portada a la campaña'});feedback.textContent='Aplicando portada…';const current=await api(`/game/campaigns/${createdId}`);if(disposed)return;
     // La misma operación de portada conserva su cuerpo para resolver una respuesta perdida.
     if(!coverBody)coverBody={version:current.campaign.version,imageId:uploadedId};

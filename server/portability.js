@@ -6,7 +6,7 @@ async function sheet(source){try{const {reviewCharacter}=await import('../shared
 async function sourceCheck(source){R.object(source);if(Buffer.byteLength(JSON.stringify(source))>150000)throw fail('Los datos de importación sin imágenes superan 150 KB.');const legacy=await import('../shared/legacy-import.mjs');try{legacy.safeObject(source);}catch(error){throw fail(error.message);}return legacy;}
 async function ownPortrait(db,id,owner){if(id===null||id===undefined)return null;R.id(id);if(!(await db.query("SELECT 1 FROM vulkan_game.portraits WHERE id=$1 AND owner_id=$2 AND state='ready'",[id,owner])).rowCount)throw new HttpError(404,'Retrato no disponible.');return id;}
 function tokensOf(raw){const rows=raw.tokens??[];if(!Array.isArray(rows)||rows.length>80)throw fail('Una mesa admite hasta 80 fichas por importación.');return rows;}
-function install({route,campaign,character}){
+function install({route,campaign,character,requestCharacter}){
  route('post','/imports/review',async(db,actor,req)=>{
   R.exact(req.body,['source','campaignId']);const legacy=await sourceCheck(req.body.source),source=req.body.source,hash=fingerprint(source);
   const previous=(await db.query('SELECT target_id,kind FROM vulkan_game.import_sources WHERE actor_id=$1 AND fingerprint=$2',[actor.id,hash])).rows[0];
@@ -27,12 +27,13 @@ function install({route,campaign,character}){
   return {kind:'character',fingerprint:hash,previous,sheet:review.sheet,description:review.description,warnings:[...review.warnings,...(names.length?['Ya tienes una ficha con ese nombre. Se creará otra, sin sobrescribirla.']:[])]};
  });
  route('post','/imports/character',async(db,actor,req)=>{
-  R.exact(req.body,['source','fingerprint','portraitId']);await sourceCheck(req.body.source);const hash=fingerprint(req.body.source);if(hash!==req.body.fingerprint)throw fail('El archivo cambió después de revisarlo.');
+  R.exact(req.body,['source','fingerprint','portraitId','joinCampaignId']);await sourceCheck(req.body.source);const hash=fingerprint(req.body.source);if(hash!==req.body.fingerprint)throw fail('El archivo cambió después de revisarlo.');
   const old=(await db.query('SELECT target_id FROM vulkan_game.import_sources WHERE actor_id=$1 AND fingerprint=$2',[actor.id,hash])).rows[0];if(old)throw new HttpError(409,'Ese archivo ya fue importado. Comprueba tu biblioteca.');
   const review=await sheet(req.body.source),portrait=await ownPortrait(db,req.body.portraitId,actor.id);
   const row=(await db.query('INSERT INTO vulkan_game.characters(owner_id,sheet,description,portrait) VALUES($1,$2,$3,$4) RETURNING id',[actor.id,JSON.stringify(review.sheet),review.description,portrait])).rows[0];
   await db.query("INSERT INTO vulkan_game.private_notes(character_id,content) VALUES($1,$2)",[row.id,review.notes]);
-  await db.query("INSERT INTO vulkan_game.import_sources(actor_id,fingerprint,kind,target_id,source) VALUES($1,$2,'character',$3,$4)",[actor.id,hash,row.id,JSON.stringify(req.body.source)]);return {ok:true,id:row.id};
+  await db.query("INSERT INTO vulkan_game.import_sources(actor_id,fingerprint,kind,target_id,source) VALUES($1,$2,'character',$3,$4)",[actor.id,hash,row.id,JSON.stringify(req.body.source)]);
+  const request=req.body.joinCampaignId!==undefined&&req.body.joinCampaignId!==null?await requestCharacter(db,actor,{params:{id:row.id},body:{version:1,kind:'join',campaignId:R.id(req.body.joinCampaignId)}}):null;return {ok:true,id:row.id,...(request?{requestId:request.requestId}:{})};
  });
  route('get','/characters/:id/export',async(db,actor,req)=>{
   const {row,owner}=await character(db,actor,req.params.id,true);if(!owner)throw new HttpError(404,'Ficha no disponible.');

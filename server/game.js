@@ -344,7 +344,7 @@ route('post', '/characters/:id/duplicate', async (db, actor, req) => {
   await db.query('INSERT INTO vulkan_game.private_notes(character_id,content) SELECT $2,content FROM vulkan_game.private_notes WHERE character_id=$1', [row.id, rows[0].id]);
   return { ok: true, id: rows[0].id };
 });
-route('post', '/characters/:id/request', async (db, actor, req) => {
+async function requestCharacter(db,actor,req) {
   R.exact(req.body, ['version','kind','campaignId','patch']);
   const { row, context, pending } = await character(db, actor, req.params.id, true);
   R.checkVersion(row, req.body.version);
@@ -371,7 +371,9 @@ route('post', '/characters/:id/request', async (db, actor, req) => {
   await db.query('UPDATE vulkan_game.characters SET version=version+1 WHERE id=$1', [row.id]);
   await touchCampaign(db, c.id);
   return { ok: true, id: row.id, requestId: rows[0].id };
-});
+}
+route('post','/characters/:id/request',requestCharacter);
+
 route('post', '/requests/:id/cancel', async (db, actor, req) => {
   R.exact(req.body, []);
   const { rows } = await db.query("SELECT * FROM vulkan_game.requests WHERE id=$1 AND owner_id=$2 AND state='pending'", [R.id(req.params.id), actor.id]);
@@ -423,5 +425,5 @@ require('./tactical').install({route,campaign});
 require('./companions').install({route,campaign});
 require('./profile').install({route});
 require('./media-library').install({route});
-require('./portability').install({route,campaign,character});
+require('./portability').install({route,campaign,character,requestCharacter});
 module.exports = { router };

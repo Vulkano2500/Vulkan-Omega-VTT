@@ -17,7 +17,7 @@ export function campaignEditor({campaign,playerCount,api,onDraft,onComplete,onCl
  const fileLabel=el('label','Cambiar imagen de portada'),file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';const drop=imageDrop(file);fileLabel.append(drop.element);fields.append(fileLabel,el('p','La imagen se prepara aquí y se sube al aplicar. Máximo final: 4 MB y 2560 píxeles.','note'));
  fields.append(button('Quitar portada',()=>{if(busy||locked)return;clearLocal();selectedId=null;markChanged();renderPreview();}));
  const coverGallery=overlayPanel('Elegir una imagen ya subida',{onOpen:openCoverGallery});const imageArea=coverGallery.body;fields.append(coverGallery.button);
- function openCoverGallery(){if(!library&&!disposed)library=campaignImages(imageArea,{campaignId:campaign.id,api,writable:false,onSelect:id=>{if(busy||locked)return;clearLocal();selectedId=id;markChanged();renderPreview();},onError:async error=>{if(disposed)return;feedback.textContent=error.message;if([401,403,404].includes(error.status))await onError(error);}});}
+ function openCoverGallery(){if(!library&&!disposed)library=campaignImages(imageArea,{campaignId:campaign.id,api,writable:false,initialCategory:'cover',categoryOnly:'cover',onSelect:id=>{if(busy||locked)return;clearLocal();selectedId=id;markChanged();renderPreview();},onError:async error=>{if(disposed)return;feedback.textContent=error.message;if([401,403,404].includes(error.status))await onError(error);}});}
  const preview=el('div',undefined,'campaign-editor-preview');body.append(preview);
  const progress=el('div',undefined,'campaign-wizard-progress');progress.hidden=true;progress.setAttribute('role','progressbar');progress.setAttribute('aria-label','Aplicando cambios');progress.append(el('span',undefined,'header-progress-line'));form.append(progress);
  const feedback=el('p','','campaign-editor-feedback');feedback.setAttribute('role','status');form.append(feedback);
@@ -35,7 +35,7 @@ export function campaignEditor({campaign,playerCount,api,onDraft,onComplete,onCl
   }void save();});
  async function save(){if(!request||busy||disposed)return;busy=true;locked=true;reload.hidden=true;updateControls();feedback.textContent='Aplicando cambios…';
   try{
-   if(request.blob&&!request.uploadedId){const result=await sendImage(api,`/game/campaign-images/${campaign.id}/upload`,request.blob,request.uploadId,drop.progress.update);if(disposed)return;request.uploadedId=result.id;request.body.imageId=result.id;}
+   if(request.blob&&!request.uploadedId){const result=await sendImage(api,`/game/campaign-images/${campaign.id}/upload?category=cover`,request.blob,request.uploadId,drop.progress.update);if(disposed)return;request.uploadedId=result.id;request.body.imageId=result.id;}
    if(request.blob)drop.progress.update({percent:99,stage:'Guardar portada',message:'Aplicando portada a la campaña'});request.sent=true;await api(`/game/campaigns/${campaign.id}/update`,request.body,request.id);if(disposed)return;drop.progress.hide();destroy();notify(request.blob?'Carga de imagen y guardado exitosos':'Guardado exitoso');onDraft(false);await onComplete();
   }catch(error){if(disposed)return;drop.progress.fail(error,'No se pudo aplicar la campaña');
    if(error.status&&error.status<500){if(request.uploadedId){selectedId=request.uploadedId;blob=null;}locked=false;request=null;}

@@ -1,0 +1,14 @@
+// MANUAL: servidor local y base de pruebas aislada, SQL 001–015. Nunca producción.
+const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
+test('importación y solicitud: una transacción, autorización e idempotencia',async()=>{
+ assert.equal(process.env.VULKAN_TEST_ISOLATED,'YES');const origin=process.env.APP_ORIGIN;assert.equal(new URL(origin).hostname,'127.0.0.1');
+ async function client(prefix){let cookie='',csrf='';const call=async(path,body,op=body===undefined?undefined:randomUUID())=>{const response=await fetch(origin+'/api'+path,{method:body===undefined?'GET':'POST',headers:{Origin:origin,Cookie:cookie,...(body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':csrf,'X-Operation-Id':op})},...(body===undefined?{}:{body:JSON.stringify(body)})});for(const value of response.headers.getSetCookie())if(value.startsWith('vulkan.sid='))cookie=value.split(';')[0];const data=await response.json();if(data.csrf)csrf=data.csrf;return {status:response.status,data};};await call('/auth/session');const login=await call('/auth/login',{username:process.env[prefix+'_USER'],password:process.env[prefix+'_PASSWORD']});assert.equal(login.status,200);return {call,name:login.data.user.username};}
+ const gm=await client('TEST_GM'),player=await client('TEST_PLAYER');const campaign=(await gm.call('/game/campaigns',{name:'Solicitud '+randomUUID().slice(0,8),description:'Prueba descartable'})).data.id;assert.ok(campaign);
+ const source={name:'Importado '+randomUUID().slice(0,8),sheet:{score_str:16,level:2}},review=(await player.call('/game/imports/review',{source,campaignId:null})).data;const body={source,fingerprint:review.fingerprint,portraitId:null,joinCampaignId:campaign};
+ assert.equal((await player.call('/game/imports/character',body)).status,404);
+ assert.ok(!(await player.call('/game/home')).data.characters.some(c=>c.name===source.name),'La transacción rechazada no crea ficha parcial.');
+ const invite=await gm.call('/game/campaigns/'+campaign+'/invite',{username:player.name});assert.equal(invite.status,200);assert.equal((await player.call('/game/invitations/'+invite.data.id+'/respond',{accept:true})).status,200);
+ const operation=randomUUID(),created=await player.call('/game/imports/character',body,operation);assert.equal(created.status,200);assert.ok(created.data.requestId);const repeated=await player.call('/game/imports/character',body,operation);assert.equal(repeated.data.id,created.data.id);assert.equal(repeated.data.requestId,created.data.requestId);
+ const ch=await player.call('/game/characters/'+created.data.id);assert.equal(ch.data.campaignId,null,'Sigue pendiente de revisión del GM.');
+ const resolved=await gm.call('/game/requests/'+created.data.requestId+'/resolve',{approve:true,reason:''});assert.equal(resolved.status,200);assert.equal((await player.call('/game/characters/'+created.data.id)).data.campaignId,campaign);
+});

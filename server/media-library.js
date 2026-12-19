@@ -11,11 +11,7 @@ function install({route}){
     UNION SELECT 'Presentación activa' FROM vulkan_game.narrative_state WHERE presentation_personal_portrait_id=p.id) AS "references"
    FROM vulkan_game.portraits p WHERE p.owner_id=$1 AND p.state<>'deleted' ORDER BY p.created_at DESC`,[actor.id])).rows;
   // Ser propietario de la carga no concede acceso a una campaña cuya dirección se transfirió.
-  const campaign=(await db.query(`SELECT i.id,i.bytes,i.state,'campaign' AS scope,ARRAY(SELECT i.category
-    UNION SELECT 'cover' WHERE EXISTS(SELECT 1 FROM vulkan_game.campaigns WHERE cover_image_id=i.id)
-    UNION SELECT 'map' WHERE EXISTS(SELECT 1 FROM vulkan_game.tactical_scenes WHERE image_id=i.id)
-    UNION SELECT 'portrait' WHERE EXISTS(SELECT 1 FROM vulkan_game.campaign_npcs WHERE image_id=i.id)
-    UNION SELECT 'scene' WHERE EXISTS(SELECT 1 FROM vulkan_game.narrative_scenes WHERE image_id=i.id)) AS categories,i.category,i.campaign_id,c.name AS campaign_name,c.archived,
+  const campaign=(await db.query(`SELECT i.id,i.bytes,i.state,'campaign' AS scope,ARRAY[i.category] AS categories,i.category,i.campaign_id,c.name AS campaign_name,c.archived,
    ARRAY(SELECT 'Portada de campaña' FROM vulkan_game.campaigns WHERE cover_image_id=i.id
     UNION SELECT title FROM vulkan_game.narrative_scenes WHERE image_id=i.id
     UNION SELECT 'Fondo publicado' FROM vulkan_game.narrative_state WHERE scene_image_id=i.id

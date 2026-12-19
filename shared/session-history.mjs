@@ -1,0 +1,3 @@
+export function sessionTitle(row){return row.title?.trim()||`Sesión ${row.number}`;}
+export function sessionDuration(row){const start=Date.parse(row.started_at),end=Date.parse(row.ended_at);if(!Number.isFinite(start)||!Number.isFinite(end)||end<start)return '—';const minutes=Math.floor((end-start)/60000);return `${Math.floor(minutes/60)}:${String(minutes%60).padStart(2,'0')}`;}
+export function sessionPlayers(row){const registered=Number.isInteger(row.registered_players)?row.registered_players:'—';const played=row.attendance_complete?row.players_attended:row.players_attended>0?`≥${row.players_attended}`:'—';return `${played}/${registered}`;}

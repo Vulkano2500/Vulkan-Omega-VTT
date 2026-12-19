@@ -2,9 +2,10 @@
 
 ## Estado de la entrega
 
-**19 de diciembre de 2026 · Entrega 0.6.5: paneles superpuestos, biblioteca de imágenes
-y retrato automático al importar JSON. Conserva la revisión resumida de 0.6.4.
-Sin SQL ni variables de entorno nuevas. Pendiente de tus compilaciones y pruebas.**
+**19 de diciembre de 2026 · 0.6.5 aplicada por el usuario, con ajustes solicitados.
+Entrega 0.6.6 · Visor amplio, solicitud al importar, historial y galerías por categoría.
+Requiere SQL 015 después de SQL 014. Sin nuevas variables de entorno.
+Pendiente de compilación y validación del usuario.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -5089,3 +5090,140 @@ destino el retrato incrustado se prepara, recorta al centro, optimiza y sube
 sin ese botón. En la esquina superior derecha del retrato aparece una papelera
 roja para quitarlo y elegir otro. Los archivos externos del JSON siguen sin
 descargarse automáticamente.
+
+
+## Entrega 0.6.6 · Importación, historial y galerías (19/12/2026)
+
+**Commit sugerido:** `feat: mejorar importacion historial y seleccion de imagenes`.
+No se creó un commit ni se ejecutaron despliegues. La entrega es incremental sobre 0.6.5.
+
+### Visor e importación
+
+El visor de tres hojas tiene anchura propia de hasta 1480 px, limitada por la pantalla,
+y elimina el límite general de diálogo de 520 px que estrechaba el formulario. Su cuerpo
+se desplaza y los controles inferiores quedan en el flujo, sin tapar los campos.
+
+En Confirmar importación se reemplaza el texto genérico por la opción de enviar una
+solicitud de incorporación a campaña. Solo se enumeran las campañas activas de las que
+la cuenta es miembro; si hay una, se selecciona automáticamente. Si hay varias, el
+usuario debe escoger una. Se puede desmarcar la solicitud para importar únicamente a
+la biblioteca personal. Si no hay campañas disponibles, la opción queda deshabilitada.
+
+Crear el personaje y enviar la solicitud se ejecuta en **una misma transacción**, con
+las mismas reglas del endpoint habitual de solicitudes. Se revalidan pertenencia y
+campaña activa en el servidor. Un error no deja una ficha parcialmente importada.
+El GM todavía debe aprobar: importar no incorpora al personaje automáticamente.
+Los reintentos conservan la operación y no duplican personaje ni solicitud.
+
+### Historial de sesiones
+
+La lista se sustituye por tabla con columnas Sesión, Fecha y hora, Duración y Jugadores.
+Se ordena de más nueva a más antigua; un título vacío muestra «Sesión N». La duración
+se representa como horas:minutos (ejemplo 2:09), desde inicio hasta final, incluyendo las
+pausas. No hay separadores sólidos entre filas/columnas; se usan tonos suaves alternos,
+encabezado oscuro, márgenes internos, bordes redondeados y texto alineado a la izquierda.
+Los textos largos terminan en puntos suspensivos y ofrecen su contenido completo al pasar
+el puntero.
+
+SQL 015 conserva una asistencia única por persona y sesión, aunque use varias pestañas
+u ordenadores, salga o se limpien las señales temporales. Para la columna Jugadores se
+cuentan quienes participaron como jugadores, sin contar al GM por dirigir. El denominador
+es la cantidad de jugadores registrados al finalizar esa sesión, excluyendo al GM.
+
+**Datos antiguos:** no existía historial permanente de asistencia y al finalizar se
+borraban las conexiones. No se inventan cifras: «—/—» indica que no hay información;
+«≥N/M» significa que se conocen al menos N asistentes, pero el registro es incompleto.
+La migración aprovecha únicamente las señales que todavía existan. Las sesiones nuevas
+iniciadas con 0.6.6 registran los datos completos. Si cambian los miembros durante una
+sesión, asistentes históricos y miembros registrados al final pueden diferir.
+
+### Galerías y selección por tipo
+
+- Se elimina la combobox permanente de «Categoría de la nueva imagen». La categoría
+  activa se elige mediante un solo botón de filtro. Una imagen pertenece a una categoría,
+  y su uso como mapa/fondo/handout no agrega categorías automáticamente.
+- La subida toma el filtro activo; cuando está activo «Todas», conserva la última
+  categoría elegida o utiliza «Otras imágenes» inicialmente. El texto junto al área de
+  subida indica cuál se asignará, sin otra combobox.
+- Cada tarjeta muestra su categoría como etiqueta. Debajo de la miniatura aparecen el
+  lápiz a la izquierda y la papelera a la derecha; los dos iconos tienen el mismo tamaño
+  reducido. La combobox de categoría solo aparece al pulsar el lápiz. Cambiar su valor
+  guarda la categoría; volver a pulsar el lápiz cancela la edición visible.
+- En los paneles de selección se elige haciendo clic en la tarjeta o usando teclado;
+  ya no hay un botón «Seleccionar» separado. Los botones de editar/borrar son acciones
+  independientes y no seleccionan la tarjeta. Las imágenes en uso siguen protegidas.
+- Los selectores de **portada solo muestran Portadas**; los de **mapa solo Mapas**;
+  los de **retratos solo Retratos**; los de **fondos/handouts solo Escenas y handouts**.
+  Las subidas nuevas de portadas se etiquetan como Portadas desde su creación.
+- **Otras imágenes solo aparece en la galería principal de la campaña**. Si una imagen
+  antigua quedó sin clasificar, utiliza allí el lápiz para asignarle una categoría antes
+  de seleccionarla en otro lugar. No se reasignan automáticamente las imágenes antiguas
+  por su uso, para respetar la clasificación manual.
+- La biblioteca de perfil, personajes y NPC se limita a Retratos; los archivos personales
+  de retrato conservan su tipo. La edición de categorías de archivos de campaña sigue
+  requiriendo permisos de GM y una campaña no archivada.
+
+Las notificaciones ahora duran **3 segundos**, y su barra inferior utiliza el mismo
+plazo. Se conserva el cierre manual, la distinción verde/rojo y el progreso de cargas.
+
+### Aplicar esta entrega
+
+1. Si deseas una copia previa, créala usando la herramienta de tu versión actual antes
+   de reemplazarla. Las copias nuevas de 0.6.6 requieren el esquema 15; se conserva la
+   lectura de copias de esquemas 13 y 14.
+2. Copia los archivos del ZIP sobre la raíz del proyecto respetando sus rutas. No borres
+   los archivos restantes. La entrega no incluye secretos, .env, dependencias ni dist.
+3. En Supabase → SQL Editor ejecuta **todo** `sql/015_historial_sesiones.sql` una vez,
+   después de SQL 014. No repitas migraciones anteriores. Crea una tabla privada con RLS
+   y permisos solo para el servidor; conserva sesiones, personajes e imágenes.
+4. Comprueba en otra consulta:
+
+   ```sql
+   SELECT max(version) AS version_actual FROM vulkan_game.schema_versions;
+   SELECT to_regclass('vulkan_game.encounter_attendance') AS tabla_asistencia;
+   ```
+
+   Deben aparecer **15** y la tabla. No continúes si SQL Editor informó un error.
+5. **No hay nuevas variables de entorno**, cambios de bucket ni configuración adicional
+   de Realtime. Compila y ejecuta tú las comprobaciones de la guía.
+6. Revisa git status, crea tu commit y haz push. Espera Ready en Vercel para ese commit
+   y recarga la aplicación para recibir el frontend nuevo.
+7. Para probar asistencia completa, inicia una sesión nueva tras desplegar 0.6.6. Las
+   sesiones iniciadas antes de la migración pueden conservar la marca de incompletas.
+
+### Validaciones pendientes del usuario
+
+- Abrir Ver Ficha desde un JSON y desde una solicitud de campaña: comprobar anchura,
+  tres hojas, espaciado, scroll y cierre en escritorio y móvil.
+- Importar con ninguna, una y varias campañas; desmarcar la solicitud y comprobar
+  guardado solo personal. Con solicitud, comprobar que llega pendiente al GM y que
+  aprobarla incorpora el personaje. Simular pérdida de conexión y reintentar sin duplicar.
+- Iniciar sesión con GM y jugadores. Entrar desde dos pestañas del mismo jugador, salir
+  y finalizar: contar una sola persona, conservar asistencia y registrar el total de
+  jugadores inscritos al terminar. Comprobar títulos vacíos, duración y orden del historial.
+- Revisar una sesión antigua: indicador de asistencia desconocida/incompleta, sin falsa
+  cifra de cero. Pasar el puntero sobre celdas truncadas para ver el texto completo.
+- Probar filtros de galería: solo un botón activo; categoría única por imagen. Editar
+  con lápiz, cancelar abriendo/cerrando edición, borrar una imagen libre y comprobar
+  que una referenciada no puede borrarse.
+- Elegir tarjeta con clic y teclado. Verificar que editar/borrar no selecciona la tarjeta.
+- Comprobar cada selector: portadas, mapas, retratos y escenas. «Otras imágenes» solo debe
+  verse en la galería principal; reclasificar una allí y verificar que aparece en su selector.
+- Comprobar avisos verdes/rojos con desaparición y barra de tres segundos.
+
+Pruebas escritas/ampliadas, **no ejecutadas por el asistente**:
+
+```bash
+npm test
+npm run test:encounters
+npm run test:narrative
+node --env-file=.env.test --test tests/import-request.integration.js
+```
+
+Los tests de integración requieren servidor y proyecto de base/Storage **descartables**
+con SQL 001–015 y las cuentas de prueba existentes. Nunca uses producción. Incluyen
+la asistencia de varias conexiones, solicitudes atómicas y categorías exclusivas.
+
+Referencia de esquema consultada: [tablas de Supabase](https://supabase.com/docs/guides/database/tables).
+La entrega se preparó con revisión estática; no se ejecutaron compilaciones, pruebas,
+SQL, commits ni despliegues.

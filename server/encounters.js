@@ -69,6 +69,7 @@ async function connection(db,actor,req,encounter,action) {
     const old=(await db.query('SELECT user_id,sid_hash FROM vulkan_game.encounter_connections WHERE encounter_id=$1 AND connection_id=$2',[encounter.id,req.body.connectionId])).rows[0];
     if(!old || old.user_id!==actor.id || old.sid_hash!==actor.sessionHash)throw unavailable();
   }
+  if(action!=='leave'&&result.rowCount)await db.query(`INSERT INTO vulkan_game.encounter_attendance(encounter_id,user_id,was_player) VALUES($1,$2,$3) ON CONFLICT(encounter_id,user_id) DO UPDATE SET was_player=vulkan_game.encounter_attendance.was_player OR EXCLUDED.was_player`,[encounter.id,actor.id,actor.id!==encounter.gm_id]);
   if(action==='leave' && actor.id===encounter.gm_id) {
     const others=(await db.query(validConnections,[encounter.id,now])).rows.some(item=>item.user_id===actor.id);
     if(!others)await db.query('UPDATE vulkan_game.encounters SET gm_valid_until=LEAST(gm_valid_until,$2) WHERE id=$1',[encounter.id,now]);
@@ -81,8 +82,8 @@ function install({route,campaign}) {
     await campaign(db,actor,req.params.id);const query=R.query(req,['before']);
     const before=query.before===undefined?2147483647:Number(query.before);
     if(!Number.isSafeInteger(before)||before<1||before>2147483647)throw new HttpError(400,'Página del historial no válida.');
-    const history=(await db.query(`SELECT id,number,title,started_at,ended_at FROM vulkan_game.encounters
-      WHERE campaign_id=$1 AND state='ended' AND number<$2 ORDER BY number DESC LIMIT 20`,[req.params.id,before])).rows;
+    const history=(await db.query(`SELECT e.id,e.number,e.title,e.started_at,e.ended_at,e.registered_players,e.attendance_complete,(SELECT count(*)::int FROM vulkan_game.encounter_attendance a WHERE a.encounter_id=e.id AND a.was_player) AS players_attended FROM vulkan_game.encounters e
+      WHERE e.campaign_id=$1 AND e.state='ended' AND e.number<$2 ORDER BY e.number DESC LIMIT 20`,[req.params.id,before])).rows;
     return {...await snapshot(db,req.params.id),history,nextBefore:history.length===20?history.at(-1).number:null};
   });
   route('post','/campaigns/:id/encounter/start',async(db,actor,req)=>{
@@ -90,8 +91,8 @@ function install({route,campaign}) {
     if(await current(db,c.id))throw conflict('Esta campaña ya tiene una sesión abierta.');
     const occupied=(await db.query("SELECT slot FROM vulkan_game.encounters WHERE state<>'ended'")).rows.map(row=>row.slot);
     const slot=firstFreeSlot(occupied);if(!slot)throw conflict('Hay tres campañas con sesión abierta. Finaliza una de esas sesiones antes de iniciar otra.');
-    const row=(await db.query(`INSERT INTO vulkan_game.encounters(campaign_id,number,title,slot,gm_id,gm_valid_until,started_by)
-      VALUES($1,(SELECT COALESCE(max(number),0)+1 FROM vulkan_game.encounters WHERE campaign_id=$1),$2,$3,$4,clock_timestamp()+interval '30 seconds',$4) RETURNING *`,
+    const row=(await db.query(`INSERT INTO vulkan_game.encounters(campaign_id,number,title,slot,gm_id,gm_valid_until,started_by,registered_players,attendance_complete)
+      VALUES($1,(SELECT COALESCE(max(number),0)+1 FROM vulkan_game.encounters WHERE campaign_id=$1),$2,$3,$4,clock_timestamp()+interval '30 seconds',$4,(SELECT count(*) FROM vulkan_game.members WHERE campaign_id=$1 AND user_id<>$4),true) RETURNING *`,
     [c.id,R.text(req.body.title??'','Título',100).trim(),slot,actor.id])).rows[0];
     await connection(db,actor,{...req,body:{...req.body,sequence:1}},row,'heartbeat');
     await db.query('UPDATE vulkan_game.campaigns SET version=version+1 WHERE id=$1',[c.id]);
@@ -137,6 +138,7 @@ function install({route,campaign}) {
 }
 async function finish(db,row,actorId) {
   await db.query("UPDATE vulkan_game.encounters SET state='ended',pause_reason=NULL,slot=NULL,ended_at=clock_timestamp(),ended_by=$2,version=version+1 WHERE id=$1",[row.id,actorId]);
+  await db.query('UPDATE vulkan_game.encounters SET registered_players=(SELECT count(*) FROM vulkan_game.members m JOIN vulkan_game.campaigns c ON c.id=m.campaign_id WHERE m.campaign_id=$2 AND m.user_id<>c.gm_id) WHERE id=$1',[row.id,row.campaign_id]);
   await db.query('DELETE FROM vulkan_game.encounter_connections WHERE encounter_id=$1',[row.id]);
   await db.query('UPDATE vulkan_game.campaigns SET version=version+1 WHERE id=$1',[row.campaign_id]);
 }
