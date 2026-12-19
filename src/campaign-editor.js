@@ -1,3 +1,4 @@
+import {imageDrop} from './image-drop.js';
 import {campaignCard} from './campaign-card.js';
 import {campaignImages,imageUrl,optimizeCampaignImage} from './campaign-images.js';
 function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;}
@@ -10,7 +11,7 @@ export function campaignEditor({campaign,playerCount,api,onDraft,onComplete,onCl
  const body=el('div',undefined,'campaign-editor-body');form.append(body);const fields=el('fieldset');body.append(fields);
  const name=field(fields,'Título');name.required=true;name.maxLength=100;const capacity=field(fields,'Capacidad de jugadores (sin contar al GM)','number');capacity.required=true;capacity.min='1';capacity.max='8';capacity.step='1';
  const description=field(fields,'Descripción','textarea');description.maxLength=4000;description.rows=4;const color=field(fields,'Color de fondo (visible si no hay portada)','color');
- const fileLabel=el('label','Cambiar imagen de portada'),file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';fileLabel.append(file);fields.append(fileLabel,el('p','La imagen se prepara aquí y se sube al aplicar. Máximo final: 4 MB y 2560 píxeles.','note'));
+ const fileLabel=el('label','Cambiar imagen de portada'),file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';const drop=imageDrop(file);fileLabel.append(drop.element);fields.append(fileLabel,el('p','La imagen se prepara aquí y se sube al aplicar. Máximo final: 4 MB y 2560 píxeles.','note'));
  fields.append(button('Quitar portada',()=>{if(busy||locked)return;clearLocal();selectedId=null;markChanged();renderPreview();}));
  const existing=el('details');existing.append(el('summary','Elegir una imagen ya subida'));const imageArea=el('div');existing.append(imageArea);fields.append(existing);
  existing.addEventListener('toggle',()=>{if(existing.open&&!library&&!disposed)library=campaignImages(imageArea,{campaignId:campaign.id,api,writable:false,onSelect:id=>{if(busy||locked)return;clearLocal();selectedId=id;markChanged();renderPreview();},onError:async error=>{if(disposed)return;feedback.textContent=error.message;if([401,403,404].includes(error.status))await onError(error);}});});
@@ -21,7 +22,7 @@ export function campaignEditor({campaign,playerCount,api,onDraft,onComplete,onCl
  const footer=el('footer');const cancel=button('Cancelar',()=>requestClose()),apply=el('button','Aplicar cambios','primary');apply.type='submit';footer.append(cancel,apply);form.append(footer);
  function markChanged(){changed=true;onDraft(true);updateControls();}
  function clearLocal(){if(localUrl)URL.revokeObjectURL(localUrl);localUrl=null;blob=null;file.value='';}
- function renderPreview(){const coverNode=preview.querySelector('.campaign-tile-cover');preview.replaceChildren();campaignCard(preview,{coverNode,name:name.value.trim()||'Título de la campaña',description:description.value,ruleset:current.ruleset,capacity:Number(capacity.value)||current.playerCapacity,count:playerCount,color:color.value,cover:localUrl||(selectedId?imageUrl(campaign.id,selectedId):null)});}
+ function renderPreview(){drop.preview(localUrl||(selectedId?imageUrl(campaign.id,selectedId):null));const coverNode=preview.querySelector('.campaign-tile-cover');preview.replaceChildren();campaignCard(preview,{coverNode,name:name.value.trim()||'Título de la campaña',description:description.value,ruleset:current.ruleset,capacity:Number(capacity.value)||current.playerCapacity,count:playerCount,color:color.value,cover:localUrl||(selectedId?imageUrl(campaign.id,selectedId):null)});}
  function updateControls(){fields.disabled=busy||locked;cancel.disabled=busy;apply.disabled=busy||(!changed&&!locked);apply.textContent=busy?'Aplicando…':locked?'Reintentar aplicación':'Aplicar cambios';reload.disabled=busy||locked;progress.hidden=!busy;}
  function fill(value){current={...value};name.value=value.name;capacity.value=String(value.playerCapacity);description.value=value.description;color.value=value.cardColor;clearLocal();selectedId=value.coverImageId;name.setCustomValidity('');renderPreview();updateControls();}
  form.addEventListener('input',()=>{if(busy||locked)return;name.setCustomValidity('');markChanged();renderPreview();updateControls();});

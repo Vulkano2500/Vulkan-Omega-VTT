@@ -12,8 +12,6 @@ export function portraitPicker(parent,{api,onError=()=>{},initial=null,onChange=
   const root=el('div',undefined,`portrait-picker${profileMode?' profile-avatar-picker':''}`);parent.append(root);
   const preview=el('div',undefined,'portrait-drop');root.append(preview);
   const file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.hidden=true;root.append(file);
-  const select=button('Subir imagen',()=>file.click());
-  const hint=el('p','o arrastra una imagen aquí · JPG, PNG o WebP','note');
   const feedback=el('p','','note');feedback.setAttribute('role','status');root.append(feedback);
   const library=el('details',undefined,'portrait-library');library.append(el('summary','Gestionar retratos guardados'));root.append(library);
   library.hidden=!personalLibrary;const inventory=el('div');library.append(inventory);
@@ -21,9 +19,9 @@ export function portraitPicker(parent,{api,onError=()=>{},initial=null,onChange=
   const fail=async error=>{if(disposed)return;feedback.textContent=error.message;feedback.dataset.state='error';onStatus('error',error.message);await onError(error);};
   function render() {
     preview.replaceChildren();if(value){const image=el('img',undefined,'portrait-preview');image.src=imageSource(value);image.alt='Retrato elegido';preview.append(image);}
-    if(profileMode){preview.classList.toggle('has-image',Boolean(value));const overlay=el('span',undefined,'profile-avatar-overlay');const icon=chatIcon(el('span',undefined,'profile-upload-icon'),'upload');overlay.append(icon,el('span','Arrastre su imagen aquí o Haga clic para subirla'));preview.append(overlay);}else preview.append(select,hint);select.textContent=value?'Cambiar retrato':'Subir imagen';clear.hidden=profileMode||!value;
+    {preview.classList.toggle('has-image',Boolean(value));const overlay=el('span',undefined,'profile-avatar-overlay');const icon=chatIcon(el('span',undefined,'profile-upload-icon'),'upload');overlay.append(icon,el('span','Arrastre su imagen aquí o Haga clic para subirla'));preview.append(overlay);}clear.hidden=profileMode||!value;
   }
-  if(profileMode){preview.tabIndex=0;preview.setAttribute('role','button');preview.setAttribute('aria-label','Subir o cambiar imagen de perfil');preview.addEventListener('click',()=>{if(!working&&!dialog)file.click();});preview.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();if(!working&&!dialog)file.click();}});}
+  {preview.tabIndex=0;preview.setAttribute('role','button');preview.setAttribute('aria-label','Subir o cambiar retrato');preview.addEventListener('click',()=>{if(!working&&!dialog)file.click();});preview.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();if(!working&&!dialog)file.click();}});}
   async function refreshLibrary() {
     try {
       const data=await api('/game/portraits');if(disposed)return;

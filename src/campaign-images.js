@@ -1,3 +1,4 @@
+import {imageDrop} from './image-drop.js';
 import {deleteButton,deletionDialog} from './card-actions.js';
 import {IMAGE_CATEGORIES} from '../shared/npc-model.mjs';
 import {revealContent} from './loading.js';
@@ -27,8 +28,7 @@ export function campaignImages(parent,{campaignId,api,onSelect,onError=()=>{},on
  const filters=el('nav',undefined,'gallery-filters');filters.setAttribute('aria-label','Filtrar imágenes');root.append(filters);
  for(const [key,title]of [['all','Todas'],...Object.entries(IMAGE_CATEGORIES)]){const control=button(title,()=>{filter=key;if(key!=='all')category.value=key;renderItems();});control.dataset.category=key;control.setAttribute('aria-pressed',String(key==='all'));filters.append(control);}
  const categoryLabel=el('label','Categoría de la nueva imagen');const category=el('select');for(const [key,title]of Object.entries(IMAGE_CATEGORIES)){const option=el('option',title);option.value=key;category.append(option);}category.value=initialCategory;category.disabled=!writable;categoryLabel.append(category);root.append(categoryLabel);
- const upload=el('div',undefined,'campaign-image-drop');const file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.hidden=true;
- const choose=button('Subir imagen',()=>file.click());choose.disabled=!writable;upload.append(choose,el('span','o arrástrala aquí · mapas 8 MB / 4096 px; otras imágenes 4 MB / 2560 px'),file);root.append(upload);
+ const file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.disabled=!writable;const drop=imageDrop(file),upload=drop.element;upload.hidden=!writable;root.append(upload);
  const retry=button('Reintentar la misma carga',()=>void send());retry.hidden=true;root.append(retry);
  const discard=button('Descartar reintento',()=>{if(busy)return;pending=null;retry.hidden=true;discard.hidden=true;status.textContent='Reintento descartado. Revisa la lista para reutilizar o eliminar cualquier carga ya reservada.';});discard.hidden=true;root.append(discard);
  const remove=deletionDialog({api,onError,onComplete:()=>refresh()});
@@ -54,21 +54,22 @@ export function campaignImages(parent,{campaignId,api,onSelect,onError=()=>{},on
   }
   if(!visible.length)list.append(el('p','No hay imágenes en este filtro.','note'));revealContent(list);
  }
- async function send(){if(!pending||busy||disposed)return;busy=true;choose.disabled=true;retry.disabled=true;status.textContent='Subiendo imagen optimizada…';
-  try{const result=pending.category==='map'?await sendMap(pending):await api(`/game/campaign-images/${campaignId}/upload?category=${pending.category}`,pending.blob,pending.id);if(disposed)return;pending=null;retry.hidden=true;discard.hidden=true;onSelect?.(result.id);await refresh();}
-  catch(error){retry.hidden=false;discard.hidden=false;await failure(error);}finally{busy=false;choose.disabled=!writable;retry.disabled=false;}
+ async function send(){if(!pending||busy||disposed)return;busy=true;file.disabled=true;retry.disabled=true;status.textContent='Subiendo imagen optimizada…';
+  try{const result=pending.category==='map'?await sendMap(pending):await api(`/game/campaign-images/${campaignId}/upload?category=${pending.category}`,pending.blob,pending.id);if(disposed)return;pending=null;retry.hidden=true;discard.hidden=true;drop.preview(imageUrl(campaignId,result.id));onSelect?.(result.id);await refresh();}
+  catch(error){retry.hidden=false;discard.hidden=false;await failure(error);}finally{busy=false;file.disabled=!writable;retry.disabled=false;}
  }
- async function sendMap(item){
-  if(!item.hash){const hash=await crypto.subtle.digest('SHA-256',await item.blob.arrayBuffer());item.hash=[...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('');}
-  const upload=await api(`/game/map-uploads/${campaignId}/init`,{bytes:item.blob.size,hash:item.hash},item.id);
-  if(upload.ready)return {id:upload.id};
-  if(!upload.assembled)for(let index=0;index<Math.ceil(item.blob.size/1000000);index++){if(disposed)throw new Error('Carga interrumpida. Puedes eliminar la reserva pendiente desde Galería.');status.textContent=`Subiendo mapa · fragmento ${index+1} de ${Math.ceil(item.blob.size/1000000)}`;await api(`/game/map-uploads/${campaignId}/${upload.id}/parts/${index}`,item.blob.slice(index*1000000,(index+1)*1000000,'image/webp'),item.id);}
-  status.textContent='Validando mapa y liberando fragmentos temporales…';return api(`/game/map-uploads/${campaignId}/${upload.id}/finish`,{},item.id,{timeout:29000});
- }
- async function select(source){if(!source||busy||!writable)return;if(pending){status.textContent='Resuelve primero la carga pendiente con Reintentar; también puedes eliminar su reserva desde la lista.';return;}busy=true;choose.disabled=true;status.textContent='Optimizando imagen…';
-  try{const selectedCategory=category.value,blob=await optimizeCampaignImage(source,{map:selectedCategory==='map'});if(disposed)return;pending={blob,id:crypto.randomUUID(),category:selectedCategory};}catch(error){await failure(error);}finally{busy=false;choose.disabled=!writable;file.value='';}
+ async function sendMap(item){return uploadCampaignMap(api,campaignId,item,message=>{if(!disposed)status.textContent=message;},()=>disposed);}
+ async function select(source){if(!source||busy||!writable)return;if(pending){status.textContent='Resuelve primero la carga pendiente con Reintentar; también puedes eliminar su reserva desde la lista.';return;}busy=true;file.disabled=true;status.textContent='Optimizando imagen…';
+  try{const selectedCategory=category.value,blob=await optimizeCampaignImage(source,{map:selectedCategory==='map'});if(disposed)return;pending={blob,id:crypto.randomUUID(),category:selectedCategory};}catch(error){await failure(error);}finally{busy=false;file.disabled=!writable;file.value='';}
   if(pending)await send();
  }
- file.addEventListener('change',()=>void select(file.files[0]));upload.addEventListener('dragover',event=>event.preventDefault());upload.addEventListener('drop',event=>{event.preventDefault();void select(event.dataTransfer.files[0]);});
+ file.addEventListener('change',()=>void select(file.files[0]));
  const update=button('Actualizar imágenes',()=>void refresh());root.append(update);void refresh();return {refresh,destroy(){disposed=true;remove.destroy();pending=null;}};
+}
+
+export async function uploadCampaignMap(api,campaignId,item,onProgress=()=>{},cancelled=()=>false){
+ if(!item.hash){const hash=await crypto.subtle.digest('SHA-256',await item.blob.arrayBuffer());item.hash=[...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('');}
+ const upload=await api(`/game/map-uploads/${campaignId}/init`,{bytes:item.blob.size,hash:item.hash},item.id);if(upload.ready)return {id:upload.id};
+ if(!upload.assembled)for(let index=0;index<Math.ceil(item.blob.size/1000000);index++){if(cancelled())throw new Error('Carga interrumpida. Revisa la reserva desde Galería.');onProgress(`Subiendo mapa · fragmento ${index+1} de ${Math.ceil(item.blob.size/1000000)}`);await api(`/game/map-uploads/${campaignId}/${upload.id}/parts/${index}`,item.blob.slice(index*1000000,(index+1)*1000000,'image/webp'),item.id);}
+ onProgress('Validando mapa…');return api(`/game/map-uploads/${campaignId}/${upload.id}/finish`,{},item.id,{timeout:29000});
 }

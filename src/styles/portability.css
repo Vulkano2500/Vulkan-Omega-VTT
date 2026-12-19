@@ -86,3 +86,19 @@
 }
 @media(hover:none){.profile-avatar-picker .has-image .profile-avatar-overlay { opacity:1; justify-content:flex-end; background:linear-gradient(transparent 40%,#000b); font-size:.75rem; }.profile-avatar-picker .has-image .profile-upload-icon { width:24px; height:24px; }}
 @media(prefers-reduced-motion:reduce){.profile-avatar-overlay,.profile-avatar-picker .portrait-drop img,.profile-edit-name::after,.password-match-track span{transition:none}}
+
+/* Todas las áreas de imagen comparten la interacción del perfil. */
+.image-drop,.portrait-picker:not(.profile-avatar-picker) .portrait-drop { position:relative; display:block; width:100%; min-height:180px; padding:0; overflow:hidden; border:1px dashed #ba896c; border-radius:16px; background:#110f10a6; cursor:pointer; }
+.image-drop { aspect-ratio:16/9; max-height:320px; }
+.portrait-picker:not(.profile-avatar-picker) .portrait-drop { aspect-ratio:1; max-width:320px; }
+.image-drop > img,.portrait-picker:not(.profile-avatar-picker) .portrait-drop > img { display:block; position:absolute; inset:0; width:100%; height:100%; max-width:none; object-fit:contain; border-radius:inherit; transition:filter 180ms; outline:1px solid #ffffff1a; outline-offset:-1px; }
+.portrait-picker:not(.profile-avatar-picker) .portrait-drop > img { object-fit:cover; }
+.image-drop.has-image .profile-avatar-overlay,.portrait-drop.has-image .profile-avatar-overlay { opacity:0; background:#0006; }
+.image-drop.has-image:is(:hover,:focus-visible) .profile-avatar-overlay,.portrait-drop.has-image:is(:hover,:focus-visible) .profile-avatar-overlay { opacity:1; }
+.image-drop.has-image:is(:hover,:focus-visible)>img,.portrait-drop.has-image:is(:hover,:focus-visible)>img { filter:brightness(.55); }
+.image-drop:focus-visible { outline:2px solid #ffc18b; outline-offset:3px; }
+.image-drop.is-dragging { border-color:#ffb77f; box-shadow:inset 0 0 0 2px #ffb77f; }
+.image-drop:has(input:disabled) { cursor:default; opacity:.65; }
+.image-drop[hidden],.image-drop > img[hidden],.scene-preview[hidden] { display:none; }
+@media(hover:none){.image-drop.has-image .profile-avatar-overlay,.portrait-drop.has-image .profile-avatar-overlay{opacity:1;justify-content:flex-end;background:linear-gradient(transparent 45%,#000c);font-size:.75rem}}
+@media(prefers-reduced-motion:reduce){.image-drop>img,.portrait-drop>img{transition:none}}

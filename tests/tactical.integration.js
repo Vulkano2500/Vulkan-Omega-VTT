@@ -1,4 +1,4 @@
-// MANUAL ONLY: local server and disposable database/Storage, migrations 001–009.
+// MANUAL ONLY: local server and disposable database/Storage, migrations 001–014.
 // Creates test data; keeps it for inspection. Never point .env.test at production.
 const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID,createHash}=require('node:crypto');
 test('escenas, control, versiones, PG canónicos, solicitudes y cargas por fragmentos',async()=>{
@@ -62,12 +62,37 @@ test('escenas, control, versiones, PG canónicos, solicitudes y cargas por fragm
   await denied(player,`${base}/tactical/hp`,{kind:'npc',targetId:enemy,version:exact.version,current:1,temp:0});
   await ok(gm,`${base}/tactical/hp`,{kind:'npc',targetId:enemy,version:exact.version,current:10,temp:0});assert.equal((await ok(player,`${base}/tactical`)).targets.find(t=>t.id===enemy).healthState,'Moribundo');
   gmBoard=await ok(gm,`${base}/tactical`);await ok(gm,`${base}/tactical/scenes`,{...config,id:first,version:gmBoard.scene.version,gridSize:70});gmBoard=await ok(gm,`${base}/tactical`);assert.equal(gmBoard.scene.grid_size,70);assert.equal(Number(gmBoard.tokens.find(t=>t.id===token).size),1);
+  // SQL 014: preparación atómica, privacidad, llegadas y navegación entre escenas.
+  const sourceBoard=await ok(gm,`${base}/tactical`),sourceRoom=await ok(gm,`${base}/narrative`);
+  const preparation={name:'Destino preparado',imageId:init.id,gridSize:70,gridType:'square',gridVisible:true,gridLineWidth:2,snap:true,metersPerCell:2.5,predecessorId:first,predecessorVersion:sourceBoard.scene.version,replaceNext:false,fogFull:true,
+   tokens:sourceBoard.tokens.map((t,i)=>({kind:t.character_id?'character':'npc',targetId:t.character_id||t.npc_id,x:35+i*70,y:35,size:Number(t.size),visible:Boolean(t.character_id)})),
+   marks:[{type:'reveal',points:[{x:25,y:35},{x:105,y:35}],width:70,color:'#f4cf86',angle:60}]};
+  await denied(player,`${base}/tactical/prepare`,preparation);await denied(outsider,`${base}/tactical/prepare`,preparation);
+  await denied(gm,`${base}/tactical/prepare`,{...preparation,tokens:[]},409);
+  await denied(gm,`${base}/tactical/prepare`,{...preparation,tokens:[...preparation.tokens,preparation.tokens[0]]},400);
+  await denied(gm,`${base}/tactical/prepare`,{...preparation,gridLineWidth:0},400);
+  await denied(gm,`${base}/tactical/prepare`,{...preparation,predecessorVersion:sourceBoard.scene.version-1},409);
+  const createOperation=randomUUID(),destination=(await ok(gm,`${base}/tactical/prepare`,preparation,createOperation)).id;
+  assert.equal((await ok(gm,`${base}/tactical/prepare`,preparation,createOperation)).id,destination);
+  assert.equal((await ok(player,`${base}/tactical`)).scene.id,first);await denied(player,`${base}/tactical?sceneId=${destination}`);
+  const privateDestination=await ok(gm,`${base}/tactical?sceneId=${destination}`);assert.equal(privateDestination.scene.fog_full,true);assert.equal(Number(privateDestination.scene.grid_line_width),2);assert.equal(Number(privateDestination.scene.meters_per_cell),2.5);assert.equal(privateDestination.tokens.length,sourceBoard.tokens.length);assert.equal(privateDestination.marks.length,1);
+  const linked=await ok(gm,`${base}/tactical`);assert.equal(linked.scene.next_scene_id,destination);
+  const go={sceneId:first,version:sourceRoom.state.version,sceneVersion:linked.scene.version};await denied(player,`${base}/tactical/next`,go);await denied(gm,`${base}/tactical/next`,{...go,sceneVersion:sourceBoard.scene.version},409);
+  await ok(gm,`${base}/tactical/next`,go);const arrived=await ok(player,`${base}/tactical`);assert.equal(arrived.scene.id,destination);assert.equal(arrived.tokens.length,1);const arrival=preparation.tokens.find(t=>t.targetId===pc);assert.equal(arrived.tokens[0].x,arrival.x);assert.equal(arrived.tokens[0].y,arrival.y);assert.equal(arrived.marks[0].data.type,'reveal');
+  await denied(gm,`${base}/tactical/next`,{sceneId:destination,version:(await ok(gm,`${base}/narrative`)).state.version,sceneVersion:privateDestination.scene.version},409);
+  await ok(gm,`${base}/tactical/activate`,{sceneId:first,version:(await ok(gm,`${base}/narrative`)).state.version});
+  assert.equal((await ok(gm,`${base}/tactical`)).tokens.find(t=>t.id===token).x,sourceBoard.tokens.find(t=>t.id===token).x);
+  await ok(gm,`${base}/tactical/scene-delete`,{sceneId:destination,version:privateDestination.scene.version});assert.equal((await ok(gm,`${base}/tactical`)).scene.next_scene_id,null);
   const session=(await ok(gm,`${base}/encounter`)).current;await ok(gm,`${base}/encounter/pause`,{encounterId:session.id,version:session.version});await denied(player,`${base}/tactical/marks`,{sceneId:first,data:mark},409);
   let afterPause=await ok(gm,`${base}/narrative`);await ok(gm,`${base}/narrative/mode`,{version:afterPause.state.version,mode:'narrative'});assert.equal((await ok(player,`${base}/narrative`)).state.mode,'narrative');
   const paused=(await ok(gm,`${base}/encounter`)).current;await ok(gm,`${base}/encounter/end`,{encounterId:paused.id,version:paused.version});encounter=null;
   afterPause=await ok(gm,`${base}/narrative`);await ok(gm,`${base}/narrative/mode`,{version:afterPause.state.version,mode:'tactical'});
   const prepared=await ok(gm,`${base}/tactical`);await ok(gm,`${base}/tactical/fog`,{sceneId:first,version:prepared.scene.version,full:true});
   await ok(gm,`${base}/tactical/marks`,{sceneId:first,data:{...mark,type:'reveal',width:100}});await denied(player,`${base}/tactical/marks`,{sceneId:first,data:mark},409);
+
+  const offline=(await ok(gm,`${base}/tactical/prepare`,{...preparation,name:'Preparada sin sesión',predecessorId:null,predecessorVersion:null,tokens:[]})).id;
+  const offlineScene=await ok(gm,`${base}/tactical?sceneId=${offline}`);assert.equal(offlineScene.scene.fog_full,true);assert.equal((await ok(gm,`${base}/tactical`)).scene.id,first);
+  await ok(gm,`${base}/tactical/scene-delete`,{sceneId:offline,version:offlineScene.scene.version});
 
  }finally{clearInterval(timer);if(c&&encounter){const r=await gm.call(`/campaigns/${c}/encounter`);if(r.status===200&&r.data.current)await gm.call(`/campaigns/${c}/encounter/end`,{encounterId:r.data.current.id,version:r.data.current.version});}}
 });

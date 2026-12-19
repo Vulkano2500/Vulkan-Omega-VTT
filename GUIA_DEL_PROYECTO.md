@@ -2,9 +2,10 @@
 
 ## Estado de la entrega
 
-**18 de diciembre de 2026 · 0.6.0 y SQL 013 corregido aplicados por el usuario.
-Entrega 0.6.1 · Perfil horizontal, menú de avatar y validaciones de cuenta.
-Pendiente de compilación, pruebas y validación del usuario. Etapa 6 en pruebas.**
+**19 de diciembre de 2026 · Versión 0.6.1 validada por el usuario.
+Entrega 0.6.2 · Preparación de escenas en cinco pasos, llegadas, niebla y navegación.
+Requiere SQL 014 después de SQL 013. Sin variables de entorno nuevas.
+Pendiente de compilación, pruebas y validación del usuario.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -4713,3 +4714,138 @@ Archivos incluidos en el ZIP incremental:
 - `tests/account-validation-ui.test.js`
 - `tests/account-validation.test.js`
 - `tests/profile-import.integration.js`
+
+
+## Entrega 0.6.2 · Preparación de escenas y transiciones (19/12/2026)
+
+### Registro y alcance
+
+- **0.6.1 validada por el usuario:** perfil, cambio de nombre y contraseña, avatar,
+  registro y menú funcionan correctamente según su confirmación.
+- **Commit sugerido:** `feat: preparar escenas con llegadas niebla y transición`.
+  Es una etiqueta propuesta para tu registro: el asistente no creó ningún commit.
+- 0.6.2 añade acciones de escena con iconos y tooltips uniformes: crear, mostrar,
+  duplicar, recargar, siguiente y eliminar. Eliminar queda separado, en rojo y
+  solicita confirmación con el nombre. La escena activa no se puede eliminar.
+- Se elimina el selector plegable de mapa del editor táctico. «Crear escena» abre
+  el asistente. El nombre y la cuadrícula de una escena guardada siguen siendo editables.
+- El GM también puede abrir «Crear escena» desde **Campaña → Preparación de escenas**,
+  sin iniciar sesión de juego. Los jugadores no reciben estas herramientas ni pueden
+  usar sus endpoints. Las campañas archivadas siguen siendo de consulta.
+- Todas las entradas de imágenes adoptan el área de clic/arrastre sin botón interno:
+  perfil, personajes, NPC, galerías, portadas y sustitución de mapa al importar.
+  Se conservan los recortes de retratos, optimización, cuotas y reintentos existentes.
+  El selector de archivos JSON conserva su función propia.
+
+### Aplicar esta entrega
+
+1. Si utilizas las copias manuales, conserva una copia válida antes de actualizar.
+   Para una copia previa al SQL 014 utiliza la herramienta 0.6.1 que todavía tienes.
+2. Extrae el ZIP y copia su contenido en la raíz del proyecto, respetando carpetas
+   y reemplazando únicamente los archivos incluidos. No borres otros archivos.
+   El ZIP incluye archivos nuevos y modificados, la guía acumulativa y las pruebas
+   de regresión; no contiene `.env`, claves, dependencias ni `dist`.
+3. En **Supabase → SQL Editor**, abre una consulta nueva y pega **todo** el archivo
+   `sql/014_preparacion_escenas.sql`. Ejecútalo completo después del SQL 013.
+   No repitas SQL 009–013. No se eliminan las escenas, imágenes ni fichas existentes.
+   No se crean tablas nuevas; se conservan las políticas y permisos privados.
+4. Comprueba en una consulta separada:
+
+   ```sql
+   SELECT max(version) AS version_actual FROM vulkan_game.schema_versions;
+   SELECT column_name
+   FROM information_schema.columns
+   WHERE table_schema='vulkan_game' AND table_name='tactical_scenes'
+     AND column_name IN ('next_scene_id','grid_line_width');
+   ```
+
+   Debe aparecer **14** y las dos columnas. El primer paso no queda completado
+   si SQL Editor muestra un error, aunque hayas ejecutado luego la comprobación.
+5. No hay nuevas variables de entorno ni ajustes de Realtime. El bucket de mapas
+   mantiene el límite de **8 MB** que ya configuraste. Conserva sus permisos privados.
+6. Ejecuta tú las compilaciones y comprobaciones que acostumbras. Para los tests
+   de integración usa exclusivamente un proyecto descartable con SQL 001–014,
+   `.env.test` y los usuarios de prueba indicados en la guía. Nunca producción.
+7. Revisa `git status` y agrega exclusivamente los archivos de esta entrega. Puedes
+   usar el mensaje de commit sugerido. Haz el commit y el push a tu rama de producción.
+   Vercel desplegará la actualización desde GitHub si mantienes esa integración;
+   espera **Ready** y comprueba que el despliegue corresponda al commit nuevo.
+   Si no se inicia, usa **Redeploy** para ese commit. No necesitas modificar variables.
+8. Abre el dominio gratuito de producción y recarga para cargar los archivos nuevos.
+   Conserva `APP_ORIGIN` igual al origen HTTPS exacto de esa dirección.
+
+### Preparar una escena
+
+1. **Mapa y nombre.** Desde la campaña o el panel táctico del GM, pulsa Crear escena.
+   Haz clic en el área o arrastra una imagen; puedes elegir un mapa existente de la
+   galería. Se optimiza y sube como mapa. Debajo escribe su nombre. Si una carga falla,
+   reintenta la misma carga antes de seleccionar otra. Una imagen ya subida permanece
+   en Galería aunque canceles el asistente y se puede eliminar si no está en uso.
+2. **Cuadrícula.** La vista previa muestra el mapa. Elige mostrar/ocultar cuadrícula,
+   cuadrada/hexagonal, tamaño de 16–200 px, grosor de línea de 0,5–6 px y equivalencia
+   de 0,1–1000 metros por casilla. Por defecto se toma la configuración del tablero
+   actual. Las fichas siguen expresando su tamaño en casillas.
+3. **Llegadas.** Selecciona cada ficha del origen y haz clic en su lugar de llegada.
+   Después puedes arrastrarla o ajustar el zoom con la rueda. Una marca indica cuáles
+   ya tienen llegada. Debes asignar todas; las coordenadas del mapa anterior no se
+   consideran una llegada preparada automáticamente.
+4. **Conexión.** Selecciona la escena anterior; aparece la compartida por defecto.
+   El interruptor alterna origen con sus fichas y destino con las llegadas preparadas.
+   Si cambias el origen y faltan fichas, vuelve al paso 3. Si ya tenía una siguiente,
+   confirma expresamente la sustitución; la escena anterior sigue guardada.
+5. **Niebla y criaturas.** Puedes cubrir todo y revelar zonas con el pincel, volver
+   a cubrirlas, deshacer pinceladas o borrarlas. Selecciona un NPC/enemigo preparado,
+   pulsa Mano y haz clic para situarlo; decide su visibilidad y tamaño. Las criaturas
+   nuevas se proponen ocultas. Selecciona una ficha para ajustar esos valores.
+   «Crear escena» sustituye a «Siguiente» únicamente en este paso.
+
+Todo el borrador es privado hasta confirmarlo. La creación guarda escena, fichas,
+niebla y enlace al origen en una transacción. Si el origen cambia mientras preparas,
+se informa del conflicto: vuelve al paso 4, selecciona otra vez el origen y revisa
+las llegadas. Si falla la conexión y no se sabe si se guardó, el botón permite
+reintentar la misma operación, sin crear una segunda escena.
+
+Para mostrar la primera escena usa Mostrar a la mesa durante una sesión en curso.
+Después, Siguiente escena activa el destino enlazado con sus propias fichas y niebla.
+Si no hay destino, pregunta si deseas prepararlo. Los demás clientes detectan el
+cambio mediante la sincronización de sala existente (consulta cada tres segundos);
+la imagen y sus capas aparecen con fundido, respetando movimiento reducido. No
+se publica automáticamente una escena por crearla o previsualizarla.
+
+Cambiar el mapa del borrador reinicia niebla, llegadas y criaturas adicionales.
+Cambiar tamaño/forma/ajuste de cuadrícula obliga a confirmar de nuevo las llegadas.
+Los cambios de visibilidad de un NPC preparado no lo publican anticipadamente;
+se hacen efectivos cuando se muestra su escena. La niebla sigue siendo ocultación
+visual, conforme al acuerdo de primera versión, no protección de regiones del archivo.
+
+### Validación pendiente del usuario
+
+- Crear una escena con y sin sesión abierta; cancelar sin alterar la escena compartida.
+- Abrir el asistente en escritorio y pantalla pequeña: cinco pasos legibles, mapa
+  utilizable, pie visible, avance/retroceso y contenido sin solapamientos.
+- Comprobar área de clic/arrastre y preview en perfil, personaje, NPC, portada,
+  Galería e importación; comprobar recorte de retratos y reintentos de carga.
+- Probar cuadrícula cuadrada/hexagonal, líneas finas/gruesas, ocultarla, 70 px y
+  2,5 m por casilla; confirmar que fichas de una casilla mantienen su proporción.
+- Con GM y dos jugadores, colocar llegadas distintas, preparar niebla y un enemigo
+  oculto. Comparar origen/destino y confirmar que nada cambia para los jugadores
+  hasta pulsar Mostrar/Siguiente. Comprobar fundido, posiciones y visibilidad final.
+- Cambiar origen o cuadrícula después de definir llegadas: exigir las pendientes.
+  Mover una ficha del origen desde otra pestaña: detectar el conflicto al guardar.
+- Intentar Siguiente sin destino; cancelar y luego aceptar preparar uno. Probar
+  cambio de escena en sesión pausada y confirmar que el servidor lo bloquea.
+- Duplicar una escena; comprobar posiciones, niebla y grosor. Confirmar/cancelar
+  eliminación; eliminar destino inactivo y comprobar que se desvincula del origen.
+- Regresión: mano, arrastre simultáneo, chat/dados, medición en metros, dibujos en vivo,
+  control y aprobación de NPC, privacidad de PG y paneles plegables.
+- Tests escritos/ampliados: `npm test` y `npm run test:tactical` (este último solo
+  con servidor y base/Storage de prueba aislados). El asistente **no los ejecutó**.
+
+Las copias creadas con la nueva herramienta requieren SQL 014. La lectura/verificación
+conserva compatibilidad con archivos de esquema 13 y 14. Si restauras una copia 13
+sobre el proyecto vacío destinado a recuperación, aplica SQL 014 antes de usar 0.6.2.
+Los nuevos enlaces y grosores forman parte del respaldo. La importación portátil
+conserva el grosor pero no conecta UUID de escenas de otra campaña automáticamente.
+
+Referencias técnicas consultadas: [tablas y restricciones de Supabase](https://supabase.com/docs/guides/database/tables)
+y [registro de cambios de Supabase](https://supabase.com/changelog).
