@@ -1,3 +1,4 @@
+import {overlayPanel} from './overlay-panel.js';
 import {revealContent} from './loading.js';
 function node(tag,text,className) {
   const result=document.createElement(tag);if(text!==undefined)result.textContent=text;if(className)result.className=className;return result;
@@ -34,8 +35,8 @@ export function encounterPanel(parent,{campaign,participantCount,api,mutate,conn
   };
   const pause=button('Pausar',change('pause'));const resume=button('Reanudar',change('resume'),'primary');const end=button('Finalizar sesión',change('end'),'secondary danger');
   actions.append(enter,leave,pause,resume,end);
-  const details=node('details',undefined,'encounter-history');details.append(node('summary','Historial de sesiones'));
-  const list=node('ol');const older=button('Cargar anteriores',()=>void refreshHistory());older.hidden=true;details.append(list,older);box.append(details);
+  const historyPanel=overlayPanel('Historial de sesiones',{onOpen:()=>{if(!historyLoaded)return refreshHistory();}});const details=historyPanel.button;
+  const list=node('ol');const older=button('Cargar anteriores',()=>void refreshHistory());older.hidden=true;historyPanel.body.append(list,older);box.append(details);
   const localLoading=node('div',undefined,'encounter-local-loading');localLoading.setAttribute('aria-hidden','true');
   for(let i=0;i<3;i++)localLoading.append(node('span',undefined,'skeleton-line'));box.insertBefore(localLoading,form);
   const retry=button('Reintentar carga de sesión',()=>void refresh({foreground:true}));retry.hidden=true;box.append(retry);
@@ -53,7 +54,6 @@ export function encounterPanel(parent,{campaign,participantCount,api,mutate,conn
       before=result.nextBefore;older.hidden=!before;
     }catch(error){if(!disposed){older.hidden=false;older.textContent='Reintentar historial';await onError(error);}}finally{historyLoading=false;older.disabled=false;if(older.textContent==='Cargando historial…')older.textContent='Cargar anteriores';}
   }
-  details.addEventListener('toggle',()=>{if(details.open&&!historyLoaded)void refreshHistory();});
   function update(value) {
     if(disposed || (data && Date.parse(value.serverNow)<Date.parse(data.serverNow)))return;const first=!data;data=value;const current=value.current;
     box.setAttribute('aria-busy','false');localLoading.hidden=true;retry.hidden=true;
@@ -83,7 +83,7 @@ export function encounterPanel(parent,{campaign,participantCount,api,mutate,conn
     }}finally{refreshing=false;retry.disabled=false;}
   }
   const interval=setInterval(()=>{if(connection.current()?.campaignId!==campaign.id)void refresh();},15000);
-  void refresh({foreground:true});return {update,refresh,destroy(){disposed=true;clearInterval(interval);}};
+  void refresh({foreground:true});return {update,refresh,destroy(){historyPanel.destroy();disposed=true;clearInterval(interval);}};
 }
 export async function adminEncounters(parent,{api,mutate,reload,onError,isCurrent}) {
   const result=await api('/game/encounters/admin');if(!isCurrent())return;

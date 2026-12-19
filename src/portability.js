@@ -2,7 +2,7 @@ import {uploadMapParts} from '../shared/image-upload.mjs';
 import {imageProgress,notify} from './feedback.js';
 import {imageDrop} from './image-drop.js';
 import {reviewCharacter,stripMedia,tableSource} from '../shared/legacy-import.mjs';
-import fields from '../shared/sheet.json';
+import {requestSummary} from './request-summary.js';
 import {portraitPicker} from './portrait-picker.js';
 import {optimizeCampaignImage} from './campaign-images.js';
 function el(tag,text,className){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(className)n.className=className;return n;}
@@ -20,26 +20,29 @@ export async function exportTable(api,campaignId,onError,{isCurrent=()=>true,onD
  }catch(error){await onError(error);}
 }
 export function importDialog({api,campaignId=null,onError,onDraft,onClose,onComplete}){
- let disposed=false,step=0,busy=false,raw=null,source=null,review=null,portrait=null,mapFile=null,mapId=null,mapBlob=null,mapDrop=null,importProgress=null,job=null,closed=false;const uploaded=new Map(),operations=new Map(),portraitBlobs=new Map();
+ let disposed=false,step=0,busy=false,raw=null,source=null,review=null,portrait=null,mapFile=null,mapId=null,mapBlob=null,mapDrop=null,importProgress=null,job=null,closed=false,characterReview=null,reviewPortraitUrl=null,embeddedPortrait=null;const uploaded=new Map(),operations=new Map(),portraitBlobs=new Map();
  const dialog=el('dialog',undefined,'portability-dialog glass');dialog.setAttribute('aria-label',campaignId?'Importar mesa':'Importar personaje');const title=el('h2',campaignId?'Importar mesa del GM':'Importar ficha de personaje');
  const nav=el('nav',undefined,'portability-stepper');nav.setAttribute('aria-label','Pasos de importación');const steps=['Leer archivo','Revisar datos','Asignar destino','Confirmar'].map(label=>{const n=el('span',label);nav.append(n);return n;});
  const content=el('div',undefined,'portability-body'),feedback=el('p','','note');feedback.setAttribute('role','status');const footer=el('footer',undefined,'actions');
  const previous=button('Anterior',()=>{if(!busy&&!job){step--;render();}}),next=button('Siguiente',()=>advance(),true),close=button('Cancelar',()=>{if(!busy&&(!job||window.confirm('¿Cerrar? Revisa Galería o retratos para eliminar cargas sin uso.'))){dialog.close();}});footer.append(close,previous,next);dialog.append(title,nav,content,feedback,footer);document.body.append(dialog);
  const file=el('input');file.type='file';file.accept='.json,application/json';const filePane=el('section');filePane.append(el('label','JSON exportado desde Vulkan'),file,el('p','Hasta 32 MB. Solo se analiza; no se ejecuta ni se sobrescriben fichas existentes.','note'));
  const reviewPane=el('section'),destination=el('section'),final=el('section');const bindings=[];let sceneName;
- function cleanup(){if(closed)return;closed=true;disposed=true;portrait?.destroy();dialog.remove();onDraft(false);onClose();}
+ function clearCharacterReview(){characterReview?.destroy();characterReview=null;if(reviewPortraitUrl)URL.revokeObjectURL(reviewPortraitUrl);reviewPortraitUrl=null;}
+ function cleanup(){if(closed)return;closed=true;disposed=true;clearCharacterReview();portrait?.destroy();dialog.remove();onDraft(false);onClose();}
  dialog.addEventListener('close',cleanup,{once:true});dialog.addEventListener('cancel',event=>{if(busy||job)event.preventDefault();});
- function render(){steps.forEach((n,i)=>{n.setAttribute('aria-current',i===step?'step':'false');});content.replaceChildren([filePane,reviewPane,destination,final][step]);previous.hidden=step===0;previous.disabled=Boolean(job);next.textContent=step===3?'Confirmar importación':'Siguiente';next.disabled=busy;}
+ function render(){steps.forEach((n,i)=>{n.setAttribute('aria-current',i===step?'step':'false');});content.replaceChildren([filePane,reviewPane,destination,final][step]);previous.hidden=step===0;previous.disabled=Boolean(job);next.textContent=step===3?'Confirmar importación':'Siguiente';next.disabled=busy;if(step===2&&embeddedPortrait&&portrait){const source=embeddedPortrait;embeddedPortrait=null;void portrait.prepareFile(source);}}
  async function read(){
   if(!file.files[0]||file.files[0].size>32000000)throw new Error('Selecciona un JSON de hasta 32 MB.');raw=JSON.parse(await file.files[0].text());source=stripMedia(raw);review=await api('/game/imports/review',{source,campaignId},crypto.randomUUID());if(disposed)return;
   if(review.previous)throw new Error('Ese archivo ya fue importado; comprueba tu biblioteca o las escenas de la campaña.');
-  reviewPane.replaceChildren(el('h3','Resultado del análisis'));for(const warning of review.warnings)reviewPane.append(el('p',warning,'import-warning'));
+  clearCharacterReview();reviewPane.replaceChildren(el('h3','Resultado del análisis'));for(const warning of review.warnings)reviewPane.append(el('p',warning,'import-warning'));
   destination.replaceChildren();bindings.length=0;portrait?.destroy();portrait=null;mapId=null;mapBlob=null;uploaded.clear();operations.clear();portraitBlobs.clear();
   if(!campaignId){
-   if(review.description)reviewPane.append(el('p',review.description));const table=el('dl',undefined,'import-sheet-summary');for(const [,key,label] of fields){const value=review.sheet[key];if(value!==''&&value!==false&&value!==undefined){table.append(el('dt',label),el('dd',Array.isArray(value)?value.map(row=>`${row.name} · ${row.bonus} · ${row.damage}`).join('\n'):String(value)));}}reviewPane.append(table);
+   const embedded=reviewCharacter(raw).image,original=dataFile(embedded);if(original)reviewPortraitUrl=URL.createObjectURL(original);
+   if(review.description)reviewPane.append(el('p',review.description));
+   characterReview=requestSummary(reviewPane,{payload:{sheet:review.sheet,description:review.description},portrait:null,owner_name:review.sheet.player_name||'Jugador'},{api,onError,portraitSource:reviewPortraitUrl,title:'Ficha importada · solo lectura'});
    destination.append(el('h3','Tu biblioteca personal'),el('p','La ficha se crea como nueva y queda a tu nombre. Podrás solicitar después su incorporación a una campaña.'));
-   const area=el('div');destination.append(area);portrait=portraitPicker(area,{api,onError,onChange:()=>onDraft(true)});const embedded=reviewCharacter(raw).image,original=dataFile(embedded);
-   if(original)destination.append(button('Encuadrar el retrato del JSON',()=>portrait.openFile(original)));else if(embedded)destination.append(el('p','La imagen externa no se descarga automáticamente. Súbela si quieres conservarla.','import-warning'));
+   const area=el('div');destination.append(area);portrait=portraitPicker(area,{api,onError,onChange:()=>onDraft(true)});
+   embeddedPortrait=original;if(!original&&embedded)destination.append(el('p','La imagen externa no se descarga automáticamente. Súbela si quieres conservarla.','import-warning'));
   }else{
    const table=tableSource(raw);reviewPane.append(el('p',`${review.tokens.length} fichas. Se requiere asignación explícita: no se vincula por nombre.`));
    const label=el('label','Nombre de la escena nueva');sceneName=el('input');sceneName.maxLength=100;sceneName.value=table.scene?.name||'Mesa importada';label.append(sceneName);destination.append(label);
@@ -54,7 +57,7 @@ export function importDialog({api,campaignId=null,onError,onDraft,onClose,onComp
  }
  async function advance(){if(busy)return;busy=true;next.disabled=true;previous.disabled=true;
   try{if(step===0)await read();if(disposed)return;
-   if(step===2){if(campaignId&&(!sceneName.value.trim()||!mapFile||bindings.some(b=>!b.mode.value||b.mode.value==='link'&&!b.target.value||b.mode.value==='new'&&b.kind==='character'&&!b.owner.value)))throw new Error('Completa nombre, mapa y destinos de fichas.');if(campaignId&&bindings.some(b=>b.mode.value==='new'&&b.kind==='character'&&dataFile(b.token.image)&&b.owner.value!==review.actorId))throw new Error('Importa el personaje con retrato desde la cuenta de su propietario y luego vincúlalo.');if(portrait?.busy())throw new Error('Termina o cancela el recorte antes de continuar.');}
+   if(step===2){if(campaignId&&(!sceneName.value.trim()||!mapFile||bindings.some(b=>!b.mode.value||b.mode.value==='link'&&!b.target.value||b.mode.value==='new'&&b.kind==='character'&&!b.owner.value)))throw new Error('Completa nombre, mapa y destinos de fichas.');if(campaignId&&bindings.some(b=>b.mode.value==='new'&&b.kind==='character'&&dataFile(b.token.image)&&b.owner.value!==review.actorId))throw new Error('Importa el personaje con retrato desde la cuenta de su propietario y luego vincúlalo.');if(portrait?.busy())throw new Error('Espera a que termine la carga del retrato, reintenta o quítalo antes de continuar.');}
    if(step<3){step++;render();return;}
    if(!job){job={id:crypto.randomUUID(),body:{source,fingerprint:review.fingerprint,...(!campaignId?{portraitId:portrait.value()}: {name:sceneName.value,imageId:null,bindings:bindings.map(b=>({mode:b.mode.value,targetId:b.target.value||null,ownerId:b.owner.value||null,classification:b.classification.value,portraitId:null}))})}};}
    if(campaignId){

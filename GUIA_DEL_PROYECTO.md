@@ -2,9 +2,8 @@
 
 ## Estado de la entrega
 
-**19 de diciembre de 2026 · Versión 0.6.2 aplicada por el usuario, con incidencias
-reportadas en la subida de mapas y los botones de icono.
-Entrega 0.6.3 · Corrección de cargas, progreso por etapas y notificaciones.
+**19 de diciembre de 2026 · Entrega 0.6.5: paneles superpuestos, biblioteca de imágenes
+y retrato automático al importar JSON. Conserva la revisión resumida de 0.6.4.
 Sin SQL ni variables de entorno nuevas. Pendiente de tus compilaciones y pruebas.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
@@ -4946,3 +4945,147 @@ compilaciones, pruebas, aplicación, SQL, commits ni despliegues.**
 Documentación consultada para esta revisión:
 [observabilidad de Supabase](https://supabase.com/docs/guides/observability),
 [registro de cambios](https://supabase.com/changelog).
+
+
+## Entrega 0.6.4 · Revisión visual de personajes importados (19/12/2026)
+
+**0.6.3 validada por el usuario:** confirmó que las correcciones funcionan bien.
+**Commit sugerido:** `fix: reutilizar ficha resumida en revision de personajes importados`.
+Es un mensaje propuesto; el asistente no creó un commit.
+
+En Importar ficha de personaje → Revisar datos se sustituye la lista vertical
+por el mismo componente de las solicitudes de incorporación a campaña:
+
+- Retrato y nombre a la izquierda, con CA, velocidad y PG máximos debajo.
+- Raza, clase y nivel a la derecha; seis modificadores con sus valores originales
+  en óvalos, seguidos de ataques/conjuros e inventario.
+- «Ver Ficha» abre un panel superpuesto de solo lectura con exactamente tres hojas:
+  identidad y aventura, apariencia e historia, y conjuros. Se puede pasar entre ellas
+  y cerrar el panel sin perder el paso ni los datos de la importación.
+
+Los avisos del análisis y la descripción se conservan. La tarjeta y el visor usan
+la misma ficha normalizada por el servidor que se importará al confirmar. Abrir el
+resumen no crea un personaje ni sube su retrato. Si el JSON incorpora un retrato JPEG,
+PNG o WebP válido, se previsualiza localmente mediante una URL temporal; esta se
+libera al cambiar de archivo o cerrar el importador. Las referencias externas no se
+descargan. El recorte/subida del retrato sigue en Asignar destino, antes de confirmar.
+
+Se reutilizan el resumen y el visor ya existentes: las solicitudes de incorporación
+siguen mostrando su versión presentada y los retratos almacenados habituales. La
+importación de mesas mantiene su revisión y asignación explícita de fichas.
+
+### Aplicar y validar
+
+1. Copia los archivos de este ZIP incremental sobre la raíz de **0.6.3**, respetando
+   las carpetas. No borres archivos que no formen parte de la entrega.
+2. **Sin SQL, cambios de bucket ni variables de entorno nuevas.**
+3. Ejecuta tú las compilaciones y comprobaciones; haz tu commit y push y espera
+   el despliegue Ready de Vercel correspondiente al commit nuevo.
+4. Importa un JSON del tablero original. Comprueba el resumen, sus seis modificadores,
+   valores originales, ataques e inventario frente al archivo de origen.
+5. Abre Ver Ficha, recorre las tres hojas y ciérralo con Cerrar y Escape. Comprueba
+   que vuelves a Revisar datos; avanza, retrocede y confirma sin perder información.
+6. Repite con retrato incrustado, sin retrato y con referencia externa. Esta última
+   debe mantener el aviso y no provocar una descarga externa automática.
+7. Cambia de JSON antes de confirmar y comprueba que el visor ya muestra la ficha
+   nueva. Cerrar/cancelar la importación también debe cerrar cualquier visor abierto.
+8. Regresión: revisar una solicitud de incorporación de campaña; comprobar su tarjeta,
+   tres hojas y retrato. Comprobar también la importación de mesa habitual.
+9. En pantalla pequeña, comprobar que las características se reordenan y el contenido
+   se desplaza dentro de los paneles sin superponerse.
+
+El asistente realizó revisión estática y comprobó la integridad del ZIP. No ejecutó
+la aplicación, compilaciones, tests, SQL, commits ni despliegues. La validación visual
+y funcional de 0.6.4 corresponde al usuario.
+
+
+## Entrega 0.6.5 · Paneles y retratos importados (19/12/2026)
+
+**Commit sugerido:** `feat: reemplazar plegables por paneles e importar retratos automaticamente`.
+El asistente no creó commits. Se conserva el resumen y visor de tres hojas de 0.6.4;
+esta entrega incluye también esos archivos para mantener la continuidad desde 0.6.3.
+No se registra 0.6.4 como validada sin tu confirmación expresa.
+
+### Cambios y regla de interfaz
+
+A partir de esta entrega **no se utilizarán nuevas secciones plegables**. Cuando una
+sección necesite ocultarse, se ofrece un botón que abre un panel superpuesto sobre
+la página actual. Los nueve casos existentes en la aplicación activa se sustituyen
+por ese patrón. Las barras laterales y el botón para ocultar la UI de la sala siguen
+siendo herramientas de la sala, no secciones plegables de formulario.
+
+`PLEGABLES_SUSTITUIDOS.md` incluye la lista de ubicaciones y las comprobaciones.
+
+«Gestionar retratos» abre una biblioteca con tarjetas, miniaturas, búsqueda y filtros
+por tipo y uso. Muestra retratos personales y archivos subidos por la cuenta a campañas
+que todavía dirige. La lista está autorizada en el servidor: otro usuario no obtiene
+sus imágenes y transferir una campaña no permite conservar acceso a sus archivos.
+Los filtros cubren retratos, mapas, portadas, escenas/handouts y otras imágenes;
+se puede buscar por uso, campaña o identificador. Los archivos con referencias en
+fichas, perfiles, solicitudes o escenas permanecen protegidos contra borrado.
+
+En Importar personaje → Asignar destino, un retrato incrustado JPEG/PNG/WebP se toma
+automáticamente del JSON: recorte central cuadrado, optimización WebP y subida privada
+con indicador de progreso. No aparece «Encuadrar el retrato del JSON». Si deseas otro
+encuadre, quita el automático y selecciona de nuevo la imagen mediante clic/arrastre;
+ese flujo conserva el editor manual. Se elimina el botón externo «Quitar imagen elegida»
+y se utiliza una papelera roja dentro de los márgenes superiores derechos del retrato.
+
+En ese flujo, quitar el retrato automático sin referencias también solicita eliminar
+su archivo preparado para liberar espacio. En los retratos existentes o compartidos,
+la papelera desvincula la selección; el borrado definitivo se realiza desde Gestionar
+retratos y sigue bloqueado si otra ficha lo utiliza. No se borra una imagen en uso.
+Si cancelas una importación después de subir imágenes, puedes gestionar las cargas sin
+uso en la biblioteca. Una subida cuyo resultado no se haya confirmado puede dejar una
+reserva pendiente: se conserva el botón de reintentar la misma operación.
+
+La importación de imágenes externas continúa deshabilitada: una URL del JSON no provoca
+una descarga automática. Una imagen válida incrustada se procesa como imagen, no como
+código. La ficha no se crea hasta confirmar el último paso de importación.
+
+### Aplicación
+
+1. Copia los archivos del ZIP incremental a la raíz del proyecto, respetando rutas.
+   Mantiene los cambios de 0.6.4 aunque todavía no los hayas copiado por separado.
+2. **No hay SQL nuevo, cambios de bucket ni variables de entorno nuevas.** No repitas
+   migraciones anteriores. El nuevo catálogo es una ruta autorizada del servidor sobre
+   las tablas y permisos ya existentes.
+3. Ejecuta tú la compilación y tus comprobaciones. Para la regresión de biblioteca se
+   entrega `tests/media-library.integration.js`: necesita servidor local y proyecto
+   descartable de pruebas con SQL 001–014, Storage y `.env.test`. Nunca producción.
+
+   ```bash
+   node --env-file=.env.test --test tests/media-library.integration.js
+   ```
+
+   Comprueba aislamiento entre dos cuentas, imágenes de campaña, categorías y bloqueo
+   de borrado de un retrato que esté en uso como avatar. El test crea datos descartables.
+4. Revisa tus cambios, haz commit y push. Espera Ready en Vercel para ese commit y
+   recarga la aplicación. El asistente no ejecuta tus commits ni despliegues.
+5. Recorre la lista adjunta, prueba un JSON con retrato, uno sin imagen y otro con
+   referencia externa; verifica la ficha que finalmente se crea.
+
+El asistente solo realizó revisión estática y preparó la entrega. Compilación,
+comportamiento visual, pruebas de servidor/Storage y validación final quedan pendientes.
+
+Referencia consultada: [control de acceso a archivos privados en Supabase](https://supabase.com/docs/guides/storage/security/access-control).
+
+### Lista de plegables sustituidos
+
+| Nº | Plegable anterior | Ubicación para revisarlo | Botón nuevo |
+|---|---|---|---|
+| 1 | Gestionar retratos guardados | Selectores de retrato: personajes, NPC, importación y perfil | Gestionar retratos |
+| 2 | Elegir un mapa de la galería | Crear escena → Mapa y nombre | Elegir un mapa de la galería |
+| 3 | Elegir una imagen ya subida | Campaña → Editar → Portada | Elegir una imagen ya subida |
+| 4 | Imágenes de esta campaña | Sala → Herramientas del GM → preparación de fondo/handout | Imágenes de esta campaña |
+| 5 | Incorporar uno de mis personajes | Sala → Fichas/personajes | Incorporar uno de mis personajes |
+| 6 | Puntos de golpe | Tablero → Colocar fichas → Ficha seleccionada | Puntos de golpe |
+| 7 | Solicitudes y asignación de control | Tablero → Colocar fichas → Criaturas y control | Solicitudes y asignación de control |
+| 8 | Historial de sesiones | Campaña → Sesión de campaña | Historial de sesiones |
+| 9 | ¿Necesitas acceso o una nueva contraseña? | Pantalla de acceso | ¿Necesitas acceso o una nueva contraseña? |
+
+Adicionalmente se retira **Encuadrar el retrato del JSON**: al llegar a Asignar
+destino el retrato incrustado se prepara, recorta al centro, optimiza y sube
+sin ese botón. En la esquina superior derecha del retrato aparece una papelera
+roja para quitarlo y elegir otro. Los archivos externos del JSON siguen sin
+descargarse automáticamente.

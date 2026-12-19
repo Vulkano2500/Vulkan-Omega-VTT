@@ -1,3 +1,4 @@
+import {overlayPanel} from './overlay-panel.js';
 import {sendImage} from '../shared/image-upload.mjs';
 import {notify} from './feedback.js';
 import {imageDrop} from './image-drop.js';
@@ -15,8 +16,8 @@ export function campaignEditor({campaign,playerCount,api,onDraft,onComplete,onCl
  const description=field(fields,'Descripción','textarea');description.maxLength=4000;description.rows=4;const color=field(fields,'Color de fondo (visible si no hay portada)','color');
  const fileLabel=el('label','Cambiar imagen de portada'),file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';const drop=imageDrop(file);fileLabel.append(drop.element);fields.append(fileLabel,el('p','La imagen se prepara aquí y se sube al aplicar. Máximo final: 4 MB y 2560 píxeles.','note'));
  fields.append(button('Quitar portada',()=>{if(busy||locked)return;clearLocal();selectedId=null;markChanged();renderPreview();}));
- const existing=el('details');existing.append(el('summary','Elegir una imagen ya subida'));const imageArea=el('div');existing.append(imageArea);fields.append(existing);
- existing.addEventListener('toggle',()=>{if(existing.open&&!library&&!disposed)library=campaignImages(imageArea,{campaignId:campaign.id,api,writable:false,onSelect:id=>{if(busy||locked)return;clearLocal();selectedId=id;markChanged();renderPreview();},onError:async error=>{if(disposed)return;feedback.textContent=error.message;if([401,403,404].includes(error.status))await onError(error);}});});
+ const coverGallery=overlayPanel('Elegir una imagen ya subida',{onOpen:openCoverGallery});const imageArea=coverGallery.body;fields.append(coverGallery.button);
+ function openCoverGallery(){if(!library&&!disposed)library=campaignImages(imageArea,{campaignId:campaign.id,api,writable:false,onSelect:id=>{if(busy||locked)return;clearLocal();selectedId=id;markChanged();renderPreview();},onError:async error=>{if(disposed)return;feedback.textContent=error.message;if([401,403,404].includes(error.status))await onError(error);}});}
  const preview=el('div',undefined,'campaign-editor-preview');body.append(preview);
  const progress=el('div',undefined,'campaign-wizard-progress');progress.hidden=true;progress.setAttribute('role','progressbar');progress.setAttribute('aria-label','Aplicando cambios');progress.append(el('span',undefined,'header-progress-line'));form.append(progress);
  const feedback=el('p','','campaign-editor-feedback');feedback.setAttribute('role','status');form.append(feedback);
@@ -47,6 +48,6 @@ export function campaignEditor({campaign,playerCount,api,onDraft,onComplete,onCl
  async function reloadSaved(){if(busy||locked||!window.confirm('¿Descartar este borrador y cargar la campaña guardada?'))return;busy=true;updateControls();try{const result=await api(`/game/campaigns/${campaign.id}`);if(disposed)return;if(!result.campaign.isGm||result.campaign.archived)throw Object.assign(new Error('Ya no puedes editar esta campaña.'),{status:403});changed=false;request=null;fill(result.campaign);onDraft(false);feedback.textContent='Datos guardados cargados.';reload.hidden=true;}catch(error){if(!disposed){feedback.textContent=error.message;if([401,403,404].includes(error.status))await onError(error);}}finally{if(!disposed){busy=false;updateControls();}}}
  function requestClose(){if(busy)return;if(locked&&request?.sent){feedback.textContent='El resultado todavía no está confirmado. Reintenta la aplicación antes de cerrar; Cancelar no deshace un guardado que ya pudiera haberse confirmado.';return;}if(changed&&!window.confirm('¿Cancelar y descartar los cambios sin aplicar?'))return;destroy();onDraft(false);onClose();}
  dialog.addEventListener('cancel',event=>{event.preventDefault();requestClose();});
- function destroy(){if(disposed)return;disposed=true;library?.destroy();clearLocal();dialog.close();dialog.remove();}
+ function destroy(){if(disposed)return;disposed=true;coverGallery.destroy();library?.destroy();clearLocal();dialog.close();dialog.remove();}
  fill(campaign);document.body.append(dialog);dialog.showModal();name.focus();return {destroy};
 }

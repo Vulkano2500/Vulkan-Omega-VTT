@@ -125,7 +125,7 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=nul
   // Hoja 2: apariencia e historia a la izquierda; aliados/símbolo,
   // rasgos adicionales y tesoro en el bloque ancho de la derecha.
   const secondHeader=group(pages[1],npc?'paper-header npc-history-header':'paper-header');
-  let portrait;if(character){const area=repeatName(secondHeader);if(character.portrait){const image=element('img');image.src=`/api/game/portraits/${character.portrait}`;image.alt='Retrato de la versión presentada';area.append(image);}portrait={value:()=>character.portrait||null,busy:()=>false,destroy:()=>{}};}else portrait=npc?npcPortrait:portraitPicker(repeatName(secondHeader),{api,onError});
+  let portrait;if(character){const area=repeatName(secondHeader);const portraitSource=character.portraitSource||(character.portrait?`/api/game/portraits/${character.portrait}`:null);if(portraitSource){const image=element('img');image.src=portraitSource;image.alt='Retrato de la versión presentada';area.append(image);}portrait={value:()=>character.portrait||null,busy:()=>false,destroy:()=>{}};}else portrait=npc?npcPortrait:portraitPicker(repeatName(secondHeader),{api,onError});
   const physical=group(secondHeader,'paper-header-fields');
   for (const key of ['age','height','weight','eyes','skin','hair']) field(physical,key);
   const secondBody=group(pages[1],'paper-second-body'); const secondLeft=group(secondBody,'paper-second-left');
