@@ -2,10 +2,10 @@
 
 ## Estado de la entrega
 
-**19 de diciembre de 2026 · Versión 0.6.1 validada por el usuario.
-Entrega 0.6.2 · Preparación de escenas en cinco pasos, llegadas, niebla y navegación.
-Requiere SQL 014 después de SQL 013. Sin variables de entorno nuevas.
-Pendiente de compilación, pruebas y validación del usuario.**
+**19 de diciembre de 2026 · Versión 0.6.2 aplicada por el usuario, con incidencias
+reportadas en la subida de mapas y los botones de icono.
+Entrega 0.6.3 · Corrección de cargas, progreso por etapas y notificaciones.
+Sin SQL ni variables de entorno nuevas. Pendiente de tus compilaciones y pruebas.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -4849,3 +4849,100 @@ conserva el grosor pero no conecta UUID de escenas de otra campaña automáticam
 
 Referencias técnicas consultadas: [tablas y restricciones de Supabase](https://supabase.com/docs/guides/database/tables)
 y [registro de cambios de Supabase](https://supabase.com/changelog).
+
+
+## Entrega 0.6.3 · Cargas y notificaciones (19/12/2026)
+
+**Commit sugerido:** `fix: admitir fragmentos de mapas y mostrar progreso y notificaciones`.
+No se creó un commit ni se modificó el repositorio de trabajo: aplica tú el ZIP.
+La confirmación de instalación de 0.6.2 no se registra como validación completa,
+porque se detectaron incidencias durante tus pruebas.
+
+### Corrección de la subida
+
+La revisión del código local encontró que el filtro global de POST solo admitía
+cuerpos WebP para `/game/portraits/upload` y `/game/campaign-images/:id/upload`.
+Los fragmentos enviados a `/game/map-uploads/:campaignId/:id/parts/:part` quedaban
+rechazados con HTTP 403 antes de llegar al manejador de carga. La nueva función
+`server/image-request.js` permite específicamente esas rutas binarias, con UUID y
+fragmentos 0–7. No admite cuerpos WebP en init/finish ni en otros endpoints.
+
+Se mantienen sin cambios la comparación de APP_ORIGIN, token CSRF, sesión,
+propiedad de campaña y permisos del GM, límites de tamaño, validación WebP,
+comprobación de integridad y políticas privadas de Storage. Si una carga sigue
+fallando por otra causa de configuración o red, el mensaje mostrará su etapa y
+estado HTTP cuando exista. No se afirma una prueba en producción del arreglo.
+
+### Feedback visible
+
+- En el área de imagen aparece un loader inspirado en los puntos y aros de
+  [Li-Deheng](https://uiverse.io/Li-Deheng/bright-firefox-37), con colores de fuego.
+  Su referencia y licencia MIT están en `licenses/uiverse-loader.txt`.
+- El texto indica porcentaje global y etapa: lectura, optimización, reserva,
+  fragmento actual, validación o confirmación. Durante el envío se utiliza el progreso
+  real de bytes de XMLHttpRequest. Los tramos anteriores y posteriores representan
+  hitos ponderados del proceso; no una medición exacta de CPU durante la optimización.
+  No se utiliza un temporizador para inventar progreso ni se presenta éxito al terminar
+  de enviar bytes: se espera la respuesta del servidor y el vínculo correspondiente.
+- Si falla, queda el error en el área, con la etapa y estado HTTP; aparece también
+  una notificación roja. Se conserva el reintento del mismo archivo/recorte y la misma
+  operación. En mapas se conservan la reserva y los fragmentos confirmados.
+- Los retratos muestran progreso dentro del recorte; las portadas que se guardan al
+  confirmar muestran progreso también sobre la preview de revisión. El importador
+  muestra el mapa y su estado en la confirmación de importación.
+- En acciones de icono se sustituye temporalmente el SVG por un círculo de 20 px;
+  no por el texto «Guardando». Al terminar se restauran sus nodos, tamaño y accesibilidad.
+  Los botones normales conservan sus etiquetas de progreso.
+- Las notificaciones verdes/rojas desaparecen a los cinco segundos. La barra inferior
+  se consume durante ese plazo. Incluyen cierre manual y se sitúan sobre el panel modal
+  activo, sin quedar ocultas detrás. Se respeta la preferencia de movimiento reducido.
+- Se avisan cargas, guardados, cambios de cuenta y creación de campaña/escena.
+  No se generan notificaciones de éxito por cada consulta periódica, mensaje de chat,
+  tirada o movimiento de una ficha. Los errores de guardado sí se notifican.
+
+### Aplicación de la entrega
+
+1. Copia los archivos del ZIP sobre la raíz del proyecto, conservando sus rutas.
+   Es una entrega incremental sobre **0.6.2**: no borres archivos que no estén incluidos.
+2. **No ejecutes SQL nuevo ni repitas SQL 014.** Esta corrección no modifica la base
+   de datos ni los buckets. No agregues variables de entorno. Mantén las que ya funcionan.
+3. Ejecuta tú tus comprobaciones. Se añaden `tests/image-request.test.js` para la ruta
+   binaria permitida y `tests/image-upload.test.js` para fragmentos, progreso,
+   reintentos y etapas de error. Puedes ejecutar `npm test` o, para esas pruebas:
+
+   ```bash
+   node --test tests/image-request.test.js tests/image-upload.test.js
+   ```
+
+   Para comprobar el flujo HTTP completo, `npm run test:tactical` conserva sus casos
+   de carga real por fragmentos: usa únicamente servidor y base/Storage de pruebas
+   aislados con migraciones 001–014 y `.env.test`. Nunca producción.
+4. Revisa `git status`, agrega los archivos de la entrega, haz tu commit y push.
+   Espera el despliegue de Vercel en estado Ready para el commit nuevo. También
+   puedes hacer Redeploy si tu integración no lo inicia automáticamente.
+5. Recarga la aplicación para cargar el frontend nuevo. Reintenta la reserva de mapa
+   fallida desde el asistente si sigue abierta; si recargaste, revisa las reservas sin
+   uso en Galería antes de volver a cargarlo. No se eliminan reservas automáticamente.
+
+### Pruebas manuales pendientes
+
+- Subir un mapa pequeño y otro que requiera varios fragmentos. Comprobar loader,
+  porcentaje, «fragmento X de Y», validación y preview. Solo entonces aviso verde.
+- Interrumpir la red durante un fragmento: aviso rojo con etapa y resultado sin
+  confirmar; reintentar y comprobar que no duplica el archivo ni la escena.
+- Seleccionar archivo no permitido o demasiado grande: error legible en el área.
+  Seleccionar después otro archivo válido y confirmar que vuelve a aceptar cargas.
+- Probar perfil, retrato de personaje/NPC, Galería, portadas e importación de mesa.
+  En portadas, comprobar que la notificación de éxito llega después de aplicar el vínculo.
+- Pulsar Mostrar, Duplicar y Recargar en las acciones tácticas: icono de carga pequeño,
+  sin textos saliendo del botón, y restauración del SVG al terminar o fallar.
+- Comprobar verde al guardar, rojo al fallar y desaparición a los cinco segundos con
+  barra consumiéndose. Repetir dentro del asistente y con el diálogo de recorte abierto.
+- Regresión: sesión/CSRF, entrada a sala, escenas privadas, niebla, fichas y Realtime.
+
+**El asistente solo realizó revisión estática y preparó los archivos. No ejecutó
+compilaciones, pruebas, aplicación, SQL, commits ni despliegues.**
+
+Documentación consultada para esta revisión:
+[observabilidad de Supabase](https://supabase.com/docs/guides/observability),
+[registro de cambios](https://supabase.com/changelog).

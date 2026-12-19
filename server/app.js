@@ -1,3 +1,4 @@
+const {imageRequest}=require('./image-request');
 const express = require('express');
 const session = require('express-session');
 const PgStore = require('connect-pg-simple')(session);
@@ -67,7 +68,7 @@ passport.deserializeUser(async (identity, done) => {
 app.use('/api', passport.initialize(), passport.session());
 app.use('/api', (req, res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
-  const portraitUpload=req.method==='POST' && (req.path==='/game/portraits/upload' || /^\/game\/campaign-images\/[a-f0-9-]{36}\/upload$/i.test(req.path)) && req.is('image/webp');
+  const portraitUpload=imageRequest(req.method,req.path,Boolean(req.is('image/webp')));
   if (req.get('origin') !== origin || (!req.is('application/json') && !portraitUpload) || !equal(req.get('x-csrf-token'), req.session.csrf)) {
     throw new HttpError(403, 'La solicitud no es válida. Actualiza la página e inténtalo de nuevo.');
   }

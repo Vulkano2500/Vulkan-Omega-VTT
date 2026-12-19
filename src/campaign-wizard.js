@@ -1,3 +1,5 @@
+import {sendImage} from '../shared/image-upload.mjs';
+import {imageProgress,notify} from './feedback.js';
 import {imageDrop} from './image-drop.js';
 import options from '../shared/campaign-options.json';
 import {campaignCard} from './campaign-card.js';
@@ -21,7 +23,7 @@ export function campaignWizard({api,onDraft,onComplete,onClose,onError}){
  const color=field(appearance,'Color de fondo de la tarjeta','color');color.value=options.defaultColor;
  const fileLabel=el('label','Portada de la campaña (opcional)'),file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';const drop=imageDrop(file);fileLabel.append(drop.element);appearance.append(fileLabel,el('p','Solo imágenes estáticas; se optimizan a WebP, hasta 4 MB y 2560 píxeles. La portada cubrirá toda la tarjeta, con una sombra izquierda desvanecida para el texto.','note'));
  const coverPreview=el('div',undefined,'campaign-cover-preview');appearance.append(coverPreview);const clearImage=button('Quitar imagen',()=>{if(locked||busy)return;setImage(null);changed=true;onDraft(true);});clearImage.hidden=true;appearance.append(clearImage);
- pages[2].append(el('h3','Así se verá tu campaña'));const preview=el('div',undefined,'campaign-wizard-preview');pages[2].append(preview);const summary=el('p',undefined,'note');pages[2].append(summary);
+ pages[2].append(el('h3','Así se verá tu campaña'));const preview=el('div',undefined,'campaign-wizard-preview');pages[2].append(preview);const summary=el('p',undefined,'note');pages[2].append(summary);const coverUpload=imageProgress(preview);
  const feedback=el('p','','campaign-wizard-feedback');feedback.setAttribute('role','status');form.append(feedback);
  const footer=el('footer',undefined,'campaign-wizard-footer');const back=button('Atrás',()=>show(step-1));const finish=el('button','Siguiente','primary');finish.type='submit';footer.append(back,finish);form.append(footer);
  const continueCreated=button('Continuar con la campaña creada',()=>void complete());continueCreated.hidden=true;form.append(continueCreated);
@@ -31,19 +33,19 @@ export function campaignWizard({api,onDraft,onComplete,onClose,onError}){
  function show(next){step=next;visited=Math.max(visited,step);for(const [i,page]of pages.entries())page.hidden=i!==step;if(step===2)renderPreview();feedback.textContent='';updateControls();const heading=pages[step].querySelector('h3');heading.tabIndex=-1;heading.focus({preventScroll:true});content.scrollTop=0;}
  function validateStep(index){if(index===0){if(!name.value.trim()){name.setCustomValidity('Escribe un título para tu campaña.');name.reportValidity();return false;}name.setCustomValidity('');return rules.reportValidity()&&name.reportValidity();}if(index===1)return capacity.reportValidity()&&description.reportValidity();return true;}
  form.addEventListener('input',()=>{if(!busy&&!locked){changed=true;onDraft(true);name.setCustomValidity('');}});
- file.addEventListener('change',async()=>{const selected=file.files[0];if(!selected||busy||locked)return;busy=true;updateControls();feedback.textContent='Optimizando portada…';try{const optimized=await optimizeCampaignImage(selected);if(disposed)return;setImage(optimized);changed=true;onDraft(true);feedback.textContent='Portada preparada. Se subirá al confirmar la creación.';}catch(error){if(!disposed){feedback.textContent=error.message;file.value='';}}finally{if(!disposed){busy=false;updateControls();}}});
+ file.addEventListener('change',async()=>{const selected=file.files[0];if(!selected||busy||locked)return;busy=true;updateControls();feedback.textContent='Optimizando portada…';try{const optimized=await optimizeCampaignImage(selected,{onProgress:drop.progress.update});if(disposed)return;setImage(optimized);changed=true;onDraft(true);drop.progress.hide();feedback.textContent='Portada preparada. Se subirá al confirmar la creación.';}catch(error){if(!disposed){drop.progress.fail(error);feedback.textContent=error.message;file.value='';}}finally{if(!disposed){busy=false;updateControls();}}});
  form.addEventListener('submit',event=>{event.preventDefault();if(busy)return;if(step<2){if(validateStep(step))show(step+1);return;}if(!locked&&(!validateStep(0)||!validateStep(1)))return;void create();});
  async function create(){if(busy||disposed)return;if(!snapshot)snapshot={name:name.value.trim(),description:description.value,ruleset:rules.value,playerCapacity:Number(capacity.value),cardColor:color.value};locked=true;busy=true;updateControls();onDraft(true);
   try{
    if(!createdId){feedback.textContent='Creando campaña…';const result=await api('/game/campaigns',snapshot,createId);if(disposed)return;createdId=result.id;}
-   if(blob&&!uploadedId){feedback.textContent='Campaña creada. Subiendo portada…';const result=await api(`/game/campaign-images/${createdId}/upload`,blob,uploadId);if(disposed)return;uploadedId=result.id;}
-   if(uploadedId){feedback.textContent='Aplicando portada…';const current=await api(`/game/campaigns/${createdId}`);if(disposed)return;
+   if(blob&&!uploadedId){feedback.textContent='Campaña creada. Subiendo portada…';const result=await sendImage(api,`/game/campaign-images/${createdId}/upload`,blob,uploadId,value=>{drop.progress.update(value);coverUpload.update(value);});if(disposed)return;uploadedId=result.id;}
+   if(uploadedId){coverUpload.update({percent:99,stage:'Guardar portada',message:'Aplicando portada a la campaña'});feedback.textContent='Aplicando portada…';const current=await api(`/game/campaigns/${createdId}`);if(disposed)return;
     // La misma operación de portada conserva su cuerpo para resolver una respuesta perdida.
     if(!coverBody)coverBody={version:current.campaign.version,imageId:uploadedId};
     await api(`/game/campaigns/${createdId}/cover`,coverBody,coverId);if(disposed)return;
    }
-   await complete();
-  }catch(error){if(disposed)return;
+   drop.progress.hide();coverUpload.hide();notify(blob?'Carga de imagen y campaña creada correctamente':'Campaña creada correctamente');await complete();
+  }catch(error){if(disposed)return;coverUpload.fail(error,'No se pudo completar la campaña');drop.progress.hide();
    if(!createdId&&error.status&&error.status<500){snapshot=null;locked=false;}
    if(createdId&&uploadedId&&error.status===409){coverBody=null;coverId=crypto.randomUUID();}
    feedback.textContent=`${createdId?'La campaña ya está creada. Reintentar completará la misma campaña. ':''}${error.message||'No se pudo confirmar. Reintenta para comprobarlo sin duplicar.'}`;

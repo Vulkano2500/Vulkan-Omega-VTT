@@ -1,3 +1,6 @@
+import {sendImage} from '../shared/image-upload.mjs';
+export {uploadMapParts as uploadCampaignMap} from '../shared/image-upload.mjs';
+import {uploadMapParts} from '../shared/image-upload.mjs';
 import {imageDrop} from './image-drop.js';
 import {deleteButton,deletionDialog} from './card-actions.js';
 import {IMAGE_CATEGORIES} from '../shared/npc-model.mjs';
@@ -11,13 +14,17 @@ function animated(buffer){
  if(bytes[0]===137&&word(1)==='PNG\r'){for(let i=8;i+12<=bytes.length;){if(word(i+4)==='acTL')return true;const size=view.getUint32(i);i+=12+size;}}
  return false;
 }
-export async function optimizeCampaignImage(file,{map=false}={}){
+export async function optimizeCampaignImage(file,{map=false,onProgress=()=>{}}={}){
+ onProgress({percent:0,stage:'Lectura',message:'Comprobando imagen'});
  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>16000000)throw new Error('Selecciona JPEG, PNG o WebP estático de hasta 16 MB para optimizar.');
  if(animated(await file.arrayBuffer()))throw new Error('Las imágenes animadas no están permitidas.');
+ onProgress({percent:10,stage:'Lectura',message:'Decodificando imagen'});
  const bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});
  try{
   if(bitmap.width>8192||bitmap.height>8192)throw new Error('El original no puede superar 8192 píxeles por lado.');
+  onProgress({percent:20,stage:'Optimización',message:'Ajustando tamaño de la imagen'});
   const scale=Math.min(1,(map?4096:2560)/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+  onProgress({percent:30,stage:'Optimización',message:'Optimizando imagen a WebP'});
   for(const quality of [.88,.72,.60]){const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality));if(blob?.type==='image/webp'&&blob.size<=(map?8000000:4000000))return blob;}
   throw new Error(`No se pudo optimizar la imagen a ${map?8:4} MB. Reduce sus dimensiones.`);
  }finally{bitmap.close();}
@@ -30,7 +37,7 @@ export function campaignImages(parent,{campaignId,api,onSelect,onError=()=>{},on
  const categoryLabel=el('label','Categoría de la nueva imagen');const category=el('select');for(const [key,title]of Object.entries(IMAGE_CATEGORIES)){const option=el('option',title);option.value=key;category.append(option);}category.value=initialCategory;category.disabled=!writable;categoryLabel.append(category);root.append(categoryLabel);
  const file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.disabled=!writable;const drop=imageDrop(file),upload=drop.element;upload.hidden=!writable;root.append(upload);
  const retry=button('Reintentar la misma carga',()=>void send());retry.hidden=true;root.append(retry);
- const discard=button('Descartar reintento',()=>{if(busy)return;pending=null;retry.hidden=true;discard.hidden=true;status.textContent='Reintento descartado. Revisa la lista para reutilizar o eliminar cualquier carga ya reservada.';});discard.hidden=true;root.append(discard);
+ const discard=button('Descartar reintento',()=>{if(busy)return;pending=null;drop.progress.hide();retry.hidden=true;discard.hidden=true;status.textContent='Reintento descartado. Revisa la lista para reutilizar o eliminar cualquier carga ya reservada.';});discard.hidden=true;root.append(discard);
  const remove=deletionDialog({api,onError,onComplete:()=>refresh()});
  const list=el('div',undefined,'campaign-image-grid');root.append(list);
  async function failure(error){if(disposed)return;status.textContent=error.message;await onError(error);}
@@ -55,21 +62,15 @@ export function campaignImages(parent,{campaignId,api,onSelect,onError=()=>{},on
   if(!visible.length)list.append(el('p','No hay imágenes en este filtro.','note'));revealContent(list);
  }
  async function send(){if(!pending||busy||disposed)return;busy=true;file.disabled=true;retry.disabled=true;status.textContent='Subiendo imagen optimizada…';
-  try{const result=pending.category==='map'?await sendMap(pending):await api(`/game/campaign-images/${campaignId}/upload?category=${pending.category}`,pending.blob,pending.id);if(disposed)return;pending=null;retry.hidden=true;discard.hidden=true;drop.preview(imageUrl(campaignId,result.id));onSelect?.(result.id);await refresh();}
-  catch(error){retry.hidden=false;discard.hidden=false;await failure(error);}finally{busy=false;file.disabled=!writable;retry.disabled=false;}
+  try{const result=pending.category==='map'?await sendMap(pending):await sendImage(api,`/game/campaign-images/${campaignId}/upload?category=${pending.category}`,pending.blob,pending.id,drop.progress.update);if(disposed)return;pending=null;retry.hidden=true;discard.hidden=true;drop.preview(imageUrl(campaignId,result.id));drop.progress.complete();onSelect?.(result.id);await refresh();}
+  catch(error){drop.progress.fail(error);retry.hidden=false;discard.hidden=false;await failure(error);}finally{busy=false;file.disabled=!writable;retry.disabled=false;}
  }
- async function sendMap(item){return uploadCampaignMap(api,campaignId,item,message=>{if(!disposed)status.textContent=message;},()=>disposed);}
+ async function sendMap(item){return uploadMapParts(api,campaignId,item,value=>{if(!disposed){status.textContent=value.message;drop.progress.update(value);}},()=>disposed);}
  async function select(source){if(!source||busy||!writable)return;if(pending){status.textContent='Resuelve primero la carga pendiente con Reintentar; también puedes eliminar su reserva desde la lista.';return;}busy=true;file.disabled=true;status.textContent='Optimizando imagen…';
-  try{const selectedCategory=category.value,blob=await optimizeCampaignImage(source,{map:selectedCategory==='map'});if(disposed)return;pending={blob,id:crypto.randomUUID(),category:selectedCategory};}catch(error){await failure(error);}finally{busy=false;file.disabled=!writable;file.value='';}
+  try{const selectedCategory=category.value,blob=await optimizeCampaignImage(source,{map:selectedCategory==='map',onProgress:drop.progress.update});if(disposed)return;pending={blob,id:crypto.randomUUID(),category:selectedCategory};}catch(error){drop.progress.fail(error);await failure(error);}finally{busy=false;file.disabled=!writable;file.value='';}
   if(pending)await send();
  }
  file.addEventListener('change',()=>void select(file.files[0]));
  const update=button('Actualizar imágenes',()=>void refresh());root.append(update);void refresh();return {refresh,destroy(){disposed=true;remove.destroy();pending=null;}};
 }
 
-export async function uploadCampaignMap(api,campaignId,item,onProgress=()=>{},cancelled=()=>false){
- if(!item.hash){const hash=await crypto.subtle.digest('SHA-256',await item.blob.arrayBuffer());item.hash=[...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('');}
- const upload=await api(`/game/map-uploads/${campaignId}/init`,{bytes:item.blob.size,hash:item.hash},item.id);if(upload.ready)return {id:upload.id};
- if(!upload.assembled)for(let index=0;index<Math.ceil(item.blob.size/1000000);index++){if(cancelled())throw new Error('Carga interrumpida. Revisa la reserva desde Galería.');onProgress(`Subiendo mapa · fragmento ${index+1} de ${Math.ceil(item.blob.size/1000000)}`);await api(`/game/map-uploads/${campaignId}/${upload.id}/parts/${index}`,item.blob.slice(index*1000000,(index+1)*1000000,'image/webp'),item.id);}
- onProgress('Validando mapa…');return api(`/game/map-uploads/${campaignId}/${upload.id}/finish`,{},item.id,{timeout:29000});
-}

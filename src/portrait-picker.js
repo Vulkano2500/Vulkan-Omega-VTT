@@ -1,3 +1,4 @@
+import {imageProgress} from './feedback.js';
 import {chatIcon} from './chat-icons.js';
 import {deleteButton,deletionDialog} from './card-actions.js';
 function el(tag,text,className) {
@@ -10,7 +11,7 @@ export function portraitImage(id,alt='Retrato del personaje',className='portrait
 export function portraitPicker(parent,{api,onError=()=>{},initial=null,onChange=async()=>{},uploadPath='/game/portraits/upload',imageSource=id=>`/api/game/portraits/${id}`,personalLibrary=true,outputSize=1024,profileMode=false,onProgress=null,onStatus=()=>{}}) {
   let value=initial,working=false,disposed=false,dialog=null,bitmap=null;
   const root=el('div',undefined,`portrait-picker${profileMode?' profile-avatar-picker':''}`);parent.append(root);
-  const preview=el('div',undefined,'portrait-drop');root.append(preview);
+  const preview=el('div',undefined,'portrait-drop');root.append(preview);const imageState=imageProgress(preview);
   const file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.hidden=true;root.append(file);
   const feedback=el('p','','note');feedback.setAttribute('role','status');root.append(feedback);
   const library=el('details',undefined,'portrait-library');library.append(el('summary','Gestionar retratos guardados'));root.append(library);
@@ -51,26 +52,26 @@ export function portraitPicker(parent,{api,onError=()=>{},initial=null,onChange=
   });root.append(clear);if(profileMode)clear.hidden=true;
   const choose=async source=>{
     if(working||disposed||dialog)return;
-    if(!['image/jpeg','image/png','image/webp'].includes(source?.type)||source.size>8000000) {feedback.textContent='Selecciona JPG, PNG o WebP de hasta 8 MB.';feedback.dataset.state='error';onStatus('error',feedback.textContent);return;}
-    working=true;if(profileMode){feedback.textContent='';feedback.dataset.state='neutral';onStatus('editing','Preparando vista previa…');}
+    if(!['image/jpeg','image/png','image/webp'].includes(source?.type)||source.size>8000000) {imageState.fail(new Error('Selecciona JPG, PNG o WebP de hasta 8 MB.'));feedback.textContent='Selecciona JPG, PNG o WebP de hasta 8 MB.';feedback.dataset.state='error';onStatus('error',feedback.textContent);return;}
+    working=true;imageState.update({percent:5,stage:'Lectura',message:'Preparando imagen para recortar'});if(profileMode){feedback.textContent='';feedback.dataset.state='neutral';onStatus('editing','Preparando vista previa…');}
     try {
       const decoded=await createImageBitmap(source,{imageOrientation:'from-image'});
       if(disposed){decoded.close();return;}
       if(decoded.width>8192||decoded.height>8192){decoded.close();throw new Error('La imagen original no puede superar 8192 píxeles por lado.');}
-      bitmap=decoded;onStatus('editing','Ajusta el recorte antes de subir la imagen.');openEditor();
-    }catch(error){await fail(error);}finally{working=false;file.value='';}
+      imageState.hide();bitmap=decoded;onStatus('editing','Ajusta el recorte antes de subir la imagen.');openEditor();
+    }catch(error){imageState.fail(error);await fail(error);}finally{working=false;file.value='';}
   };
   file.addEventListener('change',()=>{if(file.files[0])void choose(file.files[0]);});
   preview.addEventListener('dragover',event=>{event.preventDefault();preview.classList.add('is-dragging');});
   preview.addEventListener('dragleave',()=>preview.classList.remove('is-dragging'));
   preview.addEventListener('drop',event=>{event.preventDefault();preview.classList.remove('is-dragging');if(event.dataTransfer.files[0])void choose(event.dataTransfer.files[0]);});
   function closeEditor(reason='cancelled') {
-    if(dialog){dialog.close();dialog.remove();dialog=null;}bitmap?.close();bitmap=null;if(!disposed)onStatus(reason,reason==='success'?'Imagen de perfil guardada correctamente.':'Edición cancelada.');
+    imageState.hide();if(dialog){dialog.close();dialog.remove();dialog=null;}bitmap?.close();bitmap=null;if(!disposed)onStatus(reason,reason==='success'?'Imagen de perfil guardada correctamente.':'Edición cancelada.');
   }
   function openEditor() {
     dialog=el('dialog',undefined,'portrait-editor glass');dialog.setAttribute('aria-labelledby','portrait-editor-title');
     const title=el('h2','Encuadra el retrato');title.id='portrait-editor-title';dialog.append(title,el('p','Arrastra la imagen o usa los controles. Solo se guardará el recorte cuadrado.','note'));
-    const canvas=el('canvas');canvas.width=512;canvas.height=512;canvas.setAttribute('aria-label','Vista previa del recorte cuadrado');dialog.append(canvas);
+    const canvas=el('canvas');canvas.width=512;canvas.height=512;canvas.setAttribute('aria-label','Vista previa del recorte cuadrado');const cropArea=el('div',undefined,'portrait-crop-progress');cropArea.append(canvas);dialog.append(cropArea);const cropState=imageProgress(cropArea);
     const sliders={};
     for(const [key,label,min,max,initial] of [['zoom','Zoom',1,3,1],['x','Posición horizontal',-1,1,0],['y','Posición vertical',-1,1,0]]) {
       const caption=el('label',label);const input=el('input');input.type='range';input.min=min;input.max=max;input.step=.01;input.value=initial;caption.append(input);dialog.append(caption);sliders[key]=input;input.addEventListener('input',draw);
@@ -97,7 +98,7 @@ export function portraitPicker(parent,{api,onError=()=>{},initial=null,onChange=
     const controls=el('div',undefined,'actions');dialog.append(controls);
     const cancel=button('Cancelar',()=>{if(!working)closeEditor();});
     const apply=button('Guardar recorte',async()=>{
-      if(working)return;working=true;apply.disabled=true;cancel.disabled=true;Object.values(sliders).forEach(input=>input.disabled=true);status.textContent='Guardando retrato…';
+      if(working)return;working=true;apply.disabled=true;cancel.disabled=true;Object.values(sliders).forEach(input=>input.disabled=true);status.textContent='Guardando retrato…';cropState.update({percent:20,stage:'Optimización del recorte',message:'Optimizando recorte'});
       try {
         if(!pendingBlob) {
           const output=el('canvas');output.width=outputSize;output.height=outputSize;const {side,x,y}=rect();output.getContext('2d').drawImage(bitmap,x,y,side,side,0,0,outputSize,outputSize);
@@ -105,14 +106,15 @@ export function portraitPicker(parent,{api,onError=()=>{},initial=null,onChange=
           if(!pendingBlob||pendingBlob.type!=='image/webp'||pendingBlob.size>2000000){pendingBlob=null;throw new Error('No se pudo generar el recorte WebP de hasta 2 MB.');}
         }
         if(!uploadedId){onStatus('uploading','Subiendo imagen…');if(onProgress){uploadProgress.hidden=false;uploadProgress.value=0;onProgress({loaded:0,total:pendingBlob.size});}
-          uploadedId=(await api(uploadPath,pendingBlob,operation,onProgress?{onUploadProgress:event=>{if(disposed)return;onProgress(event);if(event.total)uploadProgress.value=Math.min(100,event.loaded/event.total*100);else uploadProgress.removeAttribute('value');status.textContent=event.total&&event.loaded>=event.total?'Imagen enviada. Esperando confirmación…':'Subiendo imagen…';}}:{})).id;
+          cropState.update({percent:40,stage:'Subida del retrato',message:'Subiendo retrato'});
+          uploadedId=(await api(uploadPath,pendingBlob,operation,{onUploadProgress:event=>{cropState.update({percent:event.total?40+50*Math.min(1,event.loaded/event.total):40,stage:'Subida del retrato',message:event.total&&event.loaded>=event.total?'Archivo enviado; esperando confirmación':'Subiendo retrato'});if(disposed)return;onProgress?.(event);if(event.total)uploadProgress.value=Math.min(100,event.loaded/event.total*100);else uploadProgress.removeAttribute('value');status.textContent=event.total&&event.loaded>=event.total?'Imagen enviada. Esperando confirmación…':'Subiendo imagen…';}})).id;
         }
-        onStatus('saving','Guardando imagen en tu perfil…');
+        cropState.update({percent:95,stage:'Guardar vínculo',message:'Guardando imagen en la ficha o perfil'});onStatus('saving','Guardando imagen en tu perfil…');
         if(disposed)return;
         await onChange(uploadedId);if(disposed)return;
-        value=uploadedId;render();feedback.textContent=profileMode?'Imagen de perfil guardada correctamente.':'Retrato guardado. Se utilizará el recorte elegido.';feedback.dataset.state='success';closeEditor('success');
+        value=uploadedId;render();feedback.textContent=profileMode?'Imagen de perfil guardada correctamente.':'Retrato guardado. Se utilizará el recorte elegido.';feedback.dataset.state='success';closeEditor('success');imageState.complete();
         if(library.open)void refreshLibrary();
-      }catch(error){if(!disposed){status.textContent=error.message+' Puedes reintentar el mismo recorte.';status.dataset.state='error';feedback.textContent=status.textContent;feedback.dataset.state='error';onStatus('error',status.textContent);apply.textContent='Reintentar';await onError(error);}}
+      }catch(error){if(!disposed){cropState.fail(error);status.textContent=error.message+' Puedes reintentar el mismo recorte.';status.dataset.state='error';feedback.textContent=status.textContent;feedback.dataset.state='error';onStatus('error',status.textContent);apply.textContent='Reintentar';await onError(error);}}
       finally{working=false;apply.disabled=false;cancel.disabled=false;if(!pendingBlob)Object.values(sliders).forEach(input=>input.disabled=false);}
     });apply.className='primary';controls.append(cancel,apply);
     dialog.addEventListener('cancel',event=>{event.preventDefault();if(!working)closeEditor();});document.body.append(dialog);draw();dialog.showModal();

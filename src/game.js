@@ -1,3 +1,4 @@
+import {buttonBusy,notify} from './feedback.js';
 import {sceneWizard} from './scene-wizard.js';
 import {profileEditor} from './profile.js';
 import {importDialog,exportCharacter,exportTable} from './portability.js';
@@ -201,20 +202,17 @@ export function createWorkspace({ api, expired }) {
     if (!pending || pending.running) return;
     const operation = pending; const current = generation;
     operation.running = true;
-    const triggerLabel=operation.trigger?.textContent;
-    if (operation.trigger) {
-      operation.trigger.disabled=true;operation.trigger.setAttribute('aria-busy','true');
-      const labels={start:'Iniciando sesión…',pause:'Pausando…',resume:'Reanudando…',end:'Finalizando sesión…','emergency-end':'Finalizando sesión…'};
-      operation.trigger.textContent=labels[operation.path.split('/').at(-1)] || 'Guardando…';
-    }
+    const labels={start:'Iniciando sesión…',pause:'Pausando…',resume:'Reanudando…',end:'Finalizando sesión…'};
+    const restoreButton=buttonBusy(operation.trigger,labels[operation.path.split('/').at(-1)]||'Guardando…');let confirmed=false;
     retry.hidden = true; tell('Guardando…');
     try {
       const result = await api(`/game${operation.path}`, operation.body, operation.id);
       if (current !== generation) return;
-      pending = null; dirty = false; dirtyForms.clear(); tell('Guardado.');
+      confirmed=true;pending = null; dirty = false; dirtyForms.clear(); tell('Guardado.');notify('Guardado exitoso');
       await operation.done(result);
     } catch (error) {
       if (current !== generation) return;
+      notify(confirmed?'Guardado; no se pudo actualizar la vista':'No se pudo guardar',{error:true,detail:error.message});
       if (error.status && error.status < 500) {
         pending = null;
         await fail(error);
@@ -224,7 +222,7 @@ export function createWorkspace({ api, expired }) {
       }
     } finally {
       operation.running = false;
-      if(operation.trigger){operation.trigger.disabled=false;operation.trigger.textContent=triggerLabel;operation.trigger.removeAttribute('aria-busy');}
+      restoreButton();
       creator?.setBusy(Boolean(pending));
     }
   }

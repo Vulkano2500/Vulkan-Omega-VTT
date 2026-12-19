@@ -1,3 +1,5 @@
+import {sendImage} from '../shared/image-upload.mjs';
+import {notify} from './feedback.js';
 import {imageDrop} from './image-drop.js';
 import {campaignCard} from './campaign-card.js';
 import {campaignImages,imageUrl,optimizeCampaignImage} from './campaign-images.js';
@@ -26,15 +28,15 @@ export function campaignEditor({campaign,playerCount,api,onDraft,onComplete,onCl
  function updateControls(){fields.disabled=busy||locked;cancel.disabled=busy;apply.disabled=busy||(!changed&&!locked);apply.textContent=busy?'Aplicando…':locked?'Reintentar aplicación':'Aplicar cambios';reload.disabled=busy||locked;progress.hidden=!busy;}
  function fill(value){current={...value};name.value=value.name;capacity.value=String(value.playerCapacity);description.value=value.description;color.value=value.cardColor;clearLocal();selectedId=value.coverImageId;name.setCustomValidity('');renderPreview();updateControls();}
  form.addEventListener('input',()=>{if(busy||locked)return;name.setCustomValidity('');markChanged();renderPreview();updateControls();});
- file.addEventListener('change',async()=>{const source=file.files[0];if(!source||busy||locked)return;busy=true;updateControls();feedback.textContent='Preparando imagen…';try{const optimized=await optimizeCampaignImage(source);if(disposed)return;clearLocal();blob=optimized;localUrl=URL.createObjectURL(optimized);markChanged();renderPreview();feedback.textContent='Portada preparada, todavía sin aplicar.';}catch(error){if(!disposed){feedback.textContent=error.message;file.value='';}}finally{if(!disposed){busy=false;updateControls();}}});
+ file.addEventListener('change',async()=>{const source=file.files[0];if(!source||busy||locked)return;busy=true;updateControls();feedback.textContent='Preparando imagen…';try{const optimized=await optimizeCampaignImage(source,{onProgress:drop.progress.update});if(disposed)return;clearLocal();blob=optimized;localUrl=URL.createObjectURL(optimized);markChanged();renderPreview();drop.progress.hide();feedback.textContent='Portada preparada, todavía sin aplicar.';}catch(error){if(!disposed){drop.progress.fail(error);feedback.textContent=error.message;file.value='';}}finally{if(!disposed){busy=false;updateControls();}}});
  form.addEventListener('submit',event=>{event.preventDefault();if(busy||disposed)return;if(!locked){if(!name.value.trim()){name.setCustomValidity('Escribe un título para la campaña.');name.reportValidity();return;}if(!name.reportValidity()||!capacity.reportValidity()||!description.reportValidity()||!beforeApply())return;
    request={id:crypto.randomUUID(),uploadId:crypto.randomUUID(),blob,uploadedId:null,sent:false,body:{version:current.version,name:name.value.trim(),description:description.value,playerCapacity:Number(capacity.value),cardColor:color.value,archived:false,imageId:selectedId}};
   }void save();});
  async function save(){if(!request||busy||disposed)return;busy=true;locked=true;reload.hidden=true;updateControls();feedback.textContent='Aplicando cambios…';
   try{
-   if(request.blob&&!request.uploadedId){const result=await api(`/game/campaign-images/${campaign.id}/upload`,request.blob,request.uploadId);if(disposed)return;request.uploadedId=result.id;request.body.imageId=result.id;}
-   request.sent=true;await api(`/game/campaigns/${campaign.id}/update`,request.body,request.id);if(disposed)return;destroy();onDraft(false);await onComplete();
-  }catch(error){if(disposed)return;
+   if(request.blob&&!request.uploadedId){const result=await sendImage(api,`/game/campaign-images/${campaign.id}/upload`,request.blob,request.uploadId,drop.progress.update);if(disposed)return;request.uploadedId=result.id;request.body.imageId=result.id;}
+   if(request.blob)drop.progress.update({percent:99,stage:'Guardar portada',message:'Aplicando portada a la campaña'});request.sent=true;await api(`/game/campaigns/${campaign.id}/update`,request.body,request.id);if(disposed)return;drop.progress.hide();destroy();notify(request.blob?'Carga de imagen y guardado exitosos':'Guardado exitoso');onDraft(false);await onComplete();
+  }catch(error){if(disposed)return;drop.progress.fail(error,'No se pudo aplicar la campaña');
    if(error.status&&error.status<500){if(request.uploadedId){selectedId=request.uploadedId;blob=null;}locked=false;request=null;}
    const failure=(!error.status||error.status>=500)?`No se pudo confirmar el resultado. ${error.message||''} Reintenta la misma aplicación para comprobarlo sin duplicarla.`:error.message;
    feedback.textContent=error.status===409?'La campaña cambió en otra pestaña o la capacidad no admite ese cambio. Tu borrador sigue aquí. Carga los datos guardados para revisar la versión actual.':failure;
