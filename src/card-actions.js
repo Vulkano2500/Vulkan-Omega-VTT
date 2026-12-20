@@ -8,11 +8,11 @@ export function deleteButton(name,action){
  const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d','M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7M14 10v7');svg.append(path);button.append(svg);
  button.addEventListener('click',event=>{event.stopPropagation();action(button);});return button;
 }
-export function portraitCard(parent,{title,description='',badge='',detail='',portrait=null,onOpen,onDelete,color=null}){
+export function portraitCard(parent,{title,description='',badge='',detail='',portrait=null,onOpen,onDelete,color=null,ownerName=null}){
  const card=el('article',undefined,'portrait-card');if(color)card.style.setProperty('--npc-color',color);
  const open=el(onOpen?'button':'div',undefined,'portrait-card-open');if(onOpen){open.type='button';open.setAttribute('aria-label',`Abrir ficha de ${title}`);open.addEventListener('click',onOpen);}
  if(portrait){const image=el('img');image.src=portrait;image.alt='';image.loading='lazy';image.width=240;image.height=240;open.append(image);}else open.append(el('div',title.slice(0,2).toUpperCase(),'portrait-card-placeholder'));
- open.append(el('small',badge),el('h3',title),el('p',description||'Sin descripción.'),el('small',detail));card.append(open);if(onDelete)card.append(deleteButton(title,onDelete));
+ open.append(el('small',badge),el('h3',title));if(ownerName)open.append(el('span',ownerName,'owner-chip'));open.append(el('p',description||'Sin descripción.'),el('small',detail));card.append(open);if(onDelete)card.append(deleteButton(title,onDelete));
  const frame=frameCard(card);frame.classList.add('portrait-card-frame');parent.append(frame);return card;
 }
 export function deletionDialog({api,onError=()=>{},onComplete=()=>{},onPendingChange=()=>{}}){

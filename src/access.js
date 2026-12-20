@@ -1,3 +1,4 @@
+import {plainRecordActions} from './plain-record-actions.js';
 import {overlayPanel} from './overlay-panel.js';
 import {usernameAvailability,passwordMatch} from './account-validation.js';
 import {enhanceCheckboxes} from './checkboxes.js';
@@ -22,6 +23,7 @@ import {beginLoading} from './loading.js';
 import {foregroundRequest} from '../shared/loading-model.mjs';
 import { createWorkspace } from './game.js';
 enhanceCheckboxes(document);
+plainRecordActions(document.body);
 const accessHelp=overlayPanel('¿Necesitas acceso o una nueva contraseña?');document.getElementById('access-help-text').hidden=false;accessHelp.body.append(document.getElementById('access-help-text'));
 document.getElementById('help-access').replaceWith(Object.assign(accessHelp.button,{id:'help-access'}));
 const $ = id => document.getElementById(id);

@@ -2,10 +2,10 @@
 
 ## Estado de la entrega
 
-**20 de diciembre de 2026 · 0.6.8 aplicada por el usuario, con correcciones solicitadas.
-Entrega 0.6.9 · Escenas preparadas, imágenes en uso, NPC Común y PG por doble clic.
-Requiere SQL 017 después de SQL 016. Sin nuevas variables de entorno.
-Pendiente de compilación y validación del usuario.**
+**20 de diciembre de 2026 · 0.6.9 aplicada por el usuario, con mejoras solicitadas.
+Entrega 0.6.10 · Inicio, permisos por campaña, herramientas e iniciativa de combate.
+Requiere SQL 018 después de SQL 017. Sin nuevas variables de entorno ni dependencias.
+Pendiente de compilación, pruebas y validación del usuario.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -27,10 +27,9 @@ Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas 
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 5; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
 La versión 0.6.1 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.6.1 · Perfil y registro», al final.
-Se aplica sobre 0.6.0 con SQL 013 corregido ya instalado. No requiere SQL nuevo,
-variables de entorno, cambios de buckets ni dependencias nuevas.
-Actualiza cliente y servidor juntos en Vercel.**
+**Para aplicar esta entrega lee «0.6.10 · Inicio, permisos y combate», al final.
+Se aplica sobre 0.6.9 con SQL 017 instalado. Aplica SQL 018 y actualiza cliente y
+servidor juntos. No cambia variables, buckets ni la configuración de Realtime.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -5622,3 +5621,214 @@ Se mantiene el borrado mediante la
 [Storage API de Supabase](https://supabase.com/docs/guides/storage/management/delete-objects),
 no mediante borrados SQL de objetos del bucket. La validación funcional y visual queda
 pendiente de tus resultados.
+
+
+## 0.6.10 · Inicio, permisos y combate
+
+**20/12/2026.** El usuario confirmó que la entrega anterior estaba aplicada y solicitó
+estas mejoras. Esta entrega está preparada para sus pruebas; el asistente no ha
+compilado, iniciado la aplicación, ejecutado pruebas, aplicado SQL ni desplegado.
+Los apartados anteriores se conservan como historial; este apartado determina cómo
+aplicar 0.6.10 sobre 0.6.9.
+
+### Inicio y tarjetas
+
+- Inicio es ahora el destino después de iniciar sesión, con enlace propio en el header.
+- Mis personajes muestra tres accesos rápidos, ocupados por los personajes más recientes.
+  Los huecos son tarjetas vacías: al pasar el puntero o enfocar con teclado aparece +.
+  En pantallas táctiles el + permanece visible. Los tres accesos no limitan la biblioteca.
+- Un hueco abre el importador existente: dropfile JSON, pasos, revisión resumida,
+  retrato automático y solicitud opcional a campaña. Crear personaje, arriba a la derecha,
+  abre el creador existente; Siguiente y Cancelar permanecen en el pie.
+- Campañas activas muestra las campañas no archivadas con sus tarjetas habituales.
+  Tanto aquí como en Campañas se indica la sesión abierta y el modo Narrativa/Táctico.
+  Una sesión pausada se identifica como pausada; no se anuncia como activa.
+- Los iconos de edición y papelera se muestran sin fondo ni borde sólido y mantienen
+  nombre accesible y tooltip. Los botones finales de confirmación conservan su texto:
+  es necesario distinguir claramente la acción destructiva de Cancelar.
+- Cada preparación de escena tiene edición y eliminación con confirmación. El editor
+  permite nombre/imagen y cuadrícula en mapas, o título/descripción/imagen en fondos
+  y handouts. Conserva el creador de escenas de cinco pasos. Eliminar un mapa retira
+  sus fichas colocadas, dibujos y preparación, pero conserva personajes, NPC y archivos
+  de imagen originales. Si estaba publicado, se retira de la mesa.
+
+### Campaña según el rol
+
+El jugador ve Sesiones/historial y Fichas incorporadas. Las tarjetas incorporadas
+muestran retrato, nombre, chip del propietario, clase, nivel y descripción. Los demás
+datos no se incluyen en esa lista. Solo DM/propietario pueden abrir una ficha completa;
+al clicar una tarjeta ajena se muestra la explicación y no se abre la ficha.
+
+Compartidos, solicitudes/decisiones, preparación de escenas, NPC, traslado de mesa,
+galería, integrantes e invitaciones quedan en la vista del DM. Se conservan las
+acciones personales de entrar/salir y aceptar o rechazar una propuesta explícita de
+dirección: recibir una propuesta no concede permisos antes de aceptarla.
+
+La restricción también existe en las respuestas del servidor. La ficha completa y el
+NPC por identificador requieren propiedad/control o rol DM; ocultar un botón no es
+la única protección. Los NPC aprobados asignados a un jugador siguen accesibles para
+ese controlador. Que un enemigo sea visible en el mapa no permite abrir su ficha.
+
+### Barra y herramientas de sala
+
+| Herramienta | DM | Jugador |
+| --- | --- | --- |
+| Sesión y modo Narrativa/Táctico | Sí, primer icono | No |
+| Chat | Segundo icono | Primer icono |
+| Abrir/cerrar panel y minimizar | Debajo del chat | Debajo del chat |
+| Fichas y colocar fichas | Todas las autorizadas en campaña | Personajes propios y NPC aprobados asignados |
+| Fondos, handouts, niebla, escenas/mapas, notas | Sí | No |
+| Dibujo y formas | Crear y borrar cualquiera | Crear y retirar trazos propios |
+| Mano y medición | Sí | Sí |
+| Combate | Sí | Solo responde su iniciativa y ve turno público |
+| Salir | Último icono | Último icono |
+
+Se elimina Crear personaje dentro de la sala. Se conservan la biblioteca, creación
+fuera de la sala y aprobación de mascotas/familiares.
+
+Mano y Medición comparten un panel con dos iconos mutuamente excluyentes. El clic
+derecho selecciona Mano y permite desplazar la vista. Con Mano, el clic izquierdo
+arrastra una ficha controlable o desplaza el fondo. Medición permite metros, pies o
+casillas, conservando el tamaño y equivalencia configurados para la escena.
+
+Dibujo incorpora un borrador de DM de 1–512 px. Arrastrarlo elimina los dibujos y
+formas que toca, incluidos los de otros usuarios. Elimina cada objeto completo;
+no recorta parcialmente una forma ni actúa sobre la niebla. El borrado de niebla
+continúa siendo una herramienta distinta. Se conservan zoom, sincronización de
+fichas/trazos y ausencia de scrollbars visibles del diseño anterior.
+
+### Combate e iniciativa
+
+1. Inicia/reanuda la sesión, muestra un mapa táctico y coloca las fichas participantes.
+2. Abre Combate e Iniciativa. Se incluyen los personajes que están colocados en el
+   mapa activo. Selecciona los NPC participantes; por defecto se marcan los enemigos.
+   Los NPC no colocados no entran en esta selección.
+3. Con Iniciativa automática activada, el servidor lanza d20 + Destreza de cada NPC.
+   Esos dados, modificadores, resultados y el orden completo son privados del DM.
+4. Cada propietario recibe un panel para sus personajes: modificador de Destreza
+   editable, Ventaja/Desventaja excluyentes y Lanzar d20. Con varios personajes se
+   solicita cada uno. Más tarde permite apartar el panel y volver con Lanzar iniciativa.
+   No puede lanzar por personajes ajenos, ni repetir un resultado ya confirmado.
+5. Cada tirada de personaje aparece en chat con la etiqueta Iniciativa. Los dados
+   se generan en el servidor. Reintentar la misma operación no duplica resultados
+   ni mensajes. Una respuesta sin confirmar conserva su identificador de reintento.
+6. El DM espera las tiradas o retira participantes ausentes y pulsa Iniciar combate.
+   El orden automático es resultado descendente; los empates usan Destreza y después
+   la posición estable. No se inicia automáticamente al llegar la última tirada.
+7. Si desactivas Iniciativa automática, no se lanzan dados ni se abren solicitudes.
+   Usa Subir/Bajar para ordenar manualmente las fichas; así puedes colocar al dragón
+   primero y al grupo detrás sin depender de los resultados. Luego inicia el combate.
+8. Siguiente turno es siempre una acción del DM. Marcar fuera de combate retira una
+   entrada del orden sin borrar NPC/personaje, mover su ficha ni modificar sus PG.
+9. Rondas completadas empieza en 0. Volver al primer integrante tras recorrer la lista
+   suma una ronda. El reloj muestra seis segundos por ronda: 6 rondas = 0:36.
+10. La ficha en turno tiene halo del color asociado. En turnos de personaje todos ven
+    el indicador superior; su propietario lo ve más brillante. Un NPC oculto no filtra
+    su nombre ni genera un indicador público de turno.
+11. Recargar conserva el combate. Pasar a Narrativa oculta halo/avisos y bloquea
+    acciones hasta volver al mismo mapa. Cambiar/eliminar el mapa activo o terminar
+    la sesión finaliza el combate anterior. Retirar una ficha evita que bloquee el turno.
+12. Para reiniciar una iniciativa existente, el DM debe confirmar el reinicio. La lista
+    anterior se sustituye; las tiradas ya publicadas permanecen en el historial.
+
+El estado de combate se consulta en segundo plano cada dos segundos y se actualiza
+sin recargar la página. Las posiciones y dibujos conservan su canal Realtime existente.
+No se publican tablas privadas de combate mediante Supabase Postgres Changes.
+
+### Aplicar SQL 018 y actualizar
+
+1. Conserva el código 0.6.9 y una copia de la base/Storage antes del cambio. Si utilizas
+   la herramienta de copias 0.6.9, haz esa copia antes de aplicar SQL 018.
+2. Extrae este ZIP sobre una copia de tu proyecto 0.6.9, respetando rutas. Es incremental:
+   no borres archivos que no vienen incluidos. Incluye código cliente/servidor,
+   migración, pruebas y esta guía acumulativa.
+3. En el proyecto Supabase correcto, abre SQL Editor → New query. Copia íntegro
+   `sql/018_inicio_combate.sql` y ejecútalo una sola vez. Requiere SQL 017 y se aplica
+   en una transacción. No ejecutes únicamente las últimas líneas.
+4. Verifica con esta consulta:
+
+```sql
+SELECT
+ (SELECT max(version) FROM vulkan_game.schema_versions) AS ultima_migracion,
+ to_regclass('vulkan_game.combats') AS tabla_combates,
+ to_regclass('vulkan_game.combat_entries') AS participantes,
+ EXISTS (
+  SELECT 1 FROM information_schema.columns
+  WHERE table_schema='vulkan_game' AND table_name='chat_messages'
+    AND column_name='is_initiative'
+ ) AS columna_iniciativa;
+```
+
+   Debe devolver 18, las dos tablas y true. Las tablas nuevas tienen RLS y solo
+   acceso del rol servidor `vulkan_app`; no añadas políticas anon/authenticated ni
+   las publiques en Realtime. Si indica que 018 ya está aplicada, verifica esta
+   consulta antes de volver a ejecutar nada.
+5. No añadas variables de entorno. No cambies JWT, buckets, tamaño máximo de carga,
+   dependencias ni configuración de Realtime por esta entrega.
+6. Compila y ejecuta las pruebas en tu entorno local/descartable. Pruebas que escriben
+   datos requieren una base aislada, Storage de prueba, servidor localhost y SQL
+   001–018; nunca apuntes `.env.test` a producción.
+7. Cuando hayas validado, sube los archivos al repositorio conectado a Vercel y
+   actualiza el despliegue de cliente y servidor juntos. Si los subiste con Git,
+   comprueba el commit del despliegue nuevo; Redeploy de un despliegue antiguo
+   vuelve a desplegar ese código antiguo y no incorpora estos archivos.
+8. Espera Ready y abre la URL de Production. Comprueba que aparece Inicio y prueba
+   dos cuentas simultáneas, DM y jugador. Cierra pestañas antiguas y vuelve a cargar
+   para no mezclar cliente anterior y servidor nuevo.
+
+SQL 018 añade tablas/columna y conserva fichas e imágenes anteriores. Para retroceder
+el código puede volver a 0.6.9 sin borrar las tablas nuevas; no elimines datos de
+combate como método de rollback. La herramienta de copias 0.6.10 crea copias del
+esquema 18 y conserva lectura de contenedores de versiones anteriores admitidas.
+
+### Comprobaciones preparadas, pendientes de ejecución
+
+Pruebas unitarias nuevas: `tests/combat.test.js` y `tests/eraser.test.js`. Cubren
+fórmulas, ventaja/desventaja, orden automático/manual, vuelta/rondas, proyección
+privada de NPC y geometría/permisos del borrador. Se amplía la prueba de cámara
+para botón derecho. Las pruebas narrativas y 0.6.9 se adaptan al contrato nuevo:
+un NPC ajeno ya no devuelve una ficha pública breve; devuelve 404.
+
+Prueba integrada nueva: `tests/revision0610.integration.js`. Crea datos descartables,
+comprueba metadatos públicos sin estadísticas, edición/borrado de escena, permisos,
+tiradas privadas/públicas, reintento idempotente, orden manual, seis rondas, turno
+oculto y cierre de sesión. Conserva los datos para inspección.
+
+Comandos para ejecutar tú, desde la raíz del proyecto completo:
+
+```bash
+npm test
+npm run build
+node --env-file=.env.test --test tests/revision0610.integration.js
+node --env-file=.env.test --test tests/revision069.integration.js
+npm run test:narrative
+npm run test:tactical
+```
+
+Mantén las credenciales de prueba existentes y `VULKAN_TEST_ISOLATED=YES` solo en el
+entorno descartable. Ejecuta pruebas integradas de una en una: las campañas/sesiones
+se crean en la misma base y las pruebas anteriores pueden exigir no tener sesiones
+abiertas de otras ejecuciones.
+
+### Revisión visual y funcional del usuario
+
+- Inicio en escritorio/móvil: tres accesos del mismo tamaño, + por hover/foco, flujo
+  JSON y Crear personaje, pie visible, tarjetas y chip de modo correcto al cambiarlo.
+- DM/jugador en la misma campaña: dos secciones públicas para jugador, chip del
+  propietario, aviso al clicar una ficha ajena y ausencia de paneles privados.
+- Sala: orden de iconos, cierres independientes, scroll sin barra visible, permisos,
+  Mano sobre mapa/ficha, clic derecho y mediciones en las tres unidades.
+- Dibuja simultáneamente con dos cuentas; el jugador no elimina trazos ajenos y el
+  pincel DM elimina formas de ambos sin tocar niebla.
+- Dos o más jugadores con iniciativas distintas, ventaja/desventaja, NPC oculto,
+  turnos manuales, propietario brillante/otros opacos, KO y ficha retirada.
+- Recarga durante combate: conserva orden/ronda. Cambia a Narrativa y regresa al
+  mismo mapa; luego cambia de escena y comprueba que finaliza el combate anterior.
+- Edita y elimina una preparación sin uso y otra publicada; comprueba confirmación,
+  conservación de imágenes originales y acceso denegado desde la cuenta jugador.
+- Usa teclado, zoom de navegador, reducción de movimiento y varios tamaños de
+  pantalla. Comprueba que ninguna acción iconográfica pierde nombre o tooltip.
+
+**Estado:** inspección estática de rutas, archivos y empaquetado a cargo del asistente;
+compilación, pruebas, inspección visual en navegador, SQL y despliegue pendientes del
+usuario. Esta entrega no se declara validada en producción.

@@ -50,6 +50,7 @@ async function compatibleBoard(db,c,body){
 }
 function install({route,campaign}){
  require('./hp-changes').install({route,campaign,targets});
+ require('./eraser').install({route,campaign,scene,editable,touch});
  require('./scene-preparation').install({route,campaign,scene,geometry,targets});
  route('get','/campaigns/:id/tactical/realtime',async(db,actor,req)=>{
   const c=await campaign(db,actor,req.params.id),query=R.query(req,['sceneId']);

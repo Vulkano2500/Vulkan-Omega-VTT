@@ -30,7 +30,7 @@ function install({router,route,campaign}) {
   return {campaign:{id:c.id,name:c.name,archived:c.archived,isGm:c.gm_id===req.user.id,coverImageId:c.cover_image_id,version:c.version,gmId:c.gm_id},
    state:Number(query.stateVersion)===s.version&&query.stateRole===(c.gm_id===req.user.id?'gm':'member')?null:{version:s.version,scene:s.scene,presentation:s.presentation,presentationRevision:s.presentation_revision,mode:s.mode,mapImageId:c.gm_id===req.user.id||s.mode==='tactical'?s.map_image_id:null,gridSize:s.grid_size,gridVisible:s.grid_visible},session:session?{id:session.id,number:session.number,state:session.state,version:session.version}:null,
    takenColors:colorMembers.map(member=>member.chatColor).filter(Boolean),members,messages:messages.map(m=>({id:m.id,system:m.is_system,authorId:m.is_system?null:m.author_id,username:m.is_system?'Sistema':m.username,authorPortrait:m.is_system?null:m.profile_portrait,character:m.character_name,audience:m.audience,recipientId:m.recipient_id,recipientName:m.recipient_name,
-    authorColor:m.author_color,authorIsGm:m.author_is_gm,kind:m.kind,content:m.content,roll:m.roll,deleted:m.deleted,editedAt:m.edited_at,createdAt:m.created_at,version:m.version,revision:m.revision,sessionId:m.encounter_id,sessionNumber:m.session_number})),
+    authorColor:m.author_color,authorIsGm:m.author_is_gm,initiative:m.is_initiative,kind:m.kind,content:m.content,roll:m.roll,deleted:m.deleted,editedAt:m.edited_at,createdAt:m.created_at,version:m.version,revision:m.revision,sessionId:m.encounter_id,sessionNumber:m.session_number})),
    roster:await roster(db,c,req.user),cursor:next,older:after===null&&messages.length===50?messages.at(-1).id:null,typing};
  })));
  route('post','/campaigns/:id/narrative/color',async(db,actor,req)=>{

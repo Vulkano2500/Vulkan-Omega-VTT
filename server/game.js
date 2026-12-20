@@ -111,6 +111,7 @@ route('get', '/access', async (db, actor, req) => {
 });
 route('get', '/home', async (db, actor) => {
   const campaigns = await db.query(`SELECT c.id,c.name,c.description,c.cover_image_id,c.ruleset,c.player_capacity,c.card_color,c.card_gradient,
+    (SELECT e.state FROM vulkan_game.encounters e WHERE e.campaign_id=c.id AND e.state<>'ended' LIMIT 1) AS session_state,(SELECT ns.mode FROM vulkan_game.narrative_state ns WHERE ns.campaign_id=c.id) AS session_mode,
     (SELECT count(*)::int FROM vulkan_game.members p WHERE p.campaign_id=c.id AND p.user_id<>c.gm_id) AS player_count,c.archived,c.version,(c.gm_id=$1) AS is_gm FROM vulkan_game.campaigns c
     JOIN vulkan_game.members m ON m.campaign_id=c.id WHERE m.user_id=$1 ORDER BY c.created_at DESC`, [actor.id]);
   const invitations = await db.query(`SELECT i.id,c.name,c.description,u.username AS gm,i.expires_at,c.archived FROM vulkan_game.invitations i
@@ -134,7 +135,7 @@ route('get', '/campaigns/:id', async (db, actor, req) => {
   const c = await campaign(db, actor, req.params.id);
   const gm = c.gm_id === actor.id;
   const members = await db.query(`SELECT u.id,u.username,(u.id=$2) AS is_gm FROM vulkan_game.members m JOIN vulkan_auth.users u ON u.id=m.user_id WHERE m.campaign_id=$1 ORDER BY u.username`, [c.id, c.gm_id]);
-  const roster = await db.query(`SELECT id,sheet->>'char_name' AS name,owner_id,portrait,description,version,sheet->>'class_level' AS class_level,sheet->>'level' AS level FROM vulkan_game.characters WHERE campaign_id=$1 AND ($2 OR owner_id=$3)`, [c.id, gm, actor.id]);
+  const roster = await db.query(`SELECT ch.id,ch.sheet->>'char_name' AS name,ch.owner_id,u.username AS owner_name,ch.portrait,ch.description,CASE WHEN $2 OR ch.owner_id=$3 THEN ch.version END AS version,ch.sheet->>'class_level' AS class_level,ch.sheet->>'level' AS level FROM vulkan_game.characters ch JOIN vulkan_auth.users u ON u.id=ch.owner_id WHERE ch.campaign_id=$1`, [c.id, gm, actor.id]);
   const shared = await db.query(`SELECT ch.id,ch.portrait,ch.description,u.username AS owner_name FROM vulkan_game.characters ch
     JOIN vulkan_auth.users u ON u.id=ch.owner_id JOIN vulkan_game.members m ON m.user_id=ch.owner_id AND m.campaign_id=ch.campaign_id
     WHERE ch.campaign_id=$1 AND ch.shared ORDER BY ch.created_at`, [c.id]);
@@ -149,7 +150,7 @@ route('get', '/campaigns/:id', async (db, actor, req) => {
     JOIN vulkan_auth.users u ON u.id=i.user_id WHERE campaign_id=$1 ORDER BY i.created_at DESC LIMIT 100`, [c.id]) : { rows: [] };
   return { campaign: { id: c.id, name: c.name, description: c.description, archived: c.archived, version: c.version,
     ruleset:c.ruleset,playerCapacity:c.player_capacity,cardColor:c.card_color,cardGradient:c.card_gradient,coverImageId:c.cover_image_id, gmId: c.gm_id, isGm: gm, pendingGmId: c.pending_gm_id }, members: members.rows, roster: roster.rows,
-  shared: shared.rows.map(R.sharedView), requests: requests.rows, invitations: invitations.rows };
+  shared: gm?shared.rows.map(R.sharedView):[], requests: gm?requests.rows:[], invitations: invitations.rows };
 });
 route('post', '/campaigns/:id/update', async (db, actor, req) => {
   R.exact(req.body, ['version','name','description','archived','ruleset','playerCapacity','cardColor','imageId','cardGradient']);
@@ -426,6 +427,8 @@ require('./tactical').install({route,campaign});
 require('./companions').install({route,campaign});
 require('./personal-npcs').install({route,campaign});
 require('./campaign-media-usage').install({route,campaign,readyImage});
+require('./combat').install({route,campaign});
+require('./prepared-scene-editor').install({route,campaign,readyImage});
 require('./profile').install({route});
 require('./media-library').install({route});
 require('./portability').install({route,campaign,character,requestCharacter});

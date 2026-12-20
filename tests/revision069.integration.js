@@ -1,4 +1,4 @@
-// MANUAL: SQL 001–017, servidor local y BD/Storage descartables. Nunca producción.
+// MANUAL: SQL 001–018, servidor local y BD/Storage descartables. Nunca producción.
 // Deja la campaña de prueba para inspección. Reutiliza TEST_GM/TEST_PLAYER de .env.test.
 const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
 test('0.6.9: escenas preparadas, resolución de imágenes, permisos y avisos de PG',async()=>{
@@ -24,13 +24,13 @@ test('0.6.9: escenas preparadas, resolución de imágenes, permisos y avisos de 
  try{
   session=(await ok(gm,base+'/encounter/start',{title:'PG y usos',connectionId})).encounterId;timer=setInterval(()=>{void gm.call(base+'/encounter/presence',{encounterId:session,connectionId,sequence:++sequence,action:'heartbeat'}).catch(()=>{});},15000);
   const room=await ok(gm,base+'/narrative');await ok(gm,base+'/tactical/activate',{sceneId:first,version:room.state.version});await ok(gm,base+'/tactical/tokens',{sceneId:first,kind:'npc',targetId:npc,x:100,y:100,size:1,visible:true});
-  let n=await ok(gm,base+'/narrative/npcs/'+npc);const damage={sceneId:first,kind:'npc',targetId:npc,version:n.version,action:'damage',amount:10};assert.equal((await player.call(base+'/tactical/hp-change',damage)).status,404);assert.equal((await ok(player,base+'/narrative/npcs/'+npc)).sheet,undefined);
+  let n=await ok(gm,base+'/narrative/npcs/'+npc);const damage={sceneId:first,kind:'npc',targetId:npc,version:n.version,action:'damage',amount:10};assert.equal((await player.call(base+'/tactical/hp-change',damage)).status,404);assert.equal((await player.call(base+'/narrative/npcs/'+npc)).status,404);
   const operation=randomUUID();await ok(gm,base+'/tactical/hp-change',damage,operation);await ok(gm,base+'/tactical/hp-change',damage,operation);assert.equal((await ok(gm,base+'/narrative/npcs/'+npc)).sheet.hp_current,40);
   let history=await ok(player,base+'/narrative');const events=history.messages.filter(m=>m.system);assert.equal(events.length,1);assert.equal(events[0].content,'Guardia de prueba recibió 10 puntos de daño.');assert.equal(events[0].username,'Sistema');assert.equal(events[0].authorId,null);assert.ok(!events[0].content.includes('50'));
   assert.equal((await gm.call(base+'/narrative/messages/'+events[0].id+'/delete',{version:events[0].version})).status,409);
   n=await ok(gm,base+'/narrative/npcs/'+npc);await ok(gm,base+'/tactical/hp-change',{...damage,version:n.version,action:'temp',amount:3});assert.equal((await ok(player,base+'/narrative')).messages.filter(m=>m.system).length,1);
   n=await ok(gm,base+'/narrative/npcs/'+npc);await ok(gm,base+'/companions/'+npc+'/control',{version:n.version,controllerId:player.user.id});n=await ok(player,base+'/narrative/npcs/'+npc);assert.ok(n.sheet);await ok(player,base+'/tactical/hp-change',{...damage,version:n.version,amount:5});
-  n=await ok(gm,base+'/narrative/npcs/'+npc);await ok(gm,base+'/companions/'+npc+'/control',{version:n.version,controllerId:null});assert.equal((await ok(player,base+'/narrative/npcs/'+npc)).sheet,undefined);
+  n=await ok(gm,base+'/narrative/npcs/'+npc);await ok(gm,base+'/companions/'+npc+'/control',{version:n.version,controllerId:null});assert.equal((await player.call(base+'/narrative/npcs/'+npc)).status,404);
   // Una escena usada y otra sin usar permanecen en la galería hasta borrarlas explícitamente.
   prepared=await ok(gm,base+'/prepared-scenes');assert.ok(prepared.items.some(s=>s.id===first&&s.active));assert.ok(prepared.items.some(s=>s.id===second));
   usage=(await ok(gm,base+'/images/'+map2+'/usages')).items.find(u=>u.type==='tactical');await ok(gm,base+'/images/'+map2+'/resolve',{type:'tactical',refId:usage.id,version:usage.version,action:'delete',replacementId:null,colors:null});await ok(gm,'/game/campaign-images/'+campaign+'/'+map2+'/delete',{});assert.ok(!(await ok(gm,base+'/prepared-scenes')).items.some(s=>s.id===second));

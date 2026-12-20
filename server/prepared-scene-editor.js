@@ -1,0 +1,22 @@
+const R=require('./game-rules'),T=require('./tactical-rules');const {HttpError}=require('./security');const {clearPublished,replaceTacticalMap}=require('./campaign-media-usage');
+async function selected(db,c,id,kind){if(!['tactical','scene','presentation'].includes(kind))throw new HttpError(400,'Tipo de escena no válido.');const table=kind==='tactical'?'tactical_scenes':'narrative_scenes',row=(await db.query(`SELECT * FROM vulkan_game.${table} WHERE id=$1 AND campaign_id=$2`,[R.id(id),c.id])).rows[0];if(!row||kind!=='tactical'&&row.kind!==kind)throw new HttpError(404,'Escena no disponible.');return {row,table};}
+function install({route,campaign,readyImage}){
+ route('get','/campaigns/:id/prepared-scenes/:sceneId',async(db,actor,req)=>{const c=await campaign(db,actor,req.params.id,true),q=R.query(req,['kind']);return (await selected(db,c,req.params.sceneId,q.kind)).row;});
+ route('post','/campaigns/:id/prepared-scenes/:sceneId/delete',async(db,actor,req)=>{const c=await campaign(db,actor,req.params.id,true,true);R.exact(req.body,['kind','version']);const {row,table}=await selected(db,c,req.params.sceneId,req.body.kind);R.checkVersion(row,req.body.version);await clearPublished(db,c,req.body.kind,row.id);await db.query(`DELETE FROM vulkan_game.${table} WHERE id=$1`,[row.id]);await db.query('UPDATE vulkan_game.campaigns SET version=version+1 WHERE id=$1',[c.id]);return {ok:true,id:row.id};});
+ route('post','/campaigns/:id/prepared-scenes/:sceneId/update',async(db,actor,req)=>{
+  const c=await campaign(db,actor,req.params.id,true,true),b=req.body;R.exact(b,['kind','version','name','description','imageId','gridSize','gridType','gridVisible','gridLineWidth','metersPerCell','snap']);const {row,table}=await selected(db,c,req.params.sceneId,b.kind);R.checkVersion(row,b.version);const name=R.text(b.name,'Nombre',100,true).trim();let imageId=b.imageId;
+  if(imageId!==row.image_id){await readyImage(db,c.id,imageId);if(imageId){const expected=b.kind==='tactical'?'map':row.npc_classification?'portrait':'scene',category=(await db.query('SELECT category FROM vulkan_game.campaign_images WHERE id=$1',[imageId])).rows[0]?.category;if(category!==expected)throw new HttpError(400,'La imagen debe pertenecer a la categoría de esta escena.');}}
+  if(b.kind==='tactical'){
+   if(!imageId)throw new HttpError(400,'Selecciona un mapa.');if(!Number.isInteger(b.gridSize)||!['square','hex'].includes(b.gridType)||typeof b.gridVisible!=='boolean'||typeof b.snap!=='boolean')throw new HttpError(400,'Cuadrícula no válida.');T.number(b.gridSize,16,200,'Casilla');T.number(b.gridLineWidth,.5,6,'Grosor');T.number(b.metersPerCell,.1,1000,'Metros por casilla');
+   if(imageId!==row.image_id)await replaceTacticalMap(db,c,row.id,imageId);
+   await db.query('UPDATE vulkan_game.tactical_scenes SET name=$2,grid_size=$3,grid_type=$4,grid_visible=$5,grid_line_width=$6,meters_per_cell=$7,snap=$8,version=version+1 WHERE id=$1',[row.id,name,b.gridSize,b.gridType,b.gridVisible,b.gridLineWidth,b.metersPerCell,b.snap]);await db.query('UPDATE vulkan_game.narrative_state SET map_image_id=$3,version=version+1 WHERE campaign_id=$1 AND active_tactical_scene_id=$2',[c.id,row.id,imageId]);
+  }else{
+   const description=R.text(b.description??'','Descripción',4000),personal=imageId?null:row.personal_portrait_id;
+   await db.query('UPDATE vulkan_game.narrative_scenes SET title=$2,description=$3,image_id=$4,personal_portrait_id=$5,version=version+1 WHERE id=$1',[row.id,name,description,imageId,personal]);
+   const snapshot=JSON.stringify({id:row.id,title:name,description,imageId,personalPortraitId:personal,...(row.npc_classification?{npcClassification:row.npc_classification}:{})});
+   await db.query(`UPDATE vulkan_game.narrative_state SET scene=CASE WHEN scene_id=$2 THEN $3::jsonb ELSE scene END,scene_image_id=CASE WHEN scene_id=$2 THEN $4 ELSE scene_image_id END,presentation=CASE WHEN presentation_id=$2 THEN $3::jsonb ELSE presentation END,presentation_image_id=CASE WHEN presentation_id=$2 THEN $4 ELSE presentation_image_id END,presentation_personal_portrait_id=CASE WHEN presentation_id=$2 THEN $5 ELSE presentation_personal_portrait_id END,presentation_revision=presentation_revision+1,version=version+1 WHERE campaign_id=$1 AND (scene_id=$2 OR presentation_id=$2)`,[c.id,row.id,snapshot,imageId,personal]);
+  }
+  await db.query('UPDATE vulkan_game.campaigns SET version=version+1 WHERE id=$1',[c.id]);return {ok:true,id:row.id};
+ });
+}
+module.exports={install};

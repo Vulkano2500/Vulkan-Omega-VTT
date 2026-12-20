@@ -13,8 +13,8 @@ async function roster(db,c,actor){
    (ch.owner_id=$2 OR $3) AS can_open
    FROM vulkan_game.characters ch JOIN vulkan_auth.users u ON u.id=ch.owner_id
    JOIN vulkan_game.members m ON m.user_id=ch.owner_id AND m.campaign_id=ch.campaign_id
-   WHERE ch.campaign_id=$1 ORDER BY u.username,ch.id`,[c.id,actor.id,c.gm_id===actor.id])).rows;
- const npcs=(await db.query("SELECT id,campaign_id,name,description,image_id,personal_portrait_id,controller_id,requested_by,approval_state,visible,version,classification FROM vulkan_game.campaign_npcs WHERE campaign_id=$1 AND ($2 OR (approval_state='approved' AND (visible OR controller_id=$3)) OR requested_by=$3) ORDER BY created_at,id",[c.id,c.gm_id===actor.id,actor.id])).rows;
+   WHERE ch.campaign_id=$1 AND ($3 OR ch.owner_id=$2) ORDER BY u.username,ch.id`,[c.id,actor.id,c.gm_id===actor.id])).rows;
+ const npcs=(await db.query("SELECT id,campaign_id,name,description,image_id,personal_portrait_id,controller_id,requested_by,approval_state,visible,version,classification FROM vulkan_game.campaign_npcs WHERE campaign_id=$1 AND ($2 OR (approval_state='approved' AND controller_id=$3)) ORDER BY created_at,id",[c.id,c.gm_id===actor.id,actor.id])).rows;
  return {players,npcs:npcs.map(row=>NPC.view(row,c.gm_id===actor.id,false,actor.id))};
 }
 async function lobby(db,c,actor){
@@ -65,7 +65,7 @@ function install({router,route,campaign}){
  route('get','/campaigns/:id/narrative/npcs/:npcId',async(db,actor,req)=>{
   const c=await campaign(db,actor,req.params.id);R.query(req,[]);
   const row=(await db.query("SELECT n.*,COALESCE(s.sheet,'{}'::jsonb) AS sheet FROM vulkan_game.campaign_npcs n LEFT JOIN vulkan_game.campaign_npc_sheets s ON s.npc_id=n.id WHERE n.id=$1 AND n.campaign_id=$2",[R.id(req.params.npcId),c.id])).rows[0];
-  if(!row||c.gm_id!==actor.id&&!(row.approval_state==='approved'&&(row.visible||row.controller_id===actor.id))&&row.requested_by!==actor.id)throw unavailable();return NPC.view(row,c.gm_id===actor.id,true,actor.id);
+  if(!row||c.gm_id!==actor.id&&!(row.approval_state==='approved'&&row.controller_id===actor.id))throw unavailable();return NPC.view(row,c.gm_id===actor.id,true,actor.id);
  });
  route('post','/campaigns/:id/narrative/npcs',async(db,actor,req)=>{
   const c=await campaign(db,actor,req.params.id,true,true);R.exact(req.body,['id','version','name','description','imageId','visible','classification','sheet','keepPersonalPortrait']);

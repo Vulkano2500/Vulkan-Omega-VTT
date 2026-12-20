@@ -1,0 +1,5 @@
+const {HttpError}=require('./security');
+function initiativeFormula(modifier,advantage=false,disadvantage=false){if(!Number.isSafeInteger(modifier)||modifier< -100||modifier>100||typeof advantage!=='boolean'||typeof disadvantage!=='boolean'||advantage&&disadvantage)throw new HttpError(400,'Modificador de -100 a 100; selecciona ventaja o desventaja, no ambas.');return `${advantage?'2d20kh1':disadvantage?'2d20kl1':'1d20'}${modifier<0?modifier:'+'+modifier}`;}
+function ordered(entries,automatic){const active=entries.filter(e=>!e.removed&&e.token_id);return [...active].sort(automatic?(a,b)=>(b.score??-1000)-(a.score??-1000)||b.dex_modifier-a.dex_modifier||a.position-b.position:(a,b)=>a.position-b.position||a.id.localeCompare(b.id));}
+function nextTurn(entries,current,rounds){const at=entries.findIndex(e=>e.id===current);if(!entries.length)return {current:null,rounds};const index=at<0?0:(at+1)%entries.length;return {current:entries[index].id,rounds:Math.min(1000000,rounds+(at>=0&&index===0?1:0))};}
+module.exports={initiativeFormula,ordered,nextTurn};

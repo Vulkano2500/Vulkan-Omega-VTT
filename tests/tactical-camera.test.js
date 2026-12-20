@@ -18,6 +18,7 @@ test('Mano mueve fichas controlables y solo desplaza al arrastrar el fondo',asyn
  assert.equal(pointerMode('pan',false,false,0,false),'pan');
  assert.equal(pointerMode('pan',true,false,0,false),'select');
  assert.equal(pointerMode('pan',true,true,1,false),'pan');
+ assert.equal(pointerMode('measure',true,true,2,false),'pan');
  assert.equal(pointerMode('pan',true,true,0,true),'pan');
  for(const tool of ['measure','freehand','reveal','cover'])assert.equal(pointerMode(tool,true,true,0,false),tool);
 });

@@ -13,7 +13,7 @@ import { createCharacterWizard } from './character-creator.js';
 import { attachSpellRows } from './spell-rows.js';
 import { attackRows,formatAttacks } from './attack-rows.js';
 import { portraitPicker,portraitImage } from './portrait-picker.js';
-import { createEncounterConnection,savedEncounter } from './encounter-connection.js';
+import { createEncounterConnection } from './encounter-connection.js';
 import { encounterPanel,adminEncounters,encounterState } from './encounters-ui.js';
 import {beginLoading,pageSkeleton,revealContent} from './loading.js';
 import {narrativeRoom} from './narrative-room.js';
@@ -75,7 +75,7 @@ function diffTable(parent, rows) {
 export function createWorkspace({ api, expired }) {
   const requestSummaries=new Set();function destroyRequestSummaries(){for(const review of requestSummaries)review.destroy();requestSummaries.clear();}
   const root = document.getElementById('workspace');
-  let profileView=null,importView=null,exportView=null;let user; let generation = 0; let view = { type: 'campaigns' }; let home;
+  let profileView=null,importView=null,exportView=null;let user; let generation = 0; let view = { type: 'home' }; let home;
   let dirty = false; let loading = false; let pending = null; let checking = false; let focusView = false; let creator = null; let portraitEditor = null;
   let encounterView=null,liveBar=null,liveText=null,room=null,coverLibrary=null,campaignCreator=null,campaignEdit=null,sceneCreator=null,preparedSceneGallery=null,campaignNpcs=null,ownNpcCollection=null,characterRemoval=null;
   const connection=createEncounterConnection({api,onState(data,target){
@@ -284,7 +284,8 @@ export function createWorkspace({ api, expired }) {
       if (view.type === 'character') data = await api(`/game/characters/${view.id}`);
       if (current !== generation) return;
       preparedSceneGallery?.destroy();preparedSceneGallery=null;ownNpcCollection?.destroy();ownNpcCollection=null;encounterView?.destroy();encounterView=null; exportView?.destroy();exportView=null;profileView?.destroy();profileView=null;importView?.destroy();importView=null;creator?.destroy(); portraitEditor?.destroy(); portraitEditor=null; content.replaceChildren(); creator = null; content.className = `workspace-content view-${view.type}`; dirtyForms.clear(); activeCampaign = null; activeCharacter = null;
-      if (view.type === 'campaigns') renderCampaigns();
+      if (view.type === 'home') renderHome();
+      else if (view.type === 'campaigns') renderCampaigns();
       else if (view.type === 'characters') renderCharacters();
       else if (view.type === 'campaign') { activeCampaign = data.campaign; renderCampaign(data); }
       else if(view.type==='narrative'){
@@ -328,6 +329,16 @@ export function createWorkspace({ api, expired }) {
       }
     }
   }
+  function renderHome(){
+    heading('Inicio','Tus personajes y las campañas donde continúa la historia.');
+    const characters=card(content,'Mis personajes'),grid=node('div',undefined,'home-character-grid');characters.append(grid);
+    for(let i=0;i<3;i++){const ch=home.characters[i];if(ch)portraitCard(grid,{title:ch.name,description:ch.description,badge:`${ch.class_level||'Clase por definir'} · Nivel ${ch.level}`,portrait:ch.portrait?`/api/game/portraits/${ch.portrait}`:null,onOpen:()=>navigate({type:'character',id:ch.id})});else{const slot=button('',()=>openImport(), 'home-character-slot');slot.setAttribute('aria-label','Agregar personaje: importar JSON o crear');slot.append(node('span','+','home-slot-add'));grid.append(slot);}}
+    actions(characters).append(button('Ver todos mis personajes',()=>navigate({type:'characters'})));
+    const campaigns=card(content,'Campañas activas'),tiles=node('div',undefined,'campaign-tiles');campaigns.append(tiles);
+    for(const c of home.campaigns.filter(c=>!c.archived))campaignCard(tiles,{name:c.name,description:c.description,ruleset:c.ruleset,capacity:c.player_capacity,count:c.player_count,color:c.card_color,gradient:c.card_gradient,sessionState:c.session_state,sessionMode:c.session_mode,cover:c.cover_image_id?imageUrl(c.id,c.cover_image_id):null,role:c.is_gm?'GM':'Jugador',onOpen:()=>navigate({type:'campaign',id:c.id})});
+    if(!tiles.children.length)paragraph(campaigns,'Todavía no perteneces a ninguna campaña activa.');
+    actions(campaigns).append(button('Ver todas las campañas e invitaciones',()=>navigate({type:'campaigns'})));
+  }
   function renderCampaigns() {
     const title=heading('Campañas','Tu grupo, tus mundos y las historias que siguen encendidas.');const refreshButton=title.lastElementChild;const controls=actions(title);controls.append(refreshButton);
     const create=button('Nueva campaña',()=>{
@@ -336,7 +347,7 @@ export function createWorkspace({ api, expired }) {
     },'primary');controls.append(create);
     if(home.invitations.length){const box=card(content,'Invitaciones recibidas');for(const i of home.invitations){const entry=card(box,i.name);paragraph(entry,`GM: ${i.gm} · Vence ${date(i.expires_at)}`);paragraph(entry,i.description,'description');const group=actions(entry);if(!i.archived)group.append(button('Aceptar',trigger=>void mutate(`/invitations/${i.id}/respond`,{accept:true},()=>load(),trigger),'primary'));group.append(button('Rechazar',trigger=>void mutate(`/invitations/${i.id}/respond`,{accept:false},()=>load(),trigger)));}}
     const grid=node('div',undefined,'campaign-tiles');content.append(grid);
-    for(const c of home.campaigns)campaignCard(grid,{name:c.name,description:c.description,ruleset:c.ruleset,capacity:c.player_capacity,count:c.player_count,color:c.card_color,gradient:c.card_gradient,cover:c.cover_image_id?imageUrl(c.id,c.cover_image_id):null,role:c.is_gm?'GM':'Jugador',archived:c.archived,onOpen:()=>navigate({type:'campaign',id:c.id})});
+    for(const c of home.campaigns)campaignCard(grid,{name:c.name,description:c.description,ruleset:c.ruleset,capacity:c.player_capacity,count:c.player_count,color:c.card_color,gradient:c.card_gradient,sessionState:c.session_state,sessionMode:c.session_mode,cover:c.cover_image_id?imageUrl(c.id,c.cover_image_id):null,role:c.is_gm?'GM':'Jugador',archived:c.archived,onOpen:()=>navigate({type:'campaign',id:c.id})});
     if(!home.campaigns.length)empty(grid,'Todavía no tienes campañas. Crea una o acepta la invitación de tu GM.');
   }
   function openCharacterDeletion(ch,trigger){
@@ -344,7 +355,7 @@ export function createWorkspace({ api, expired }) {
     if(!characterRemoval)characterRemoval=deletionDialog({api,onError:fail,onPendingChange:value=>{dirty=value||dirtyForms.size>0;},onComplete:async result=>{dirty=false;await load();tell(result.portraitKept?'Personaje eliminado. Su retrato se conserva porque lo usa otra ficha.':result.media?'Personaje y retrato sin uso eliminados.':'Personaje eliminado.');}});
     characterRemoval.open({name:ch.name,path:`/game/characters/${ch.id}/delete`,body:{version:ch.version},preview:ch.portrait?`/api/game/portraits/${ch.portrait}`:null,trigger,hint:'Se eliminarán definitivamente el personaje, su ficha, notas y solicitudes. Su retrato también se eliminará si ninguna otra ficha lo utiliza. No hay papelera.'});
   }
-  function openImport(campaignId=null){if(importView)return;importView=importDialog({api,campaignId,onError:fail,onDraft:value=>{dirty=value;},onClose:()=>{importView=null;dirty=false;},onComplete:async()=>{importView=null;dirty=false;await load();}});}
+  function openImport(campaignId=null){if(importView)return;importView=importDialog({api,campaignId,onCreateCharacter:()=>navigate({type:'creator'}),onError:fail,onDraft:value=>{dirty=value;},onClose:()=>{importView=null;dirty=false;},onComplete:async()=>{importView=null;dirty=false;await load();}});}
   function renderCharacters() {
     heading('Mis personajes', 'Tus fichas permanecen contigo, incluso al abandonar una mesa.');
     const layout = overviewLayout();
@@ -365,6 +376,7 @@ export function createWorkspace({ api, expired }) {
       if(campaignEdit||pending)return;const current=generation,previousDirty=dirty;
       campaignEdit=campaignEditor({campaign:c,playerCount:data.members.filter(member=>!member.is_gm).length,api,onDraft:value=>{if(current===generation)dirty=previousDirty||value;},beforeApply:()=>!dirtyForms.size||window.confirm('Aplicar recargará la campaña y descartará otros formularios sin guardar. ¿Continuar?'),onClose:()=>{campaignEdit=null;if(current===generation){dirty=previousDirty;edit.focus();}},onComplete:async()=>{campaignEdit=null;if(current!==generation)return;dirty=false;dirtyForms.clear();await load();},onError:fail});
     });edit.disabled=c.archived;if(c.archived)edit.title='Reactiva la campaña para editarla.';group.append(edit);}
+    if(!c.isGm)actions(campaignHeading).append(button('Abandonar campaña',confirmation('¿Abandonar la campaña? Tus personajes conservarán sus datos y quedarán sin vínculo.',`/campaigns/${c.id}/leave`,{},()=>{view={type:'campaigns'};return load();}),'secondary danger'));
     paragraph(content, c.description, 'description');
     actions(content).append(button('Abrir sala narrativa',()=>navigate({type:'narrative',id:c.id}),'primary'));
     if (c.pendingGmId === user.id) {
@@ -372,19 +384,21 @@ export function createWorkspace({ api, expired }) {
       const group = actions(box);
       for (const accept of [true, false]) group.append(button(accept ? 'Aceptar dirección' : 'Rechazar', trigger => void mutate(`/campaigns/${c.id}/transfer/respond`, { version: c.version, accept }, () => load(), trigger)));
     }
-    const layout = overviewLayout();
+    const layout = overviewLayout();if(!c.isGm){layout.aside.hidden=true;layout.aside.parentElement.classList.add('campaign-player-layout');}
     encounterView=encounterPanel(layout.main,{campaign:c,participantCount:data.members.length,api,mutate,connection,onError:fail,reload:load,onEnter:()=>navigate({type:'narrative',id:c.id})});
+    if(c.isGm){
     const participants = card(layout.aside, 'Participantes'); const list = node('ul', undefined, 'compact-list'); participants.append(list);
     for (const member of data.members) {
       const li = node('li', `${member.username} · ${member.is_gm ? 'GM' : 'Jugador'}`);
       if (c.isGm && !c.archived && !member.is_gm) actions(li).append(button('Retirar de la campaña', confirmation(`¿Retirar a ${member.username}? Conservará sus personajes y perderá el acceso a esta mesa.`, `/campaigns/${c.id}/remove`, { userId: member.id }), 'secondary danger'));
       list.append(li);
     }
-    if (!c.isGm) actions(participants).append(button('Abandonar campaña', confirmation('¿Abandonar la campaña? Tus personajes conservarán sus datos y quedarán sin vínculo.', `/campaigns/${c.id}/leave`, {}, () => { view = { type: 'campaigns' }; return load(); }), 'secondary danger'));
-    const roster = card(layout.main, c.isGm ? 'Fichas incorporadas' : 'Tus fichas en esta campaña');
+    }
+    const roster = card(layout.main,'Fichas incorporadas');
     if (!data.roster.length) paragraph(roster, 'No hay fichas incorporadas que puedas consultar.');
     const rosterGrid=node('div',undefined,'portrait-cards-grid');roster.append(rosterGrid);
-    for(const ch of data.roster)portraitCard(rosterGrid,{title:ch.name,description:ch.description,badge:`${ch.class_level||'Clase por definir'} · Nivel ${ch.level}`,portrait:ch.portrait?`/api/game/portraits/${ch.portrait}`:null,onOpen:()=>navigate({type:'character',id:ch.id}),onDelete:ch.owner_id===user.id&&!c.archived?trigger=>openCharacterDeletion(ch,trigger):null});
+    for(const ch of data.roster)portraitCard(rosterGrid,{title:ch.name,description:ch.description,ownerName:ch.owner_name,badge:`${ch.class_level||'Clase por definir'} · Nivel ${ch.level}`,portrait:ch.portrait?`/api/game/portraits/${ch.portrait}`:null,onOpen:()=>{if(c.isGm||ch.owner_id===user.id)navigate({type:'character',id:ch.id});else notify('Esta ficha pertenece a otro jugador',{error:true,detail:'Solo su propietario y el DM pueden abrir sus datos privados.'});},onDelete:ch.owner_id===user.id&&!c.archived?trigger=>openCharacterDeletion(ch,trigger):null});
+    if(c.isGm){
     const shared = card(layout.main, 'Personajes compartidos');
     shared.dataset.shared = '';
     paragraph(shared, 'Cada propietario decide compartir su retrato y descripción. La consulta no da acceso a su ficha ni permite copiarla.');
@@ -392,10 +406,11 @@ export function createWorkspace({ api, expired }) {
     for(const ch of data.shared){const own=home.characters.find(item=>item.id===ch.id);portraitCard(grid,{title:own?.name||`Compartido por ${ch.owner}`,description:ch.description,badge:`Compartido por ${ch.owner}`,portrait:ch.portrait?`/api/game/portraits/${ch.portrait}`:null,onOpen:own?()=>navigate({type:'character',id:ch.id}):null,onDelete:own&&!c.archived?trigger=>openCharacterDeletion(own,trigger):null});}
     if (!data.shared.length) empty(grid, 'Nadie ha compartido todavía su personaje.');
     renderRequests(data.requests, c, layout.main);
-    if(c.isGm){const preparation=card(layout.main,'Preparación de escenas');paragraph(preparation,'Prepara mapas, llegadas, niebla y criaturas en privado. Cada escena puede enlazarse como la siguiente de otra.');const createScene=button('Crear escena',()=>{if(sceneCreator||pending)return;sceneCreator=sceneWizard({campaignId:c.id,api,onDraft:value=>{dirty=value||dirtyForms.size>0;},onClose:()=>{sceneCreator=null;createScene.focus();},onComplete:async()=>{sceneCreator=null;dirty=false;await load();}});});createScene.disabled=c.archived;actions(preparation).append(createScene);preparedSceneGallery=preparedScenes(preparation,{api,campaignId:c.id,onError:fail});}
+    }
+    if(c.isGm){const preparation=card(layout.main,'Preparación de escenas');paragraph(preparation,'Prepara mapas, llegadas, niebla y criaturas en privado. Cada escena puede enlazarse como la siguiente de otra.');const createScene=button('Crear escena',()=>{if(sceneCreator||pending)return;sceneCreator=sceneWizard({campaignId:c.id,api,onDraft:value=>{dirty=value||dirtyForms.size>0;},onClose:()=>{sceneCreator=null;createScene.focus();},onComplete:async()=>{sceneCreator=null;dirty=false;await load();}});});createScene.disabled=c.archived;actions(preparation).append(createScene);preparedSceneGallery=preparedScenes(preparation,{api,campaignId:c.id,onDraft:value=>{dirty=value||dirtyForms.size>0;},onError:fail});}
     if(c.isGm){const portable=card(layout.main,'Trasladar una mesa');paragraph(portable,'Importa una escena nueva sin sustituir la activa, o exporta una copia portátil.');actions(portable).append(button('Importar mesa JSON',()=>openImport(c.id)),button('Exportar mesa',()=>{const current=generation;void exportTable(api,c.id,fail,{isCurrent:()=>current===generation,onDialog:value=>{exportView=value;}});}));}
     if (c.isGm) renderCampaignManagement(data, layout.aside);
-    campaignNpcs=npcCollection(content,{campaign:c,api,onError:fail,onDraft:value=>{dirty=value||dirtyForms.size>0;}});
+    if(c.isGm)campaignNpcs=npcCollection(content,{campaign:c,api,onError:fail,onDraft:value=>{dirty=value||dirtyForms.size>0;}});
     if(c.isGm){const gallery=card(content,'Galería');gallery.classList.add('campaign-gallery');paragraph(gallery,'Mapas, retratos, escenas y portadas. Selecciona una categoría para filtrar; cada imagen pertenece a una sola categoría.','note');
       coverLibrary=campaignImages(gallery,{campaignId:c.id,api,writable:!c.archived,onDraft:value=>{dirty=value||dirtyForms.size>0;},onError:fail});
     }
@@ -717,7 +732,7 @@ export function createWorkspace({ api, expired }) {
   window.addEventListener('beforeunload', event => { if (dirty || pending) { event.preventDefault(); event.returnValue = ''; } });
   return { reset, connect(account) {
     if (user?.id === account.id){Object.assign(user,account);return;}
-    const restore=savedEncounter();reset(); user = account; view = restore?{type:'narrative',id:restore.campaignId,encounterId:restore.encounterId}:{ type: 'campaigns' }; document.body.classList.add('is-authenticated');
+    reset(); user = account; view = {type:'home'}; document.body.classList.add('is-authenticated');
     document.getElementById('primary-navigation').hidden = false;
     document.getElementById('header-controls').hidden = false;
     build();void load();
