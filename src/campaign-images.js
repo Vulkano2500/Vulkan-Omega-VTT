@@ -1,10 +1,11 @@
+import {campaignImageRemoval} from './campaign-image-removal.js';
 import {chatIcon} from './chat-icons.js';
 import {notify} from './feedback.js';
 import {sendImage} from '../shared/image-upload.mjs';
 export {uploadMapParts as uploadCampaignMap} from '../shared/image-upload.mjs';
 import {uploadMapParts} from '../shared/image-upload.mjs';
 import {imageDrop} from './image-drop.js';
-import {deleteButton,deletionDialog} from './card-actions.js';
+import {deleteButton} from './card-actions.js';
 import {IMAGE_CATEGORIES} from '../shared/npc-model.mjs';
 import {revealContent} from './loading.js';
 export const imageUrl=(campaignId,id)=>`/api/game/campaign-images/${campaignId}/${id}`;
@@ -31,7 +32,7 @@ export async function optimizeCampaignImage(file,{map=false,onProgress=()=>{}}={
   throw new Error(`No se pudo optimizar la imagen a ${map?8:4} MB. Reduce sus dimensiones.`);
  }finally{bitmap.close();}
 }
-export function campaignImages(parent,{campaignId,api,onSelect,onError=()=>{},onCover,writable=true,initialCategory='other',categoryOnly=null}){
+export function campaignImages(parent,{campaignId,api,onSelect,onError=()=>{},onCover,writable=true,initialCategory='other',categoryOnly=null,onDraft=()=>{}}){
  let disposed=false,busy=false,pending=null,items=[],filter=categoryOnly||'all',uploadCategory=categoryOnly||initialCategory,selectedId=null;const root=el('section',undefined,'campaign-image-library');parent.append(root);
  const status=el('p','Imágenes privadas de campaña.','note');status.setAttribute('role','status');root.append(status);
  const filters=el('nav',undefined,'gallery-filters');filters.setAttribute('aria-label','Filtrar imágenes');root.append(filters);
@@ -40,7 +41,7 @@ export function campaignImages(parent,{campaignId,api,onSelect,onError=()=>{},on
  const file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.disabled=!writable;const drop=imageDrop(file),upload=drop.element;upload.hidden=!writable;root.append(upload);
  const retry=button('Reintentar la misma carga',()=>void send());retry.hidden=true;root.append(retry);
  const discard=button('Descartar reintento',()=>{if(busy)return;pending=null;drop.progress.hide();retry.hidden=true;discard.hidden=true;status.textContent='Reintento descartado. Revisa la lista para reutilizar o eliminar cualquier carga ya reservada.';});discard.hidden=true;root.append(discard);
- const remove=deletionDialog({api,onError,onComplete:()=>refresh()});
+ const remove=campaignImageRemoval({api,onError:failure,onPendingChange:onDraft,onComplete:()=>refresh()});
  const list=el('div',undefined,'campaign-image-grid');root.append(list);
  async function failure(error){if(disposed)return;status.textContent=error.message;await onError(error);}
  async function refresh(){try{const data=await api(`/game/campaign-images/${campaignId}`);if(disposed)return;
@@ -53,7 +54,7 @@ export function campaignImages(parent,{campaignId,api,onSelect,onError=()=>{},on
    if(item.state==='ready'){const image=el('img');image.src=imageUrl(campaignId,item.id);image.alt=label;image.loading='lazy';image.width=160;image.height=100;card.append(image);}
    const actions=el('div',undefined,'gallery-card-actions'),categoryArea=el('div',undefined,'gallery-category-area');
    if(item.state==='ready'&&writable){const edit=chatIcon(button('',()=>{if(busy)return;const editing=categoryArea.querySelector('select');if(editing){categoryArea.replaceChildren(el('span',label,'gallery-category-tag'));edit.setAttribute('aria-expanded','false');return;}edit.setAttribute('aria-expanded','true');const select=el('select');select.setAttribute('aria-label','Cambiar categoría');for(const [key,title]of Object.entries(IMAGE_CATEGORIES)){const option=el('option',title);option.value=key;select.append(option);}select.value=item.category;categoryArea.replaceChildren(select);select.focus();select.addEventListener('change',async()=>{if(busy)return;busy=true;select.disabled=edit.disabled=true;try{await api(`/game/campaign-images/${campaignId}/${item.id}/category`,{category:select.value},crypto.randomUUID());notify('Categoría actualizada');await refresh();}catch(error){select.value=item.category;notify('No se pudo cambiar la categoría',{error:true,detail:error.message});await failure(error);}finally{busy=false;select.disabled=edit.disabled=false;}});}), 'edit');edit.classList.add('gallery-mini-action');edit.title='Editar categoría';edit.setAttribute('aria-label','Editar categoría');edit.setAttribute('aria-expanded','false');actions.append(edit);}
-   if(writable){const removeButton=deleteButton(`imagen ${item.id.slice(0,8)}`,trigger=>{if(busy)return;remove.open({name:`imagen ${item.id.slice(0,8)}`,path:`/game/campaign-images/${campaignId}/${item.id}/delete`,preview:item.state==='ready'?imageUrl(campaignId,item.id):null,trigger,hint:'Se eliminará definitivamente esta imagen sin uso. No hay papelera.'});});removeButton.classList.add('gallery-mini-action','gallery-remove-action');removeButton.disabled=Boolean(item.references.length);removeButton.title=item.references.length?`En uso: ${item.references.join(', ')}`:'Eliminar imagen';actions.append(removeButton);}if(actions.children.length)card.append(actions);
+   if(writable){const removeButton=deleteButton(`imagen ${item.id.slice(0,8)}`,trigger=>{if(busy)return;remove.open({campaignId,id:item.id});});removeButton.classList.add('gallery-mini-action','gallery-remove-action');removeButton.disabled=false;removeButton.title=item.references.length?'Resolver usos y eliminar imagen':'Eliminar imagen';actions.append(removeButton);}if(actions.children.length)card.append(actions);
    categoryArea.append(el('span',label,'gallery-category-tag'));card.append(categoryArea,el('small',`${Math.round(item.bytes/1000)} KB · ${item.state==='ready'?'Disponible':'Carga pendiente'}`));
    if(item.references.length){const refs=el('small',`En uso: ${item.references.join(', ')}`,'gallery-image-references');refs.title=refs.textContent;card.append(refs);}
    if(item.state==='ready'&&(onSelect||onCover)){const choose=button('',trigger=>{if(busy)return;selectedId=item.id;for(const sibling of list.children)sibling.classList.toggle('is-selected',sibling===card);if(onSelect)onSelect(item.id);else onCover(item.id,trigger);});choose.className='gallery-card-choice';choose.setAttribute('aria-label',`Elegir imagen ${item.references[0]||label} · ${item.id.slice(0,8)}`);card.append(choose);}

@@ -1,3 +1,4 @@
+import {preparedScenes} from './prepared-scenes.js';
 import {personalCompanions} from './personal-companions.js';
 import {buttonBusy,notify} from './feedback.js';
 import {sceneWizard} from './scene-wizard.js';
@@ -76,7 +77,7 @@ export function createWorkspace({ api, expired }) {
   const root = document.getElementById('workspace');
   let profileView=null,importView=null,exportView=null;let user; let generation = 0; let view = { type: 'campaigns' }; let home;
   let dirty = false; let loading = false; let pending = null; let checking = false; let focusView = false; let creator = null; let portraitEditor = null;
-  let encounterView=null,liveBar=null,liveText=null,room=null,coverLibrary=null,campaignCreator=null,campaignEdit=null,sceneCreator=null,campaignNpcs=null,ownNpcCollection=null,characterRemoval=null;
+  let encounterView=null,liveBar=null,liveText=null,room=null,coverLibrary=null,campaignCreator=null,campaignEdit=null,sceneCreator=null,preparedSceneGallery=null,campaignNpcs=null,ownNpcCollection=null,characterRemoval=null;
   const connection=createEncounterConnection({api,onState(data,target){
     if(!user)return;
     liveBar.hidden=false;liveBar.dataset.state=data.current?.state || 'idle';
@@ -168,7 +169,7 @@ export function createWorkspace({ api, expired }) {
   searchInput.addEventListener('input', renderSearch);
   function tell(text) { if (feedback) feedback.textContent = text; }
   function reset() {
-    characterRemoval?.destroy();characterRemoval=null;destroyRequestSummaries();campaignNpcs?.destroy();campaignNpcs=null;ownNpcCollection?.destroy();ownNpcCollection=null;room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;campaignCreator?.destroy();campaignCreator=null;campaignEdit?.destroy();campaignEdit=null;sceneCreator?.destroy();sceneCreator=null;
+    characterRemoval?.destroy();characterRemoval=null;destroyRequestSummaries();campaignNpcs?.destroy();campaignNpcs=null;preparedSceneGallery?.destroy();preparedSceneGallery=null;ownNpcCollection?.destroy();ownNpcCollection=null;room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;campaignCreator?.destroy();campaignCreator=null;campaignEdit?.destroy();campaignEdit=null;sceneCreator?.destroy();sceneCreator=null;
     connection.stop();encounterView?.destroy();encounterView=null;
     generation++; user = null; home = null; pending = null; dirty = false; loading = false; focusView = false;
     exportView?.destroy();exportView=null;profileView?.destroy();profileView=null;importView?.destroy();importView=null;creator?.destroy(); portraitEditor?.destroy(); portraitEditor=null; creator = null;
@@ -264,7 +265,7 @@ export function createWorkspace({ api, expired }) {
     const finishLoading=beginLoading('Cargando página…');
     loading=true;content.setAttribute('aria-busy','true');content.hidden=true;
     encounterView?.destroy();encounterView=null;exportView?.destroy();exportView=null;profileView?.destroy();profileView=null;importView?.destroy();importView=null;creator?.destroy();creator=null;portraitEditor?.destroy();portraitEditor=null;
-    characterRemoval?.destroy();characterRemoval=null;destroyRequestSummaries();campaignNpcs?.destroy();campaignNpcs=null;ownNpcCollection?.destroy();ownNpcCollection=null;room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;campaignCreator?.destroy();campaignCreator=null;campaignEdit?.destroy();campaignEdit=null;sceneCreator?.destroy();sceneCreator=null;
+    characterRemoval?.destroy();characterRemoval=null;destroyRequestSummaries();campaignNpcs?.destroy();campaignNpcs=null;preparedSceneGallery?.destroy();preparedSceneGallery=null;ownNpcCollection?.destroy();ownNpcCollection=null;room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;campaignCreator?.destroy();campaignCreator=null;campaignEdit?.destroy();campaignEdit=null;sceneCreator?.destroy();sceneCreator=null;
     activeCampaign=null;activeCharacter=null;dirtyForms.clear();content.replaceChildren();
     skeletonArea.hidden=false;pageSkeleton(skeletonArea,view.type);
     content.inert = true;
@@ -282,7 +283,7 @@ export function createWorkspace({ api, expired }) {
       if (['campaign','narrative'].includes(view.type)) data = await api(`/game/campaigns/${view.id}`);
       if (view.type === 'character') data = await api(`/game/characters/${view.id}`);
       if (current !== generation) return;
-      ownNpcCollection?.destroy();ownNpcCollection=null;encounterView?.destroy();encounterView=null; exportView?.destroy();exportView=null;profileView?.destroy();profileView=null;importView?.destroy();importView=null;creator?.destroy(); portraitEditor?.destroy(); portraitEditor=null; content.replaceChildren(); creator = null; content.className = `workspace-content view-${view.type}`; dirtyForms.clear(); activeCampaign = null; activeCharacter = null;
+      preparedSceneGallery?.destroy();preparedSceneGallery=null;ownNpcCollection?.destroy();ownNpcCollection=null;encounterView?.destroy();encounterView=null; exportView?.destroy();exportView=null;profileView?.destroy();profileView=null;importView?.destroy();importView=null;creator?.destroy(); portraitEditor?.destroy(); portraitEditor=null; content.replaceChildren(); creator = null; content.className = `workspace-content view-${view.type}`; dirtyForms.clear(); activeCampaign = null; activeCharacter = null;
       if (view.type === 'campaigns') renderCampaigns();
       else if (view.type === 'characters') renderCharacters();
       else if (view.type === 'campaign') { activeCampaign = data.campaign; renderCampaign(data); }
@@ -335,7 +336,7 @@ export function createWorkspace({ api, expired }) {
     },'primary');controls.append(create);
     if(home.invitations.length){const box=card(content,'Invitaciones recibidas');for(const i of home.invitations){const entry=card(box,i.name);paragraph(entry,`GM: ${i.gm} · Vence ${date(i.expires_at)}`);paragraph(entry,i.description,'description');const group=actions(entry);if(!i.archived)group.append(button('Aceptar',trigger=>void mutate(`/invitations/${i.id}/respond`,{accept:true},()=>load(),trigger),'primary'));group.append(button('Rechazar',trigger=>void mutate(`/invitations/${i.id}/respond`,{accept:false},()=>load(),trigger)));}}
     const grid=node('div',undefined,'campaign-tiles');content.append(grid);
-    for(const c of home.campaigns)campaignCard(grid,{name:c.name,description:c.description,ruleset:c.ruleset,capacity:c.player_capacity,count:c.player_count,color:c.card_color,cover:c.cover_image_id?imageUrl(c.id,c.cover_image_id):null,role:c.is_gm?'GM':'Jugador',archived:c.archived,onOpen:()=>navigate({type:'campaign',id:c.id})});
+    for(const c of home.campaigns)campaignCard(grid,{name:c.name,description:c.description,ruleset:c.ruleset,capacity:c.player_capacity,count:c.player_count,color:c.card_color,gradient:c.card_gradient,cover:c.cover_image_id?imageUrl(c.id,c.cover_image_id):null,role:c.is_gm?'GM':'Jugador',archived:c.archived,onOpen:()=>navigate({type:'campaign',id:c.id})});
     if(!home.campaigns.length)empty(grid,'Todavía no tienes campañas. Crea una o acepta la invitación de tu GM.');
   }
   function openCharacterDeletion(ch,trigger){
@@ -391,12 +392,12 @@ export function createWorkspace({ api, expired }) {
     for(const ch of data.shared){const own=home.characters.find(item=>item.id===ch.id);portraitCard(grid,{title:own?.name||`Compartido por ${ch.owner}`,description:ch.description,badge:`Compartido por ${ch.owner}`,portrait:ch.portrait?`/api/game/portraits/${ch.portrait}`:null,onOpen:own?()=>navigate({type:'character',id:ch.id}):null,onDelete:own&&!c.archived?trigger=>openCharacterDeletion(own,trigger):null});}
     if (!data.shared.length) empty(grid, 'Nadie ha compartido todavía su personaje.');
     renderRequests(data.requests, c, layout.main);
-    if(c.isGm){const preparation=card(layout.main,'Preparación de escenas');paragraph(preparation,'Prepara mapas, llegadas, niebla y criaturas en privado. Cada escena puede enlazarse como la siguiente de otra.');const createScene=button('Crear escena',()=>{if(sceneCreator||pending)return;sceneCreator=sceneWizard({campaignId:c.id,api,onDraft:value=>{dirty=value||dirtyForms.size>0;},onClose:()=>{sceneCreator=null;createScene.focus();},onComplete:async()=>{sceneCreator=null;dirty=false;await load();}});});createScene.disabled=c.archived;actions(preparation).append(createScene);}
+    if(c.isGm){const preparation=card(layout.main,'Preparación de escenas');paragraph(preparation,'Prepara mapas, llegadas, niebla y criaturas en privado. Cada escena puede enlazarse como la siguiente de otra.');const createScene=button('Crear escena',()=>{if(sceneCreator||pending)return;sceneCreator=sceneWizard({campaignId:c.id,api,onDraft:value=>{dirty=value||dirtyForms.size>0;},onClose:()=>{sceneCreator=null;createScene.focus();},onComplete:async()=>{sceneCreator=null;dirty=false;await load();}});});createScene.disabled=c.archived;actions(preparation).append(createScene);preparedSceneGallery=preparedScenes(preparation,{api,campaignId:c.id,onError:fail});}
     if(c.isGm){const portable=card(layout.main,'Trasladar una mesa');paragraph(portable,'Importa una escena nueva sin sustituir la activa, o exporta una copia portátil.');actions(portable).append(button('Importar mesa JSON',()=>openImport(c.id)),button('Exportar mesa',()=>{const current=generation;void exportTable(api,c.id,fail,{isCurrent:()=>current===generation,onDialog:value=>{exportView=value;}});}));}
     if (c.isGm) renderCampaignManagement(data, layout.aside);
     campaignNpcs=npcCollection(content,{campaign:c,api,onError:fail,onDraft:value=>{dirty=value||dirtyForms.size>0;}});
     if(c.isGm){const gallery=card(content,'Galería');gallery.classList.add('campaign-gallery');paragraph(gallery,'Mapas, retratos, escenas y portadas. Selecciona una categoría para filtrar; cada imagen pertenece a una sola categoría.','note');
-      coverLibrary=campaignImages(gallery,{campaignId:c.id,api,writable:!c.archived,onError:fail});
+      coverLibrary=campaignImages(gallery,{campaignId:c.id,api,writable:!c.archived,onDraft:value=>{dirty=value||dirtyForms.size>0;},onError:fail});
     }
   }
   function overviewLayout() {
@@ -671,7 +672,7 @@ export function createWorkspace({ api, expired }) {
       if(activeCharacter && result.character){activeCharacter.encounter=result.character.encounter;setGameplayGate(result.character.encounter);}
       if(view.type==='narrative'){if(activeCampaign&&result.campaign){activeCampaign.version=result.campaign.version;activeCampaign.gmId=result.campaign.gmId;}await room?.refresh();return;}
       if (activeCampaign?.isGm && result.campaign.gmId !== user.id) {
-        characterRemoval?.destroy();characterRemoval=null;destroyRequestSummaries();campaignNpcs?.destroy();campaignNpcs=null;ownNpcCollection?.destroy();ownNpcCollection=null;campaignEdit?.destroy();campaignEdit=null;sceneCreator?.destroy();sceneCreator=null;
+        characterRemoval?.destroy();characterRemoval=null;destroyRequestSummaries();campaignNpcs?.destroy();campaignNpcs=null;preparedSceneGallery?.destroy();preparedSceneGallery=null;ownNpcCollection?.destroy();ownNpcCollection=null;campaignEdit?.destroy();campaignEdit=null;sceneCreator?.destroy();sceneCreator=null;
         encounterView?.destroy();encounterView=null;exportView?.destroy();exportView=null;profileView?.destroy();profileView=null;importView?.destroy();importView=null;creator?.destroy();portraitEditor?.destroy();
         closeSearch();
         content.replaceChildren(); dirty = false;
@@ -702,7 +703,7 @@ export function createWorkspace({ api, expired }) {
       if (error.status === 403 || error.status === 404) {
         closeSearch();
         encounterView?.destroy();encounterView=null;exportView?.destroy();exportView=null;profileView?.destroy();profileView=null;importView?.destroy();importView=null;creator?.destroy();portraitEditor?.destroy();
-        characterRemoval?.destroy();characterRemoval=null;destroyRequestSummaries();campaignNpcs?.destroy();campaignNpcs=null;ownNpcCollection?.destroy();ownNpcCollection=null;room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;campaignCreator?.destroy();campaignCreator=null;campaignEdit?.destroy();campaignEdit=null;sceneCreator?.destroy();sceneCreator=null;
+        characterRemoval?.destroy();characterRemoval=null;destroyRequestSummaries();campaignNpcs?.destroy();campaignNpcs=null;preparedSceneGallery?.destroy();preparedSceneGallery=null;ownNpcCollection?.destroy();ownNpcCollection=null;room?.destroy();room=null;coverLibrary?.destroy();coverLibrary=null;campaignCreator?.destroy();campaignCreator=null;campaignEdit?.destroy();campaignEdit=null;sceneCreator?.destroy();sceneCreator=null;
         generation++; content.replaceChildren(); activeCharacter = null; activeCampaign = null; dirty = false;
         pending = null; retry.hidden = true;
         tell('El permiso de consulta terminó. El contenido privado se retiró de esta vista.');

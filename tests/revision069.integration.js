@@ -1,0 +1,38 @@
+// MANUAL: SQL 001–017, servidor local y BD/Storage descartables. Nunca producción.
+// Deja la campaña de prueba para inspección. Reutiliza TEST_GM/TEST_PLAYER de .env.test.
+const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
+test('0.6.9: escenas preparadas, resolución de imágenes, permisos y avisos de PG',async()=>{
+ assert.equal(process.env.VULKAN_TEST_ISOLATED,'YES');const origin=process.env.APP_ORIGIN;assert.equal(new URL(origin).hostname,'127.0.0.1');assert.equal(new URL(origin).protocol,'http:');
+ async function browser(prefix){let cookie='',csrf='';async function call(path,body,operation=body===undefined?undefined:randomUUID(),raw=false){const response=await fetch(origin+'/api'+path,{method:body===undefined?'GET':'POST',headers:{Origin:origin,Cookie:cookie,...(body===undefined?{}:{'Content-Type':raw?'image/webp':'application/json','X-CSRF-Token':csrf,'X-Operation-Id':operation})},...(body===undefined?{}:{body:raw?body:JSON.stringify(body)}),signal:AbortSignal.timeout(30000)});for(const v of response.headers.getSetCookie())if(v.startsWith('vulkan.sid='))cookie=v.split(';')[0];const data=await response.json();if(data.csrf)csrf=data.csrf;return {status:response.status,data};}await call('/auth/session');const login=await call('/auth/login',{username:process.env[prefix+'_USER'],password:process.env[prefix+'_PASSWORD']});assert.equal(login.status,200);return {call,user:login.data.user};}
+ async function ok(client,path,body,op,raw){const r=await client.call(path,body,op,raw);assert.equal(r.status,200,`${path}: ${r.data.error||r.status}`);return r.data;}
+ const gm=await browser('TEST_GM'),player=await browser('TEST_PLAYER');assert.notEqual(gm.user.id,player.user.id);
+ const campaign=(await ok(gm,'/game/campaigns',{name:'Revisión 069 '+randomUUID().slice(0,8),description:'Descartable'})).id,base='/game/campaigns/'+campaign;
+ const invitation=await ok(gm,base+'/invite',{username:player.user.username});await ok(player,'/game/invitations/'+invitation.id+'/respond',{accept:true});
+ const image=await require('sharp')({create:{width:512,height:512,channels:3,background:'#303b40'}}).webp().toBuffer();
+ async function upload(category){return (await ok(gm,'/game/campaign-images/'+campaign+'/upload?category='+category,image,randomUUID(),true)).id;}
+ const portrait=await upload('portrait'),portrait2=await upload('portrait'),cover=await upload('cover'),map=await upload('map'),map2=await upload('map');
+ const npc=(await ok(gm,base+'/narrative/npcs',{name:'Guardia de prueba',description:'Prueba de Común',classification:'common',imageId:portrait,visible:true,sheet:{hp_current:50,hp_max:50}})).id;
+ assert.equal((await player.call(base+'/images/'+portrait+'/usages')).status,404);assert.equal((await gm.call('/game/campaign-images/'+campaign+'/'+portrait+'/delete',{})).status,409);
+ let usage=(await ok(gm,base+'/images/'+portrait+'/usages')).items.find(u=>u.type==='npc');assert.ok(usage);
+ const resolve={type:usage.type,refId:usage.id,version:usage.version,action:'replace',replacementId:portrait2,colors:null};assert.equal((await player.call(base+'/images/'+portrait+'/resolve',resolve)).status,404);
+ await ok(gm,base+'/images/'+portrait+'/resolve',resolve);await ok(gm,'/game/campaign-images/'+campaign+'/'+portrait+'/delete',{});assert.equal((await ok(gm,base+'/narrative/npcs/'+npc)).image_id,portrait2);
+ let c=(await ok(gm,base)).campaign;await ok(gm,base+'/update',{version:c.version,name:c.name,description:c.description,archived:false,ruleset:c.ruleset,playerCapacity:c.playerCapacity,cardColor:c.cardColor,imageId:cover});
+ usage=(await ok(gm,base+'/images/'+cover+'/usages')).items.find(u=>u.type==='cover');await ok(gm,base+'/images/'+cover+'/resolve',{type:'cover',refId:usage.id,version:usage.version,action:'background',replacementId:null,colors:['#102030','#382040','#704030']});c=(await ok(gm,base)).campaign;assert.equal(c.coverImageId,null);assert.deepEqual(c.cardGradient,['#102030','#382040','#704030']);await ok(gm,'/game/campaign-images/'+campaign+'/'+cover+'/delete',{});
+ const config={name:'Escena de prueba',imageId:map,gridSize:70,gridType:'square',gridVisible:true,snap:true,metersPerCell:1.5};const first=(await ok(gm,base+'/tactical/scenes',config)).id,second=(await ok(gm,base+'/tactical/scenes',{...config,name:'Sin usar',imageId:map2})).id;
+ let prepared=await ok(gm,base+'/prepared-scenes');assert.ok(prepared.items.some(s=>s.id===first));assert.ok(prepared.items.some(s=>s.id===second));assert.equal((await player.call(base+'/prepared-scenes')).status,404);
+ let timer,session,sequence=1;const connectionId=randomUUID();
+ try{
+  session=(await ok(gm,base+'/encounter/start',{title:'PG y usos',connectionId})).encounterId;timer=setInterval(()=>{void gm.call(base+'/encounter/presence',{encounterId:session,connectionId,sequence:++sequence,action:'heartbeat'}).catch(()=>{});},15000);
+  const room=await ok(gm,base+'/narrative');await ok(gm,base+'/tactical/activate',{sceneId:first,version:room.state.version});await ok(gm,base+'/tactical/tokens',{sceneId:first,kind:'npc',targetId:npc,x:100,y:100,size:1,visible:true});
+  let n=await ok(gm,base+'/narrative/npcs/'+npc);const damage={sceneId:first,kind:'npc',targetId:npc,version:n.version,action:'damage',amount:10};assert.equal((await player.call(base+'/tactical/hp-change',damage)).status,404);assert.equal((await ok(player,base+'/narrative/npcs/'+npc)).sheet,undefined);
+  const operation=randomUUID();await ok(gm,base+'/tactical/hp-change',damage,operation);await ok(gm,base+'/tactical/hp-change',damage,operation);assert.equal((await ok(gm,base+'/narrative/npcs/'+npc)).sheet.hp_current,40);
+  let history=await ok(player,base+'/narrative');const events=history.messages.filter(m=>m.system);assert.equal(events.length,1);assert.equal(events[0].content,'Guardia de prueba recibió 10 puntos de daño.');assert.equal(events[0].username,'Sistema');assert.equal(events[0].authorId,null);assert.ok(!events[0].content.includes('50'));
+  assert.equal((await gm.call(base+'/narrative/messages/'+events[0].id+'/delete',{version:events[0].version})).status,409);
+  n=await ok(gm,base+'/narrative/npcs/'+npc);await ok(gm,base+'/tactical/hp-change',{...damage,version:n.version,action:'temp',amount:3});assert.equal((await ok(player,base+'/narrative')).messages.filter(m=>m.system).length,1);
+  n=await ok(gm,base+'/narrative/npcs/'+npc);await ok(gm,base+'/companions/'+npc+'/control',{version:n.version,controllerId:player.user.id});n=await ok(player,base+'/narrative/npcs/'+npc);assert.ok(n.sheet);await ok(player,base+'/tactical/hp-change',{...damage,version:n.version,amount:5});
+  n=await ok(gm,base+'/narrative/npcs/'+npc);await ok(gm,base+'/companions/'+npc+'/control',{version:n.version,controllerId:null});assert.equal((await ok(player,base+'/narrative/npcs/'+npc)).sheet,undefined);
+  // Una escena usada y otra sin usar permanecen en la galería hasta borrarlas explícitamente.
+  prepared=await ok(gm,base+'/prepared-scenes');assert.ok(prepared.items.some(s=>s.id===first&&s.active));assert.ok(prepared.items.some(s=>s.id===second));
+  usage=(await ok(gm,base+'/images/'+map2+'/usages')).items.find(u=>u.type==='tactical');await ok(gm,base+'/images/'+map2+'/resolve',{type:'tactical',refId:usage.id,version:usage.version,action:'delete',replacementId:null,colors:null});await ok(gm,'/game/campaign-images/'+campaign+'/'+map2+'/delete',{});assert.ok(!(await ok(gm,base+'/prepared-scenes')).items.some(s=>s.id===second));
+ }finally{clearInterval(timer);if(session){const current=(await ok(gm,base+'/encounter')).current;if(current)await ok(gm,base+'/encounter/end',{encounterId:current.id,version:current.version});}}
+});

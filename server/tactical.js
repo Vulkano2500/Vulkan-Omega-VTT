@@ -49,6 +49,7 @@ async function compatibleBoard(db,c,body){
  await db.query('UPDATE vulkan_game.narrative_state SET active_tactical_scene_id=$2 WHERE campaign_id=$1',[c.id,s.id]);
 }
 function install({route,campaign}){
+ require('./hp-changes').install({route,campaign,targets});
  require('./scene-preparation').install({route,campaign,scene,geometry,targets});
  route('get','/campaigns/:id/tactical/realtime',async(db,actor,req)=>{
   const c=await campaign(db,actor,req.params.id),query=R.query(req,['sceneId']);

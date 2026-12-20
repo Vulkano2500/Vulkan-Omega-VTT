@@ -29,7 +29,7 @@ function install({router,route,campaign}) {
   const session=await E.current(db,c.id);const colorMembers=(await db.query('SELECT u.id,u.username,u.active,u.profile_portrait AS portrait,m.chat_color AS "chatColor" FROM vulkan_game.members m JOIN vulkan_auth.users u ON u.id=m.user_id WHERE m.campaign_id=$1 ORDER BY u.username',[c.id])).rows;const members=colorMembers.filter(member=>member.active).map(({id,username,chatColor,portrait})=>({id,username,chatColor,portrait}));
   return {campaign:{id:c.id,name:c.name,archived:c.archived,isGm:c.gm_id===req.user.id,coverImageId:c.cover_image_id,version:c.version,gmId:c.gm_id},
    state:Number(query.stateVersion)===s.version&&query.stateRole===(c.gm_id===req.user.id?'gm':'member')?null:{version:s.version,scene:s.scene,presentation:s.presentation,presentationRevision:s.presentation_revision,mode:s.mode,mapImageId:c.gm_id===req.user.id||s.mode==='tactical'?s.map_image_id:null,gridSize:s.grid_size,gridVisible:s.grid_visible},session:session?{id:session.id,number:session.number,state:session.state,version:session.version}:null,
-   takenColors:colorMembers.map(member=>member.chatColor).filter(Boolean),members,messages:messages.map(m=>({id:m.id,authorId:m.author_id,username:m.username,authorPortrait:m.profile_portrait,character:m.character_name,audience:m.audience,recipientId:m.recipient_id,recipientName:m.recipient_name,
+   takenColors:colorMembers.map(member=>member.chatColor).filter(Boolean),members,messages:messages.map(m=>({id:m.id,system:m.is_system,authorId:m.is_system?null:m.author_id,username:m.is_system?'Sistema':m.username,authorPortrait:m.is_system?null:m.profile_portrait,character:m.character_name,audience:m.audience,recipientId:m.recipient_id,recipientName:m.recipient_name,
     authorColor:m.author_color,authorIsGm:m.author_is_gm,kind:m.kind,content:m.content,roll:m.roll,deleted:m.deleted,editedAt:m.edited_at,createdAt:m.created_at,version:m.version,revision:m.revision,sessionId:m.encounter_id,sessionNumber:m.session_number})),
    roster:await roster(db,c,req.user),cursor:next,older:after===null&&messages.length===50?messages.at(-1).id:null,typing};
  })));
@@ -100,7 +100,7 @@ function install({router,route,campaign}) {
  for(const action of ['edit','delete'])route('post',`/campaigns/:id/narrative/messages/:messageId/${action}`,async(db,actor,req)=>{
   const c=await campaign(db,actor,req.params.id,false,true);R.exact(req.body,action==='edit'?['version','content']:['version']);
   const row=(await db.query(`SELECT m.* FROM vulkan_game.chat_messages m WHERE m.campaign_id=$1 AND ${visible} AND m.id=$3::bigint`,[c.id,actor.id,cursor(req.params.messageId)])).rows[0];if(!row)throw unavailable();
-  if(row.kind!=='text'||row.deleted)throw new HttpError(409,'Esta entrada no se puede editar ni eliminar.');
+  if(row.is_system||row.kind!=='text'||row.deleted)throw new HttpError(409,'Esta entrada no se puede editar ni eliminar.');
   if(row.author_id!==actor.id && (action==='edit'||c.gm_id!==actor.id))throw unavailable();R.checkVersion(row,req.body.version);await state(db,c.id);const rev=await revision(db,c.id);
   if(action==='edit')await db.query('UPDATE vulkan_game.chat_messages SET content=$2,edited_at=clock_timestamp(),version=version+1,revision=$3 WHERE id=$1',[row.id,R.text(req.body.content,'Mensaje',4000,true),rev]);
   else await db.query("UPDATE vulkan_game.chat_messages SET content='',deleted=true,version=version+1,revision=$2 WHERE id=$1",[row.id,rev]);

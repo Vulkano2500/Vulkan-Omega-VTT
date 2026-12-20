@@ -2,9 +2,9 @@
 
 ## Estado de la entrega
 
-**19 de diciembre de 2026 · 0.6.7 validada funcionalmente por el usuario.
-Entrega 0.6.8 · Progreso y resultado de importación, loader con paleta de llama.
-Conserva el esquema SQL 016. Sin nuevo SQL ni variables de entorno.
+**20 de diciembre de 2026 · 0.6.8 aplicada por el usuario, con correcciones solicitadas.
+Entrega 0.6.9 · Escenas preparadas, imágenes en uso, NPC Común y PG por doble clic.
+Requiere SQL 017 después de SQL 016. Sin nuevas variables de entorno.
 Pendiente de compilación y validación del usuario.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
@@ -5420,3 +5420,205 @@ para ambas importaciones y acompaña lectura/análisis del JSON y guardado final
    naranja y tercero amarillo; check o X al completar. Comprueba movimiento reducido.
 8. Si las comprobaciones son correctas, incorpora los archivos al repositorio y
    actualiza Vercel. La entrega sigue pendiente de validación hasta tus resultados.
+
+
+## 0.6.9 · Escenas, imágenes en uso y puntos de golpe
+
+**20-12-2026, America/Manaus.** Base: 0.6.8 aplicada según las capturas del usuario.
+Se entrega la corrección para sus pruebas, sin atribuir validación al asistente.
+No se ejecutaron la aplicación, JavaScript, tests, SQL, commits ni despliegues.
+
+### Importación y escenas preparadas
+
+El bloque verde «Archivo válido» y el espacio que ocupa desaparecen juntos después
+de **3 segundos**. Cambiar de paso, volver atrás o cerrar cancela su temporizador.
+La confirmación final de importación conserva su check hasta Finalizar, como en
+0.6.8; no se confunde un JSON analizado con una ficha ya guardada.
+
+Preparación de escenas ahora muestra una galería de **todas las escenas guardadas**
+de esa campaña: mapas tácticos, fondos y handouts, usados o sin usar. Las más
+recientes aparecen primero y se identifica la compartida. Clicar una tarjeta abre
+su preview. Crear escena conserva el asistente de cinco pasos. Solo el GM accede
+a la preparación privada; los jugadores reciben únicamente lo que ya se publique.
+
+### Eliminar imágenes de campaña en uso
+
+La papelera de la galería de campaña ya no se desactiva porque una imagen esté en
+uso. Abre la confirmación con preview y lista de usos exactos. El panel permite
+actualizar esa lista y resolver cada uso en otro panel:
+
+- **Escena táctica:** sustituir su mapa por otro de la categoría Mapas, o eliminar
+  esa escena. Si se elimina, se retira de la mesa si estaba activa, se vuelve al
+  modo narrativo y se eliminan sus tokens/trazos y enlaces entrantes. Los originales
+  de personajes y NPC no se eliminan. Si se sustituye, se conserva la escena y la
+  cuadrícula; sus centros de tokens y puntos de trazos se adaptan proporcionalmente
+  a las dimensiones nuevas. Conviene comprobar el encuadre al terminar.
+- **Fondo o handout:** sustituir su imagen, o eliminar la preparación. Si estaba
+  publicada, se actualiza o retira también la presentación compartida. Los handouts
+  de NPC usan el selector de retratos.
+- **Portada de campaña:** sustituir la portada o elegir un color sólido, un gradiente
+  de dos colores o uno de tres. El fondo queda persistido en la tarjeta. Se conserva
+  al editar título/descripción; cambiar explícitamente su color en Editar campaña
+  lo convierte en fondo sólido.
+- **Retrato de NPC:** elegir o subir un retrato de reemplazo; no se borra su ficha.
+  Si el mismo retrato también aparece en una preparación independiente, esta se
+  muestra como otro uso para resolverla.
+- **Estado publicado independiente:** se muestra su referencia para sustituirla.
+  El mapa compartido enlazado a una escena se resuelve desde esa escena táctica.
+
+Las sustituciones ofrecen tarjetas de la categoría correspondiente y dropfile
+para una imagen nueva; no se mezcla la selección de mapas, retratos y portadas.
+**Eliminar imagen** se habilita cuando ya no quedan usos. El servidor comprueba
+otra vez las referencias antes de borrar el objeto mediante Storage API. Se
+mantienen la confirmación explícita, versiones y reintentos de la misma operación;
+no se ignoran referencias para dejar escenas rotas. El flujo también se reutiliza
+si una imagen de campaña aparece en un gestor de imágenes de cuenta.
+
+Esta resolución corresponde a imágenes de campaña administradas por su GM.
+Los retratos personales de cuentas/personajes siguen protegidos por sus permisos
+y vínculos propios; no se permite al GM borrar una biblioteca personal ajena.
+
+### NPC, clasificación y tarjetas del tablero
+
+La galería de la campaña muestra primero NPC no hostiles, aliados, mascotas y
+familiares; en una fila inferior separada muestra **Enemigos**. Continúan las
+fichas opcionales, controles y aprobación existentes.
+
+Nueva clasificación **Común**, para personajes que no son aliados ni enemigos.
+Los chips del panel de fichas son: Enemigo rojo, Aliado azul, Común morado,
+Familiar dorado y Mascota rosa. Los fondos de presentación conservan la paleta
+oscura previamente definida; la nueva distinción de colores corresponde a chips.
+Los jugadores siguen creando únicamente mascotas/familiares personales, aunque
+el GM puede asignarles el control de otros NPC aprobados.
+
+Las tarjetas del panel usan retratos de NPC de **115 px**, 2,5 veces los 46 px
+anteriores en escritorio. Nombre y ojo de Visible/Invisible comparten fila; debajo
+aparece el chip y la descripción. Ficha, Handout y Editar son iconos sin marco;
+Eliminar queda al final, rojo, dentro del margen y con el doble de separación.
+Las fichas de personaje también tienen icono para abrir su ficha. Se conservan
+etiquetas accesibles, tooltips, aprobación y confirmación al eliminar.
+
+### PG por doble clic
+
+Colocar fichas mantiene Tamaño en casillas y **Visible** en la misma fila. Se retira
+el botón de PG de ese panel. Doble clic sobre un token propio/controlado —o Enter
+con el token enfocado— abre el panel de PG. El GM puede abrir el de todos los tokens.
+El panel incluye barra con actuales/máximos, temporales y tres entradas:
+
+- **Daño recibido:** una cantidad positiva resta PG. Primero absorben el daño los
+  temporales y el resto reduce los actuales, con mínimo cero.
+- **Curaciones:** suma a los actuales hasta sus máximos.
+- **Puntos de golpe temporales:** suma a los temporales; no genera anuncio en chat.
+
+Introducir una cantidad y pulsar Enter o salir del campo la aplica automáticamente,
+sin botón adicional. No se aplica cada dígito mientras se escribe «10» para evitar
+restar accidentalmente «1» y después «10». La barra se actualiza tras confirmar.
+Los PG máximos deben existir y ser mayores que cero; si no hay actuales definidos,
+se toma el máximo como punto inicial. El formulario impide guardar valores
+negativos, decimales o más de 99999 por operación. Cambiar PG requiere sesión
+activa y no pausada. En la cabecera izquierda están los iconos de Ver ficha y Cerrar.
+
+El servidor crea entradas de **Sistema** como «Bandido recibió 10 puntos de daño»
+o «Bandido se curó 10 puntos», sin añadir actuales, máximos o una fracción de vida.
+La curación informa el incremento efectivo. Los temporales no publican nada.
+Un token oculto genera un aviso privado para el GM que lo cambió, para no revelar
+su existencia. Estos avisos del sistema no se pueden editar ni borrar y los
+clientes no pueden fabricar la marca de sistema desde el envío normal de chat.
+Los reintentos conservan el ID de operación para no aplicar dos veces el daño.
+
+**Permisos:** el servidor conserva el control por UUID y aprobación. El GM consulta
+las fichas de la campaña; los jugadores solo la suya y los NPC aprobados que les
+estén asignados. El doble clic no abre PG de otro jugador ni de una criatura ajena.
+El endpoint vuelve a comprobar control, versión, membresía y token en el tablero
+activo; ocultar un botón no es la protección. Revocar el control cierra el editor
+y elimina el acceso a su hoja completa. No reaparecen barras de vida sobre tokens;
+la información de otros sigue limitada a los estados de salud ya establecidos.
+
+### Aplicar SQL 017 y desplegar
+
+1. Conserva código 0.6.8 y respaldo válido antes de reemplazar archivos. El creador
+   de backups nuevo requiere esquema 17; el anterior puede usarse antes de migrar.
+2. En Supabase → SQL Editor comprueba:
+
+   ```sql
+   SELECT max(version) AS esquema FROM vulkan_game.schema_versions;
+   ```
+
+   Debe ser **16** antes de esta actualización. Si ya es 17, no repitas el script.
+3. Copia y ejecuta completo `sql/017_escenas_medios_pg.sql` una vez. Amplía las
+   clasificaciones permitidas, añade el fondo de gradiente opcional a campañas y
+   la marca de mensajes del sistema y su color neutro reservado. Mantiene intactos los
+   ocho colores de jugadores y el carmesí exclusivo del GM. No elimina datos antiguos
+   ni modifica sus PG.
+   No crea tablas públicas ni cambia las políticas RLS privadas existentes.
+4. Comprueba:
+
+   ```sql
+   SELECT max(version) AS esquema FROM vulkan_game.schema_versions;
+   SELECT table_name, column_name FROM information_schema.columns
+   WHERE table_schema='vulkan_game'
+     AND ((table_name='campaigns' AND column_name='card_gradient')
+       OR (table_name='chat_messages' AND column_name='is_system'));
+   SELECT conname, pg_get_constraintdef(oid)
+   FROM pg_constraint WHERE conrelid IN
+     ('vulkan_game.campaign_npcs'::regclass,'vulkan_game.narrative_scenes'::regclass)
+     AND conname IN ('campaign_npcs_classification_check',
+                     'narrative_scenes_npc_classification_check');
+   ```
+
+   Esperado: **17**, ambas columnas y ambas restricciones con **common** permitido.
+5. Extrae este ZIP en la raíz del proyecto 0.6.8, respetando rutas. Contiene solamente
+   archivos nuevos/modificados, pruebas y la guía acumulativa. No contiene `.env`,
+   claves, dependencias instaladas, archivos de usuarios ni `dist`.
+6. Ejecuta tú la compilación y las pruebas de las secciones siguientes. Luego
+   incorpora los archivos al repositorio y actualiza el despliegue de Vercel.
+7. **No hay variables de entorno, buckets ni configuración de Realtime nuevos.**
+   Se reutilizan los endpoints privados y la actualización de sala existentes.
+8. Los backups nuevos admiten archivos de esquemas 13–17 e incluyen las columnas
+   nuevas. Al restaurar uno anterior aplica las migraciones posteriores antes de
+   ejecutar 0.6.9. No se valida una restauración sin realizarla en tu entorno aislado.
+
+### Compilación y regresión
+
+Ejecuta `npm test` y `npm run build` en el proyecto completo. No se han ejecutado por
+el asistente ni se cambiaron dependencias. Los nuevos tests unitarios cubren:
+
+- `tests/hp-changes.test.js`: daño, absorción de temporales, límites de curación,
+  inicialización, permisos, avisos sin totales y temporales sin anuncios.
+- `tests/campaign-media-usage.test.js`: versiones, validación de colores/categorías
+  y retirada de estado/enlaces antes de eliminar una escena.
+- `tests/npc-rules.test.js`: incorpora Común a las clasificaciones y al control de
+  hojas aprobadas, conservando el aislamiento de estadísticas.
+- `tests/backup-container.test.js`: contenedor con esquema 17.
+
+### Integración con Supabase y Storage
+
+Se incluye `tests/revision069.integration.js` para BD/Storage **descartables** con
+SQL 001–017, servidor en `http://127.0.0.1:...`, cuentas TEST_GM/TEST_PLAYER distintas
+y el guard existente `VULKAN_TEST_ISOLATED=YES` en `.env.test`. Ejecuta tú:
+`node --env-file=.env.test --test tests/revision069.integration.js`.
+No debe usarse contra producción. Crea una campaña y activos que quedan para
+inspección, comprueba reemplazo de retrato, eliminación de imagen ya liberada,
+portada con gradiente, escenas usadas/sin usar, permisos, idempotencia de daño,
+privacidad de hojas y avisos. El asistente no ejecutó esta prueba.
+
+### Validación visual y de partida
+
+- JSON válido: el bloque verde desaparece a los tres segundos y no deja un hueco.
+- Escenas: crear dos, usar una, verificar ambas en la galería y abrir sus previews.
+- Imágenes: preview y lista de usos; reemplazar retrato; sustituir/eliminar escena;
+  portada sólida, gradiente de dos y tres colores; resolver todos los usos; borrar
+  y confirmar reducción de cuota. Probar un uso modificado desde otra pestaña.
+- Panel de fichas: chips, separación de enemigos, márgenes e iconos con tooltips;
+  retrato grande y acciones peligrosas separadas.
+- PG: GM, dos jugadores y criaturas asignadas. Solo el GM abre todas; un jugador
+  no abre hojas ni PG ajenos. Recibir daño, curar, sumar temporales y reintentar un
+  fallo de red sin aplicar dos veces la cantidad. Confirmar avisos sin máximos y
+  que los temporales no anuncien nada. Un enemigo oculto no debe anunciarse a otros.
+- Mantener scroll, mano, zoom, medición, niebla, carga progresiva, movimiento de
+  varios tokens y el chat funcionando sin recargar la página completa.
+
+Se mantiene el borrado mediante la
+[Storage API de Supabase](https://supabase.com/docs/guides/storage/management/delete-objects),
+no mediante borrados SQL de objetos del bucket. La validación funcional y visual queda
+pendiente de tus resultados.

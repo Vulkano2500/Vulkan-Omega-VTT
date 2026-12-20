@@ -8,6 +8,6 @@ function mark(value,scene,isGm){
  if(!['#ef6547','#f4cf86','#70b4fa','#75dca6','#bc92ff','#f4eee6'].includes(value.color))throw new HttpError(400,'Color no válido.');
  return {type:value.type,points:value.points.map(p=>point(p,scene.width,scene.height)),color:value.color,width:number(value.width,1,['reveal','cover'].includes(value.type)?512:30,'Grosor'),angle:number(value.angle,15,180,'Ángulo')};
 }
-function controlsTarget(row,actor,isGm){return isGm||row.kind==='character'&&row.owner_id===actor.id||row.kind==='npc'&&row.controller_id===actor.id&&row.approval_state==='approved'&&['ally','enemy','pet','familiar'].includes(row.classification);}
+function controlsTarget(row,actor,isGm){return isGm||row.kind==='character'&&row.owner_id===actor.id||row.kind==='npc'&&row.controller_id===actor.id&&row.approval_state==='approved'&&['ally','enemy','common','pet','familiar'].includes(row.classification);}
 function canPrepareScene(isGm,mode,activeId,sceneId,hasSession){return isGm&&(!hasSession||mode!=='tactical'||activeId!==sceneId);}
 module.exports={number,point,mark,controlsTarget,canPrepareScene};

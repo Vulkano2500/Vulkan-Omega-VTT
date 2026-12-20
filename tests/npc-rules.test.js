@@ -14,7 +14,7 @@ test('elenco y handouts no filtran estadísticas del GM',()=>{
  assert.equal(NPC.view(row,false).can_open,false);
 });
 test('clasificaciones cerradas y campos no autorizados rechazados',()=>{
- for(const type of ['ally','enemy','pet','familiar'])assert.equal(NPC.classification(type),type);
+ for(const type of ['ally','enemy','common','pet','familiar'])assert.equal(NPC.classification(type),type);
  for(const type of ['neutral','#ffffff','<script>',null])assert.throws(()=>NPC.classification(type),error=>error.status===400);
 });
 test('modelo: espacios vacíos opcionales, modificadores y paleta legible',async()=>{
@@ -34,5 +34,5 @@ test('la ficha completa de mascotas y familiares exige control aprobado vigente'
 });
 
 test('un NPC aliado o enemigo aprobado exige controlador asignado por el GM para revelar su ficha',()=>{
- for(const classification of ['ally','enemy']){const row={classification,approval_state:'approved',controller_id:'owner',sheet:{hp_max:10}};assert.deepEqual(NPC.view(row,false,true,'owner').sheet,row.sheet);assert.equal(Object.hasOwn(NPC.view(row,false,true,'other'),'sheet'),false);assert.equal(Object.hasOwn(NPC.view({...row,approval_state:'pending'},false,true,'owner'),'sheet'),false);}
+ for(const classification of ['ally','enemy','common']){const row={classification,approval_state:'approved',controller_id:'owner',sheet:{hp_max:10}};assert.deepEqual(NPC.view(row,false,true,'owner').sheet,row.sheet);assert.equal(Object.hasOwn(NPC.view(row,false,true,'other'),'sheet'),false);assert.equal(Object.hasOwn(NPC.view({...row,approval_state:'pending'},false,true,'owner'),'sheet'),false);}
 });

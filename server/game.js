@@ -110,7 +110,7 @@ route('get', '/access', async (db, actor, req) => {
   return result;
 });
 route('get', '/home', async (db, actor) => {
-  const campaigns = await db.query(`SELECT c.id,c.name,c.description,c.cover_image_id,c.ruleset,c.player_capacity,c.card_color,
+  const campaigns = await db.query(`SELECT c.id,c.name,c.description,c.cover_image_id,c.ruleset,c.player_capacity,c.card_color,c.card_gradient,
     (SELECT count(*)::int FROM vulkan_game.members p WHERE p.campaign_id=c.id AND p.user_id<>c.gm_id) AS player_count,c.archived,c.version,(c.gm_id=$1) AS is_gm FROM vulkan_game.campaigns c
     JOIN vulkan_game.members m ON m.campaign_id=c.id WHERE m.user_id=$1 ORDER BY c.created_at DESC`, [actor.id]);
   const invitations = await db.query(`SELECT i.id,c.name,c.description,u.username AS gm,i.expires_at,c.archived FROM vulkan_game.invitations i
@@ -148,22 +148,23 @@ route('get', '/campaigns/:id', async (db, actor, req) => {
   const invitations = gm ? await db.query(`SELECT i.id,u.username,i.expires_at,i.state,(i.expires_at<=clock_timestamp()) AS expired FROM vulkan_game.invitations i
     JOIN vulkan_auth.users u ON u.id=i.user_id WHERE campaign_id=$1 ORDER BY i.created_at DESC LIMIT 100`, [c.id]) : { rows: [] };
   return { campaign: { id: c.id, name: c.name, description: c.description, archived: c.archived, version: c.version,
-    ruleset:c.ruleset,playerCapacity:c.player_capacity,cardColor:c.card_color,coverImageId:c.cover_image_id, gmId: c.gm_id, isGm: gm, pendingGmId: c.pending_gm_id }, members: members.rows, roster: roster.rows,
+    ruleset:c.ruleset,playerCapacity:c.player_capacity,cardColor:c.card_color,cardGradient:c.card_gradient,coverImageId:c.cover_image_id, gmId: c.gm_id, isGm: gm, pendingGmId: c.pending_gm_id }, members: members.rows, roster: roster.rows,
   shared: shared.rows.map(R.sharedView), requests: requests.rows, invitations: invitations.rows };
 });
 route('post', '/campaigns/:id/update', async (db, actor, req) => {
-  R.exact(req.body, ['version','name','description','archived','ruleset','playerCapacity','cardColor','imageId']);
+  R.exact(req.body, ['version','name','description','archived','ruleset','playerCapacity','cardColor','imageId','cardGradient']);
   const c = await campaign(db, actor, req.params.id, true);
   R.checkVersion(c, req.body.version);
   if (typeof req.body.archived !== 'boolean') throw new HttpError(400, 'Estado de campaña no válido.');
   if(req.body.archived && await E.current(db,c.id)) throw conflict('Finaliza la sesión abierta antes de archivar la campaña.');
   if (c.archived && req.body.archived) throw conflict('Reactiva la campaña antes de editar sus datos.');
   const options=campaignOptions(req.body,c);
+  const gradient=Object.hasOwn(req.body,'cardGradient')?req.body.cardGradient:c.card_gradient;if(gradient!==null&&gradient!==undefined&&(!Array.isArray(gradient)||gradient.length<2||gradient.length>3||!gradient.every(v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))))throw new HttpError(400,'Gradiente de dos o tres colores #RRGGBB.');
   const imageId=Object.hasOwn(req.body,'imageId')?req.body.imageId:c.cover_image_id;
   if(Object.hasOwn(req.body,'imageId'))await readyImage(db,c.id,imageId);
   if(options.playerCapacity!==c.player_capacity&&options.playerCapacity<(await playerCount(db,c.id)))throw conflict('No puedes reducir la capacidad por debajo de los jugadores actuales.');
-  await db.query(`UPDATE vulkan_game.campaigns SET name=$2,description=$3,archived=$4,ruleset=$5,player_capacity=$6,card_color=$7,cover_image_id=$8,version=version+1 WHERE id=$1`,
-   [c.id,R.text(req.body.name,'Nombre',100,true).trim(),R.text(req.body.description,'Descripción',4000),req.body.archived,options.ruleset,options.playerCapacity,options.cardColor,imageId]);
+  await db.query(`UPDATE vulkan_game.campaigns SET name=$2,description=$3,archived=$4,ruleset=$5,player_capacity=$6,card_color=$7,cover_image_id=$8,card_gradient=$9,version=version+1 WHERE id=$1`,
+   [c.id,R.text(req.body.name,'Nombre',100,true).trim(),R.text(req.body.description,'Descripción',4000),req.body.archived,options.ruleset,options.playerCapacity,options.cardColor,imageId,gradient??null]);
   return { ok: true, id: c.id };
 });
 route('post', '/campaigns/:id/invite', async (db, actor, req) => {
@@ -424,6 +425,7 @@ require('./room-tools').install({router,route,campaign});
 require('./tactical').install({route,campaign});
 require('./companions').install({route,campaign});
 require('./personal-npcs').install({route,campaign});
+require('./campaign-media-usage').install({route,campaign,readyImage});
 require('./profile').install({route});
 require('./media-library').install({route});
 require('./portability').install({route,campaign,character,requestCharacter});

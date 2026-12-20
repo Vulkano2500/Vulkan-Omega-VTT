@@ -1,6 +1,6 @@
 const R=require('./game-rules');
 const {HttpError}=require('./security');
-const CLASSIFICATIONS=['ally','enemy','pet','familiar'];
+const CLASSIFICATIONS=['ally','enemy','common','pet','familiar'];
 function classification(value){
  if(!CLASSIFICATIONS.includes(value))throw new HttpError(400,'Clasificación de NPC no válida.');
  return value;
@@ -19,7 +19,7 @@ function sheet(value){
  return result;
 }
 function view(row,isGm,includeSheet=false,actorId=null){
- const {id,campaign_id,name,description,image_id,visible,version,classification,personal_portrait_id,controller_id,requested_by,approval_state}=row;const controlled=controller_id===actorId&&approval_state==='approved'&&['ally','enemy','pet','familiar'].includes(classification);
+ const {id,campaign_id,name,description,image_id,visible,version,classification,personal_portrait_id,controller_id,requested_by,approval_state}=row;const controlled=controller_id===actorId&&approval_state==='approved'&&['ally','enemy','common','pet','familiar'].includes(classification);
  return {id,campaign_id,name,description,image_id,visible,version,classification,personal_portrait_id,controller_id,requested_by,approval_state,can_open:isGm||controlled,...((isGm||controlled)&&includeSheet?{sheet:row.sheet}: {})};
 }
 module.exports={classification,sheet,view};

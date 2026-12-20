@@ -56,3 +56,65 @@
 .campaign-tiles > .ember-card:nth-child(odd) { transform-origin:left center; }
 .campaign-tiles > .ember-card:nth-child(even) { transform-origin:right center; }
 @media(max-width:680px){.campaign-tiles > .ember-card { transform-origin:center; }}
+
+/* 0.6.9 · Registros de la mesa, escenas y gestión de usos. */
+.campaign-tile { background:var(--campaign-background,var(--campaign-color,#2b201c)); }
+.session-shell .room-roster-card.record-card { display:flex; flex-direction:column; align-items:stretch; gap:16px; padding:18px; }
+.session-shell .record-card .record-card-head { display:flex; align-items:flex-start; flex:0 0 auto; gap:16px; }
+.session-shell .record-card .record-identity { flex:1; min-width:0; display:flex; flex-direction:column; gap:8px; }
+.session-shell .record-npc .record-portrait { width:115px; height:115px; flex:0 0 115px; }
+.session-shell .record-player .record-portrait { width:46px; height:46px; flex:0 0 46px; }
+.record-name { display:flex; align-items:center; gap:10px; min-width:0; }
+.record-name strong { flex:1; min-width:0; }
+.record-visibility { display:inline-flex; width:20px; height:20px; color:#d1bda9; flex:none; }
+.record-visibility svg { width:100%; height:100%; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.npc-type-chip { display:inline-flex; align-self:flex-start; padding:4px 10px; font-size:.7rem; line-height:1.3; border-radius:99px; color:var(--chip-color); background:color-mix(in srgb,var(--chip-color) 16%,#151214); border:1px solid color-mix(in srgb,var(--chip-color) 35%,transparent); }
+.session-shell .record-card .record-card-actions { flex:0 0 auto; display:flex; justify-content:flex-end; align-items:center; gap:12px; margin-top:2px; }
+.record-icon-action,.session-shell .record-icon-action,.health-dialog .record-icon-action { display:inline-grid; place-items:center; flex:0 0 32px; width:32px; height:32px; min-height:32px; min-width:32px; padding:6px; margin:0; border:0; border-radius:7px; background:transparent; color:#e9c6a7; box-shadow:none; font-size:26px; line-height:1; }
+.record-icon-action svg { width:20px; height:20px; }
+.record-icon-action:is(:hover,:focus-visible) { color:#ffe6c7; filter:drop-shadow(0 0 5px currentColor); }
+.record-icon-action:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+.session-shell .record-card .record-danger { margin-inline-start:12px; color:#ff6279; }
+.npc-approval-actions { display:flex; flex-wrap:wrap; gap:12px; }
+.npc-approval-actions .note { flex-basis:100%; }
+.token-size-visibility { display:flex; align-items:flex-end; flex-wrap:wrap; gap:18px; }
+.token-size-visibility .token-size-field { flex:0 0 auto; margin:0; }
+.token-size-visibility .check { align-self:flex-end; min-height:44px; display:flex; align-items:center; gap:8px; margin:0; }
+.token-size-visibility .token-size-input { width:5.5rem; }
+.health-dialog { width:min(760px,calc(100vw - 32px)); max-width:none; max-height:calc(100dvh - 32px); overflow:auto; padding:24px; border:1px solid #b98159; border-radius:20px; background:#201a19f5; color:#f5e9dc; }
+.health-dialog::backdrop { background:#080606bb; backdrop-filter:blur(5px); }
+.health-dialog > header { display:flex; align-items:center; gap:16px; margin-bottom:22px; }
+.health-header-actions { display:flex; align-items:center; gap:12px; }
+.health-dialog h2 { font-size:1.2rem; margin:0; }
+.health-summary { font-variant-numeric:tabular-nums; }
+.health-dialog > progress { display:block; width:100%; height:20px; margin:18px 0 24px; accent-color:#6dd595; }
+.health-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; border:0; padding:0; margin:0 0 20px; }
+.health-fields label { display:grid; align-content:start; gap:10px; font-size:.85rem; }
+.health-fields input { width:100%; min-width:0; }
+.chat-entry.chat-system { --chat-color:#b5afa6; border:1px solid #b5afa644; padding:14px; box-shadow:none; }
+.chat-system > strong { color:#cbbcae; font-size:.72rem; text-transform:uppercase; letter-spacing:.08em; }
+.chat-system p { margin:8px 0; font-size:.85rem; }
+.chat-system > small { display:block; color:#b5a89b; font-size:.66rem; }
+.prepared-scene-grid,.image-replacement-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr)); gap:20px; padding:22px 0; }
+.prepared-scene-card,.replacement-image-card { display:flex; flex-direction:column; align-items:stretch; gap:12px; text-align:left; min-width:0; border:1px solid #b9815944; border-radius:14px; padding:12px; background:#171414cc; color:#f0ddca; }
+.prepared-scene-card img,.replacement-image-card img { width:100%; aspect-ratio:16/9; object-fit:contain; background:#0c0b0c; border-radius:8px; }
+.prepared-scene-card strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.prepared-scene-preview { width:100%; max-height:70dvh; object-fit:contain; }
+.image-removal-preview { width:min(100%,420px); height:230px; object-fit:contain; align-self:center; border-radius:12px; background:#100d0d; }
+.image-usage-list { display:grid; gap:14px; }
+.image-usage-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:18px; border-radius:12px; background:#131112b0; }
+.image-usage-row strong { min-width:0; overflow-wrap:anywhere; }
+.image-usage-row span { font-size:.8rem; color:#cdb8a3; }
+.image-replacement-grid { max-height:330px; overflow:auto; padding:12px; }
+.replacement-image-card[aria-pressed=true] { outline:2px solid #ffc386; outline-offset:2px; }
+.usage-resolution-options { display:grid; gap:16px; }
+.background-color-fields { display:flex; flex-wrap:wrap; gap:16px; }
+.background-color-fields label { flex:1; min-width:100px; }
+.background-preview { padding:24px; min-height:100px; border-radius:12px; color:#fff; text-shadow:0 1px 4px #000; }
+@media(max-width:650px){.health-fields{grid-template-columns:1fr}.session-shell .record-npc .record-portrait{width:95px;height:95px;flex-basis:95px}.record-card-head{gap:12px}.record-card-actions{gap:10px}}
+.session-shell .room-roster .ember-card > .room-roster-card.record-card { padding:18px; gap:16px; flex-direction:column; align-items:stretch; }
+.session-shell .room-roster .record-card .record-card-head,.session-shell .room-roster .record-card .record-card-actions { flex:0 0 auto; }
+.image-resolution-footer { flex:0 0 auto; display:flex; justify-content:flex-end; padding:16px 24px; border-top:1px solid #b9815933; background:#211a19; }
+.prepared-scene-card,.replacement-image-card { position:relative; transition:transform 200ms ease,border-color 200ms ease; }
+@media(hover:hover) and (pointer:fine){.prepared-scene-card:hover,.replacement-image-card:hover{transform:scale(1.15);z-index:3;border-color:#e09e69}}
+@media(prefers-reduced-motion:reduce){.prepared-scene-card,.replacement-image-card{transition:none}.prepared-scene-card:hover,.replacement-image-card:hover{transform:none}}

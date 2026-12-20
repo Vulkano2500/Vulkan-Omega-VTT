@@ -9,7 +9,7 @@ function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefine
 function svg(tag,attrs={}){const n=document.createElementNS(NS,tag);for(const [k,v]of Object.entries(attrs))n.setAttribute(k,v);return n;}
 function button(text,action){const n=el('button',text,'secondary');n.type='button';n.addEventListener('click',action);return n;}
 export function targetPortrait(target,campaignId){return !target?.portrait?null:target.portrait.scope==='personal'?`/api/game/portraits/${target.portrait.id}`:imageUrl(campaignId,target.portrait.id);}
-export function tacticalView(parent,campaignId,{onSelect=()=>{},write=async()=>false,moveToken=write,writeMark=write,isMoving=()=>false,onPreview=()=>{},onSaved=()=>{}}={}){
+export function tacticalView(parent,campaignId,{onSelect=()=>{},onOpen=()=>{},write=async()=>false,moveToken=write,writeMark=write,isMoving=()=>false,onPreview=()=>{},onSaved=()=>{}}={}){
  const viewport=el('section',undefined,'tactical-viewport');viewport.tabIndex=0;viewport.setAttribute('aria-label','Mapa: rueda para ampliar. Arrastra para mover; Espacio o botón central desplaza con cualquier herramienta. Flechas mueven el token seleccionado; Escape cancela.');viewport.hidden=true;parent.append(viewport);
  const surface=el('div',undefined,'tactical-surface'),image=el('img');image.alt='Mapa de la sesión';image.draggable=false;
  const grid=svg('svg'),drawings=svg('svg'),markPreviews=svg('svg'),tokens=el('div',undefined,'tactical-tokens'),fog=svg('svg'),preview=svg('svg');
@@ -52,7 +52,7 @@ export function tacticalView(parent,campaignId,{onSelect=()=>{},write=async()=>f
  function renderTokens(){
   if(!state?.scene)return;const present=new Set();
   for(const t of state.tokens){const target=tokenTarget(t);if(!target)continue;present.add(t.id);let n=tokenNodes.get(t.id);
-   if(!n){n=button('',()=>select(t.id));n.className='tactical-token';n.dataset.id=t.id;tokenNodes.set(t.id,n);tokens.append(n);}
+   if(!n){n=button('',()=>select(t.id));n.className='tactical-token';n.dataset.id=t.id;n.addEventListener('keydown',e=>{if(e.key==='Enter'&&tokenTarget(t)?.canControl){e.preventDefault();e.stopPropagation();onOpen(t.id);}});tokenNodes.set(t.id,n);tokens.append(n);}
    n.classList.toggle('selected',t.id===selected);n.classList.toggle('private-token',!t.visible);n.title='';n.setAttribute('aria-label',`${target.name} · ${healthText(target)}${target.canControl?' · Puedes moverlo':''}`);
    const src=targetPortrait(target,campaignId);if(n.dataset.portrait!==(src||'')||!src&&n.textContent!==target.name.slice(0,2).toUpperCase()){n.dataset.portrait=src||'';n.replaceChildren();if(src){const pic=el('img');pic.src=src;pic.alt='';pic.draggable=false;n.append(pic);}else n.textContent=target.name.slice(0,2).toUpperCase();}
    let r=remote.get(t.id),pending=saving.get(t.id);if(r&&(r.version!==t.version||r.until<Date.now())){remote.delete(t.id);r=null;}
@@ -62,6 +62,7 @@ export function tacticalView(parent,campaignId,{onSelect=()=>{},write=async()=>f
   }
   for(const [id,n]of tokenNodes)if(!present.has(id)){n.remove();tokenNodes.delete(id);remote.delete(id);saving.delete(id);if(selected===id)selected=null;}updateTooltip();
  }
+ viewport.addEventListener('dblclick',e=>{const hit=e.target.closest('.tactical-token[data-id]');if(!hit||!tokens.contains(hit))return;const t=state?.tokens.find(t=>t.id===hit.dataset.id);if(!t||!tokenTarget(t)?.canControl)return;e.preventDefault();e.stopPropagation();select(t.id);onOpen(t.id);});
  function healthText(t){return t.canControl&&Number.isFinite(t.hp)&&Number.isFinite(t.maxHp)&&t.maxHp>0?`${Math.trunc(t.hp)} / ${Math.trunc(t.maxHp)}`:t.healthState||'Sin datos de salud';}
  function updateTooltip(){const n=tokenNodes.get(hovered),t=state?.tokens.find(t=>t.id===hovered),target=t&&tokenTarget(t);if(!n||!target||!enabled){tooltip.hidden=true;return;}const r=n.getBoundingClientRect(),v=viewport.getBoundingClientRect();tooltip.textContent=`${target.name}\n${healthText(target)}`;tooltip.style.left=`Math.max(80,Math.min(viewport.clientWidth-80,r.left+r.width/2-v.left))}px`;tooltip.style.top=`Math.max(65,r.top-v.top)}px`;tooltip.hidden=false;}
  function hover(id){for(const n of tokenNodes.values())n.removeAttribute('aria-describedby');hovered=id;if(id)tokenNodes.get(id)?.setAttribute('aria-describedby',tooltip.id);updateTooltip();}
