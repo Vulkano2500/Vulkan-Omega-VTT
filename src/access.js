@@ -17,6 +17,7 @@ import './styles/tactical.css';
 import './styles/portability.css';
 import './styles/feedback.css';
 import './styles/panels.css';
+import './styles/refinements.css';
 import {beginLoading} from './loading.js';
 import {foregroundRequest} from '../shared/loading-model.mjs';
 import { createWorkspace } from './game.js';

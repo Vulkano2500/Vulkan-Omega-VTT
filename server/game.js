@@ -423,6 +423,7 @@ require('./narrative').install({router,route,campaign});
 require('./room-tools').install({router,route,campaign});
 require('./tactical').install({route,campaign});
 require('./companions').install({route,campaign});
+require('./personal-npcs').install({route,campaign});
 require('./profile').install({route});
 require('./media-library').install({route});
 require('./portability').install({route,campaign,character,requestCharacter});

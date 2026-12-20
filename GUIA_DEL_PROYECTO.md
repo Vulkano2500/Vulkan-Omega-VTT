@@ -2,9 +2,9 @@
 
 ## Estado de la entrega
 
-**19 de diciembre de 2026 · 0.6.5 aplicada por el usuario, con ajustes solicitados.
-Entrega 0.6.6 · Visor amplio, solicitud al importar, historial y galerías por categoría.
-Requiere SQL 015 después de SQL 014. Sin nuevas variables de entorno.
+**19 de diciembre de 2026 · 0.6.6 aplicada por el usuario, con mejoras solicitadas.
+Entrega 0.6.7 · Galerías, importador compacto y biblioteca de mascotas/familiares.
+Requiere SQL 016 después de SQL 015. Sin nuevas variables de entorno.
 Pendiente de compilación y validación del usuario.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
@@ -5227,3 +5227,132 @@ la asistencia de varias conexiones, solicitudes atómicas y categorías exclusiv
 Referencia de esquema consultada: [tablas de Supabase](https://supabase.com/docs/guides/database/tables).
 La entrega se preparó con revisión estática; no se ejecutaron compilaciones, pruebas,
 SQL, commits ni despliegues.
+
+
+## 0.6.7 · Galerías, importador compacto y NPC personales
+
+**19-12-2026.** Base 0.6.6 aplicada según el usuario. Esta entrega no se marca
+validada: el asistente preparó los archivos y revisó su integración por lectura;
+la compilación, pruebas, SQL, commit y despliegue corresponden al usuario.
+
+### Cambios incluidos
+
+- Todos los gestores compartidos de imágenes (campaña, retratos, portadas y mapas)
+  muestran miniaturas mayores. Editar/eliminar usan controles cuadrados de 32 px,
+  con iconos de 18 px y sin marco visible; conservan foco de teclado y descripción.
+  Los filtros por una sola categoría y los selectores exclusivos de 0.6.6 continúan.
+- El primer paso de importación JSON usa un dropfile 16:9, clic o arrastre,
+  selección visible y límite de 32 MB. Notifica errores de selección/lectura/análisis;
+  distingue «archivo leído» de «importación guardada», que solo se confirma después
+  del servidor. Las notificaciones mantienen los **3 segundos**.
+- El importador tiene altura limitada al viewport, contenido con scroll y pie de
+  acciones fuera del área desplazable. El contenido se compacta al 70% mediante
+  CSS `zoom`, que también ajusta el espacio de layout; los controles del pie
+  conservan un área utilizable y no se reducen con ese contenido. El visor completo
+  de tres hojas permanece independiente y amplio.
+- Hover del 115% en tarjetas compartidas de campañas, personajes, NPC e imágenes.
+  Se reserva espacio en galerías/carruseles y se eleva la tarjeta activa. En equipos
+  sin hover no se exige esta interacción; con movimiento reducido se desactiva.
+- «Mis mascotas y familiares» aparece **debajo de Mis personajes**. Crear, abrir,
+  editar, consultar solicitudes y eliminar originales sin vínculos de campaña.
+  La creación utiliza las mismas cuatro páginas del NPC; las estadísticas siguen
+  siendo opcionales y las clasificaciones disponibles son Mascota y Familiar.
+- Al terminar, se puede solicitar incorporación a una campaña de la cuenta. Si hay
+  una sola se selecciona automáticamente; desde la sala se propone su campaña.
+  También puede guardarse únicamente en la biblioteca y enviarse después desde
+  «Editar / Enviar a campaña».
+- El GM revisa en Solicitudes y asignación de control. Antes de aprobar no puede
+  colocarse el token. Aprobar asigna control al solicitante; este puede colocar,
+  mover y retirar el token desde Colocar fichas durante una sesión activa, igual
+  que su personaje. Retirar un token no elimina el NPC de la biblioteca.
+
+### Persistencia, permisos y límites
+
+La biblioteca pertenece al UUID de la cuenta, no al nombre de usuario ni a un
+personaje concreto. Enviar crea una **versión de campaña** con retrato, descripción
+ y estadísticas para revisión. Editar el original personal no modifica una versión
+ya aprobada, sus PG ni sus tokens. Para enviar una versión nueva a la misma campaña,
+cancela antes una solicitud pendiente/rechazada; si ya fue aprobada, coordina con el
+GM la retirada de esa versión. Se evita tener dos versiones del mismo original en
+una campaña. El original puede enviarse a otras campañas.
+
+Solo el propietario consulta/edita su biblioteca; ser GM o administrador no abre
+bibliotecas ajenas. El GM sí accede a las versiones enviadas a su campaña. Los
+retratos siguen privados y se protegen contra borrado mientras algún NPC personal,
+perfil, personaje, versión de campaña o presentación los utilice. Borrar un original
+sin vínculos conserva su imagen para gestionarla desde Retratos. No puede borrarse
+un original mientras conserve solicitudes o versiones de campaña: cancela las
+pendientes/rechazadas o pide al GM retirar las aprobadas. Las versiones de campañas
+archivadas requieren que su GM reactive la campaña para modificarlas.
+
+Límites: 100 NPC personales por cuenta, 20 solicitudes pendientes por cuenta y
+campaña, ficha de NPC hasta 100 KB, mismos límites de imágenes y biblioteca existentes.
+Las mascotas/NPC ya creados directamente dentro de campañas permanecen intactos;
+SQL 016 no los convierte automáticamente en originales de la nueva biblioteca.
+Los permisos y el flujo anterior de aprobación de criaturas existentes se conservan.
+
+### Aplicación en Supabase y Vercel
+
+1. Conserva el código 0.6.6 y una copia válida de tus datos. Si vas a usar el comando
+   de respaldo anterior, hazlo antes de reemplazarlo: el nuevo creador de backups
+   requiere esquema 16. No se ejecuta ningún borrado de datos antiguos en SQL 016.
+2. En Supabase → SQL Editor comprueba que ya aplicaste SQL 015:
+   `SELECT max(version) FROM vulkan_game.schema_versions;` debe devolver **15**.
+   Si devuelve 16 y la tabla siguiente existe, no vuelvas a ejecutar la migración.
+3. Abre `sql/016_npc_personales.sql`, copia **todo** y ejecútalo una sola vez.
+   Crea `vulkan_game.personal_npcs`, su política privada para `vulkan_app` y el
+   vínculo opcional de los NPC de campaña. El script conserva los existentes.
+4. Comprueba:
+
+   ```sql
+   SELECT max(version) AS esquema FROM vulkan_game.schema_versions;
+   SELECT to_regclass('vulkan_game.personal_npcs') AS biblioteca;
+   SELECT column_name FROM information_schema.columns
+   WHERE table_schema='vulkan_game' AND table_name='campaign_npcs'
+     AND column_name='personal_npc_id';
+   ```
+
+   Resultados esperados: **16**, `vulkan_game.personal_npcs`, `personal_npc_id`.
+5. Extrae el contenido del ZIP en la raíz de tu proyecto **0.6.6** respetando las
+   rutas. Contiene solo archivos nuevos/modificados y esta guía acumulativa;
+   no contiene `.env`, claves, dependencias instaladas ni `dist`.
+6. Ejecuta tú la compilación y comprobaciones siguientes. Si están correctas,
+   incorpora los archivos al repositorio conectado con Vercel y despliega la nueva
+   revisión. Verifica que el deployment corresponda al código 0.6.7.
+7. No hay nuevas variables de entorno, buckets, aumento de cuotas ni cambios de
+   claves JWT, publicaciones o políticas de Realtime. Se reutilizan las credenciales
+   y la conexión táctica existentes. No publiques la nueva tabla al cliente.
+8. Los backups 0.6.7 incluyen automáticamente la tabla personal y siguen admitiendo
+   archivos de respaldo de esquemas 13–16. Después de restaurar uno anterior,
+   aplica las migraciones posteriores correspondientes antes de usar 0.6.7.
+
+### Comprobaciones para el usuario
+
+**Compilación y regresión:** `npm run build` y `npm test` en el proyecto completo.
+No se ejecutaron por el asistente. No se cambian dependencias.
+
+**Permisos y aprobación:** se incluye `tests/personal-npcs.integration.js` para tu
+servidor local y BD/Storage **descartables**, con SQL 001–016 y las cuentas distintas
+TEST_GM/TEST_PLAYER existentes. Requiere el guard existente
+`VULKAN_TEST_ISOLATED=YES` y `APP_ORIGIN` en `http://127.0.0.1:...` de `.env.test`.
+Ejecuta tú: `node --env-file=.env.test --test tests/personal-npcs.integration.js`.
+No apunta a producción y crea una campaña de prueba que queda para inspección.
+Cubre rollback cuando falta membresía, aislamiento de biblioteca, tipos permitidos,
+idempotencia, versiones, protección de retratos, snapshots, aprobación y colocación/
+movimiento/retirada del token. El test de contenedor de backups usa ahora esquema 16.
+
+**Interfaz:** a 1366×768 y 1920×1080, comprueba todos los pasos de importación con
+fichas largas, scroll y pie siempre visible; importación JSON válida y dañada,
+notificaciones de lectura y guardado; seleccionar imágenes sin pulsar los iconos;
+miniaturas grandes, botones cuadrados, hover del 15% y movimiento reducido.
+
+**Partida:** crea mascota y familiar desde Mis personajes, uno sin campaña y otro
+con solicitud. Comprueba persistencia al recargar/cambiar de nombre de usuario;
+GM ve la solicitud pero otro jugador no puede consultar la biblioteca. Aprueba y
+coloca/mueve/retira su token desde la cuenta del solicitante. Cancela una solicitud
+pendiente desde la ficha personal. Comprueba que editar el original no cambie una
+versión aprobada y que un retrato compartido no se borre al eliminar otro personaje.
+
+Fuentes de comportamiento utilizadas: documentación oficial de
+[Supabase Tables](https://supabase.com/docs/guides/database/tables) y
+[MDN CSS zoom](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/zoom).

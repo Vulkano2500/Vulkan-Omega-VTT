@@ -12,7 +12,7 @@ function element(tag,text,className) {
   const node = document.createElement(tag); if (text !== undefined) node.textContent = text;
   if (className) node.className = className; return node;
 }
-export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=null,campaignId=null,readOnly=false,character=null }) {
+export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=null,campaignId=null,readOnly=false,character=null,personalNpc=false,requestCampaigns=[],defaultCampaignId=null }) {
   const schema = new Map(fields.map(field => [field[1],field]));
   const initial = npc ? {...Object.fromEntries(fields.map(([,key,,type])=>[key,type==='boolean'?false:type==='attacks'?[]:''])),...npc.sheet,char_name:npc.name||''} : character?{...defaults(fields,user.username),...character.sheet}:defaults(fields,user.username); const controls = new Map(); const calculated = new Map();
   let current = 0; let visited = 0; let busy = false;
@@ -69,16 +69,16 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=nul
   }
   function repeatName(parent) { const title=box(parent,'Retrato del personaje','paper-name portrait-name'); computed(title,'repeat-name',''); return title; }
 
-  let npcDescription,npcType,npcVisible,npcPortrait;
+  let npcDescription,npcType,npcVisible,npcPortrait,personalCampaign=null,personalSend=null;
   if(npc){
     const identity=box(allPages[0],'Identidad del NPC','npc-identity');
     const portraitCard=box(identity,'Retrato cuadrado','npc-portrait-card');
-    npcPortrait=readOnly?{value:()=>npc.image_id??npc.personal_portrait_id??null,busy:()=>false,destroy(){}}:portraitPicker(portraitCard,{api,onError,initial:npc.image_id??npc.personal_portrait_id??null,personalLibrary:false,uploadPath:`/game/campaign-images/${campaignId}/upload?category=portrait`,imageSource:id=>id===npc.personal_portrait_id?`/api/game/portraits/${id}`:imageUrl(campaignId,id),onChange:async()=>form.dispatchEvent(new Event('input',{bubbles:true}))});
+    npcPortrait=personalNpc&&!readOnly?portraitPicker(portraitCard,{api,onError,initial:npc.personal_portrait_id??null,onChange:async()=>form.dispatchEvent(new Event('input',{bubbles:true}))}):readOnly?{value:()=>npc.image_id??npc.personal_portrait_id??null,busy:()=>false,destroy(){}}:portraitPicker(portraitCard,{api,onError,initial:npc.image_id??npc.personal_portrait_id??null,personalLibrary:false,uploadPath:`/game/campaign-images/${campaignId}/upload?category=portrait`,imageSource:id=>id===npc.personal_portrait_id?`/api/game/portraits/${id}`:imageUrl(campaignId,id),onChange:async()=>form.dispatchEvent(new Event('input',{bubbles:true}))});
     if(readOnly&&(npc.image_id||npc.personal_portrait_id)){const image=element('img',undefined,'portrait-preview');image.src=npc.image_id?imageUrl(campaignId,npc.image_id):`/api/game/portraits/${npc.personal_portrait_id}`;image.alt=npc.name;portraitCard.append(image);}
     const info=group(identity,'npc-identity-fields');field(info,'char_name','Nombre del NPC');
     npcDescription=noteField(info,'Descripción para la presentación',4000);npcDescription.value=npc.description||'';
-    const caption=element('label','Clasificación');npcType=element('select');for(const [key,item]of Object.entries(NPC_TYPES)){const option=element('option',item.label);option.value=key;npcType.append(option);}npcType.value=npc.classification||'ally';caption.append(npcType);info.append(caption);
-    const visibleLabel=element('label','Visible en el elenco de jugadores','check');npcVisible=element('input');npcVisible.type='checkbox';npcVisible.checked=Boolean(npc.visible);visibleLabel.prepend(npcVisible);info.append(visibleLabel,element('p',readOnly?'Ficha completa · acceso del GM o controlador autorizado.':'Crea un NPC narrativo ahora o continúa para añadir estadísticas opcionales. La ficha completa la consulta el GM; un NPC aprobado también admite al controlador asignado por el GM.','note'));
+    const caption=element('label','Clasificación');npcType=element('select');for(const [key,item]of Object.entries(NPC_TYPES).filter(([key])=>!personalNpc||['pet','familiar'].includes(key))){const option=element('option',item.label);option.value=key;npcType.append(option);}npcType.value=npc.classification||(personalNpc?'pet':'ally');caption.append(npcType);info.append(caption);
+    const visibleLabel=element('label','Visible en el elenco de jugadores','check');npcVisible=element('input');npcVisible.type='checkbox';npcVisible.checked=Boolean(npc.visible);visibleLabel.prepend(npcVisible);visibleLabel.hidden=personalNpc;info.append(visibleLabel,element('p',personalNpc?'Tu mascota o familiar permanece en tu biblioteca. Enviarlo a una campaña requiere aprobación del GM; editarlo aquí no cambia versiones ya aprobadas.':readOnly?'Ficha completa · acceso del GM o controlador autorizado.':'Crea un NPC narrativo ahora o continúa para añadir estadísticas opcionales. La ficha completa la consulta el GM; un NPC aprobado también admite al controlador asignado por el GM.','note'));
   }
 
   // Hoja 1: cabecera, atributos/competencias a la izquierda, combate/equipo
@@ -153,10 +153,11 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=nul
   }
   field(box(pages[2],'Anotaciones generales de conjuros'),'spells','Notas de conjuros y ajustes manuales');
 
+  if(personalNpc&&!readOnly){const box=element('section',undefined,'paper-box personal-npc-destination');box.append(element('h4','Enviar a una campaña'));const label=element('label','Solicitar aprobación del GM','check');personalSend=element('input');personalSend.type='checkbox';personalSend.checked=requestCampaigns.length>0;personalSend.disabled=!requestCampaigns.length;label.prepend(personalSend);box.append(label);const caption=element('label','Campaña');personalCampaign=element('select');personalCampaign.required=true;const none=element('option','Selecciona una campaña');none.value='';personalCampaign.append(none);for(const c of requestCampaigns){const option=element('option',c.name);option.value=c.id;personalCampaign.append(option);}personalCampaign.value=requestCampaigns.some(c=>c.id===defaultCampaignId)?defaultCampaignId:(requestCampaigns.length===1?requestCampaigns[0].id:'');personalCampaign.disabled=!personalSend.checked;personalSend.addEventListener('change',()=>{personalCampaign.disabled=!personalSend.checked;});caption.append(personalCampaign);box.append(caption,element('p',requestCampaigns.length?'Puedes desmarcar la solicitud para guardar solo en tu biblioteca.':'No hay campañas disponibles para una solicitud nueva.','note'));allPages.at(-1).append(box);}
   function draft() {
     const sheet={};
     for (const [key,{control,type}] of controls) sheet[key]=type==='boolean'?control.checked:type==='number'?control.valueAsNumber:type==='attacks'?JSON.parse(control.value):control.value;
-    if(npc){const {char_name,...stats}=sparseSheet(sheet);return {name:char_name||'',sheet:stats,description:npcDescription.value,classification:npcType.value,visible:npcVisible.checked,imageId:portrait.value()===npc.personal_portrait_id?null:portrait.value(),keepPersonalPortrait:portrait.value()===npc.personal_portrait_id};}
+    if(npc){const {char_name,...stats}=sparseSheet(sheet);if(personalNpc)return {name:char_name||'',sheet:stats,description:npcDescription.value,classification:npcType.value,portraitId:portrait.value(),joinCampaignId:personalSend?.checked?personalCampaign.value:null};return {name:char_name||'',sheet:stats,description:npcDescription.value,classification:npcType.value,visible:npcVisible.checked,imageId:portrait.value()===npc.personal_portrait_id?null:portrait.value(),keepPersonalPortrait:portrait.value()===npc.personal_portrait_id};}
     return {sheet,description:publicDescription.value,notes:privateNotes.value,portraitId:portrait.value()};
   }
   const signed=value=>Number.isFinite(value)?`${value>=0?'+':''}${value}`:'—';
@@ -178,7 +179,7 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=nul
   function show(step,focus=true) {
     current=step; visited=Math.max(visited,step);
     allPages.forEach((page,index)=>{ page.hidden=index!==step; const target=progress.children[index].querySelector('button'); target.disabled=(!readOnly&&index>visited)||busy; if(index===step)target.setAttribute('aria-current','step');else target.removeAttribute('aria-current'); });
-    previous.hidden=step===0; previous.textContent=!npc&&step===3?'Volver a editar':'Anterior'; next.hidden=step===allPages.length-1; create.hidden=readOnly||(npc?(step!==0&&step!==3):step!==3);create.className=npc&&step===0?'secondary':'primary';
+    previous.hidden=step===0; previous.textContent=!npc&&step===3?'Volver a editar':'Anterior'; next.hidden=step===allPages.length-1; create.hidden=readOnly||(personalNpc?step!==3:npc?(step!==0&&step!==3):step!==3);create.className=npc&&step===0?'secondary':'primary';
     stepLabel.textContent=npc?`Paso ${step+1} de 4 · estadísticas opcionales`:step<3?`Hoja ${step+1} de 3`:'Comprueba todos los datos antes de crear';
     if(npc&&focus)pageHost.scrollTop=0;
     if (focus) allPages[step].querySelector('.creator-page-title').focus();
@@ -226,8 +227,9 @@ export function createCharacterWizard(parent,{ user,onCreate,api,onError,npc=nul
   }
   form.addEventListener('submit',async event=>{
     event.preventDefault(); if(readOnly||busy||portrait.busy()) return;
-    if(current<3&&!(npc&&current===0)) { go(current+1); return; }
+    if(current<3&&!(npc&&!personalNpc&&current===0)) { go(current+1); return; }
     for(let index=0;index<=(npc?current:2);index++) if(!validateStep(index)) return;
+    if(personalNpc&&personalSend?.checked&&!personalCampaign.reportValidity())return;
     await onCreate(draft(),create);
   });
   if(character){publicDescription.value=character.description||'';for(const control of pageHost.querySelectorAll('.creator-page input,.creator-page textarea,.creator-page select,.creator-page button'))control.disabled=true;}enhanceCheckboxes(form);updateCalculated(); show(0,false);

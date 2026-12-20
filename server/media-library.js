@@ -3,7 +3,8 @@ function install({route}){
  route('get','/media-library',async(db,actor,req)=>{
   R.query(req,[]);
   const personal=(await db.query(`SELECT p.id,p.bytes,p.state,'personal' AS scope,ARRAY['portrait']::text[] AS categories,'portrait' AS category,NULL::uuid AS campaign_id,NULL::text AS campaign_name,false AS archived,
-   ARRAY(SELECT 'Perfil' FROM vulkan_auth.users WHERE profile_portrait=p.id
+   ARRAY(SELECT name FROM vulkan_game.personal_npcs WHERE portrait_id=p.id AND owner_id=$1
+    UNION SELECT 'Perfil' FROM vulkan_auth.users WHERE profile_portrait=p.id
     UNION SELECT CASE WHEN ch.owner_id=$1 THEN ch.sheet->>'char_name' ELSE 'Personaje' END FROM vulkan_game.characters ch WHERE ch.portrait=p.id
     UNION SELECT 'NPC' FROM vulkan_game.campaign_npcs WHERE personal_portrait_id=p.id
     UNION SELECT 'Incorporación pendiente' FROM vulkan_game.requests WHERE state='pending' AND kind='join' AND payload->>'portrait'=p.id::text
