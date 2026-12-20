@@ -1,6 +1,6 @@
 {
   "name": "vulkan-omega",
-  "version": "0.6.10",
+  "version": "0.6.11",
   "private": true,
   "description": "Vulkan \u2014 campa\u00f1as, personajes y acceso privado",
   "engines": {

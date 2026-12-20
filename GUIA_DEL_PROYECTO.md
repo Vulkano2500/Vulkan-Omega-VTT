@@ -2,10 +2,10 @@
 
 ## Estado de la entrega
 
-**20 de diciembre de 2026 · 0.6.9 aplicada por el usuario, con mejoras solicitadas.
-Entrega 0.6.10 · Inicio, permisos por campaña, herramientas e iniciativa de combate.
-Requiere SQL 018 después de SQL 017. Sin nuevas variables de entorno ni dependencias.
-Pendiente de compilación, pruebas y validación del usuario.**
+**20 de diciembre de 2026 · 0.6.10 aplicada por el usuario; incidencia al cargar salas.
+Entrega 0.6.11 · Corrección de carga de sala y recuperación del selector de escenas.
+Mantiene SQL 018. Sin migraciones, variables de entorno ni dependencias nuevas.
+Pendiente de compilación y validación del usuario.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
 acceso local y en Vercel, persistencia al recargar, cierre/reingreso e invitaciones;
@@ -27,9 +27,9 @@ Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas 
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 5; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
 La versión 0.6.1 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.6.10 · Inicio, permisos y combate», al final.
-Se aplica sobre 0.6.9 con SQL 017 instalado. Aplica SQL 018 y actualiza cliente y
-servidor juntos. No cambia variables, buckets ni la configuración de Realtime.**
+**Para aplicar esta entrega lee «0.6.11 · Carga de sala y escenas eliminadas», al final.
+Es un parche incremental sobre 0.6.10 con SQL 018 ya aplicado. Actualiza los archivos
+y reconstruye/despliega cliente y servidor como de costumbre. No vuelvas a ejecutar SQL.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -5832,3 +5832,95 @@ abiertas de otras ejecuciones.
 **Estado:** inspección estática de rutas, archivos y empaquetado a cargo del asistente;
 compilación, pruebas, inspección visual en navegador, SQL y despliegue pendientes del
 usuario. Esta entrega no se declara validada en producción.
+
+
+## 0.6.11 · Carga de sala y escenas eliminadas
+
+**20/12/2026.** El usuario aplicó 0.6.10 e informó que, al entrar en una sala,
+aparecía `nboardDirty is not defined`, con el panel Escenas tácticas vacío después
+de eliminar preparaciones duplicadas, incluida posiblemente la compartida.
+
+### Causa y corrección
+
+Al retirar el creador de personajes dentro de la sala en 0.6.10, una sustitución
+de texto alteró también la expresión de borradores de NPC. Quedó `nboardDirty`,
+un identificador inexistente, en vez de las dos comprobaciones independientes
+`npcDirty || boardDirty`. No era un error SQL. La excepción interrumpía el flujo
+de inicialización antes de que el tablero pudiera cargar y mostrar el selector.
+
+0.6.11 restaura ambas comprobaciones. Conserva la protección de borradores de NPC,
+configuración del tablero, notas, chat, medios, combate y operaciones pendientes.
+No se desactiva la comprobación de cambios para ocultar el error.
+
+También corrige dos estados del panel táctico:
+
+- Si ya no hay escena seleccionada, se limpia su configuración anterior y se oculta
+  ese formulario. La lista sigue mostrando las preparaciones que quedan.
+- Si una preparación abierta fue eliminada desde otra pestaña/panel, el 404 de esa
+  selección hace limpiar la selección y volver a consultar la lista sin el identificador
+  eliminado. Si el error persiste sin esa selección, se comunica como antes; no se
+  ignoran los errores de acceso a la campaña.
+
+Se añade un mensaje explícito para elegir una escena preparada y compartirla con
+Mostrar a la mesa. No se activa otra escena automáticamente: el DM elige cuál mostrar.
+
+La eliminación desde Preparación de escenas en 0.6.10 solo elimina la preparación
+elegida, sus fichas colocadas y trazos asociados; conserva las otras preparaciones
+y los archivos originales. Si era el mapa compartido, retira ese mapa y vuelve a
+Narrativa. Esta corrección no recupera preparaciones eliminadas intencionalmente
+ni confirma el contenido de tu base; corrige la carga y la selección de las restantes.
+
+### Aplicación sobre 0.6.10
+
+1. Extrae este ZIP sobre tu proyecto 0.6.10 y conserva los archivos que no vienen
+   incluidos. Incluye dos archivos de interfaz, versión/lock, pruebas y esta guía.
+2. No ejecutes SQL nuevo ni repitas SQL 018. No cambies variables, JWT, Realtime,
+   bucket o dependencias.
+3. Ejecuta tus comprobaciones y reconstruye la aplicación. Actualiza el repositorio
+   conectado a Vercel y comprueba que el despliegue Ready corresponde al código nuevo.
+   Redeploy de un commit anterior no incorpora estos archivos.
+4. Recarga la pestaña para reemplazar el cliente anterior. Entra como DM en la sala
+   y abre Escenas y mapas tácticos. En Preparación privada del GM elige una de las
+   escenas restantes.
+5. Con la sesión iniciada/reanudada, pulsa Mostrar a la mesa. Esa acción convierte
+   la selección en el mapa compartido y pasa a modo Táctico. Si no hay sesión, inicia
+   una desde Sesión y modo de sala; si está pausada, reanúdala.
+6. Si esa lista queda realmente sin entradas después de cargar correctamente,
+   comprueba la galería Preparación de escenas de esa misma campaña. Solo los mapas
+   tácticos aparecen en el selector táctico; los fondos narrativos y handouts tienen
+   sus paneles propios. No es necesario volver a subir las imágenes para corregir el
+   error de identificador.
+
+### Comprobaciones pendientes del usuario
+
+Se escribieron dos pruebas de regresión, no ejecutadas por el asistente:
+
+- `tests/room-draft.test.js`: invoca el cuerpo real del callback local con sus datos
+  de entrada. Comprueba la inicialización sin borradores y cada tipo de borrador,
+  especialmente NPC/tablero. El identificador inexistente provoca un fallo sin el arreglo.
+- `tests/revision0611.integration.js`: en un entorno descartable crea dos mapas y
+  un duplicado, comparte el duplicado, lo elimina por el flujo de campaña y verifica
+  que los otros dos siguen disponibles. Selecciona otro mapa, lo comparte y comprueba
+  que el jugador lo recibe. También comprueba el reintento idempotente del borrado.
+
+Desde la raíz del proyecto completo, ejecuta tú:
+
+```bash
+node --test tests/room-draft.test.js
+npm run build
+node --env-file=.env.test --test tests/revision0611.integration.js
+```
+
+La prueba integrada requiere servidor HTTP en 127.0.0.1, base/Storage descartables
+con SQL 001–018, TEST_GM y TEST_PLAYER distintos y `VULKAN_TEST_ISOLATED=YES`.
+Nunca la ejecutes apuntando a producción. Conserva los datos creados para inspección.
+
+Revisión manual: entra sin mapa activo y selecciona una preparación; comparte otra;
+con la sala abierta en una pestaña elimina esa preparación desde la campaña en otra;
+regresa y elige otra. Comprueba que chat, notas, NPC, herramientas y combate siguen
+funcionando y que los borradores sin guardar mantienen su protección.
+
+**Verificación del asistente:** lectura del código y de la captura, localización de
+la referencia inválida, revisión del flujo de borrado/selección, referencias locales
+y contenido del ZIP. No inició la aplicación, ejecutó JavaScript, pruebas, build,
+SQL ni despliegue. Validación funcional/visual pendiente del usuario.
