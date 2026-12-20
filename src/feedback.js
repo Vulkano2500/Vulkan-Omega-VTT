@@ -12,8 +12,26 @@ export function buttonBusy(button,label='Guardando…'){
  return ()=>{button.replaceChildren(...nodes);button.disabled=wasDisabled;button.removeAttribute('aria-busy');};
 }
 export function imageProgress(area){
- const root=el('div','image-operation');root.hidden=true;const loader=el('div','ember-loader');loader.setAttribute('aria-hidden','true');for(let i=0;i<3;i++){const circle=el('span','ember-circle');circle.append(el('span','ember-dot'),el('span','ember-outline'));loader.append(circle);}const text=el('p','image-operation-text');text.setAttribute('role','status');const bar=el('progress');bar.max=100;bar.setAttribute('aria-label','Progreso de imagen');root.append(loader,text,bar);
- let stage='Preparación';
- function update(value,message){if(typeof value==='number')value={percent:value,message};stage=value.stage||value.message||stage;if(root.parentElement!==area)area.append(root);root.hidden=false;root.classList.remove('has-error');loader.hidden=false;area.setAttribute('aria-busy','true');const percent=Math.max(0,Math.min(99,Math.round(value.percent??0)));bar.value=percent;text.textContent=`${percent}% · ${value.message||stage}`;}
- return {update,hide(){root.hidden=true;area.removeAttribute('aria-busy');},complete(title='Carga de imagen exitosa'){root.hidden=true;area.removeAttribute('aria-busy');notify(title,{detail:'100% · Imagen confirmada.'});},fail(error,title='Falla al subir la imagen'){if(root.parentElement!==area)area.append(root);root.hidden=false;loader.hidden=true;root.classList.add('has-error');area.removeAttribute('aria-busy');const detail=`${error.stage||stage}${error.status?` · HTTP ${error.status}`:''}: ${error.message||'No se pudo confirmar la operación.'}`;text.textContent=detail;notify(title,{error:true,detail});}};
+ const root=el('div','image-operation');root.hidden=true;
+ const loader=el('div','ember-loader');loader.setAttribute('aria-hidden','true');
+ for(let i=0;i<3;i++){const circle=el('span','ember-circle');circle.append(el('span','ember-dot'),el('span','ember-outline'));loader.append(circle);}
+ const result=el('span','operation-result');result.hidden=true;result.setAttribute('aria-hidden','true');
+ const text=el('p','image-operation-text');text.setAttribute('role','status');
+ const bar=el('progress');bar.max=100;bar.setAttribute('aria-label','Progreso de la operación');root.append(loader,result,text,bar);
+ let stage='Preparación',completionTimer=null;
+ function reveal(){clearTimeout(completionTimer);completionTimer=null;if(root.parentElement!==area)area.append(root);root.hidden=false;}
+ function hide(){clearTimeout(completionTimer);completionTimer=null;root.hidden=true;area.removeAttribute('aria-busy');}
+ function update(value,message){
+  if(typeof value==='number')value={percent:value,message};reveal();stage=value.stage||value.message||stage;
+  root.classList.remove('has-error','has-success');result.hidden=true;loader.hidden=false;bar.hidden=false;area.setAttribute('aria-busy','true');
+  if(Number.isFinite(value.percent)){const percent=Math.max(0,Math.min(99,Math.round(value.percent)));bar.value=percent;text.textContent=`${percent}% · ${value.message||stage}`;}
+  else{bar.removeAttribute('value');text.textContent=value.message||stage;}
+ }
+ return {update,hide,complete(title='Carga de imagen exitosa',{persist=false,detail='100% · Imagen confirmada.'}={}){
+  reveal();area.removeAttribute('aria-busy');root.classList.remove('has-error');root.classList.add('has-success');loader.hidden=true;result.textContent='✓';result.hidden=false;bar.hidden=false;bar.value=100;text.textContent=detail;notify(title,{detail});
+  if(!persist)completionTimer=setTimeout(hide,1200);
+ },fail(error,title='Falla al subir la imagen'){
+  reveal();loader.hidden=true;root.classList.remove('has-success');root.classList.add('has-error');result.textContent='×';result.hidden=false;bar.hidden=true;area.removeAttribute('aria-busy');
+  const detail=`${error.stage||stage}${error.status?` · HTTP ${error.status}`:''}: ${error.message||'No se pudo confirmar la operación.'}`;text.textContent=detail;notify(title,{error:true,detail});
+ }};
 }

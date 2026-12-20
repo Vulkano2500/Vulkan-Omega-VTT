@@ -2,9 +2,9 @@
 
 ## Estado de la entrega
 
-**19 de diciembre de 2026 · 0.6.6 aplicada por el usuario, con mejoras solicitadas.
-Entrega 0.6.7 · Galerías, importador compacto y biblioteca de mascotas/familiares.
-Requiere SQL 016 después de SQL 015. Sin nuevas variables de entorno.
+**19 de diciembre de 2026 · 0.6.7 validada funcionalmente por el usuario.
+Entrega 0.6.8 · Progreso y resultado de importación, loader con paleta de llama.
+Conserva el esquema SQL 016. Sin nuevo SQL ni variables de entorno.
 Pendiente de compilación y validación del usuario.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
@@ -5356,3 +5356,67 @@ versión aprobada y que un retrato compartido no se borre al eliminar otro perso
 Fuentes de comportamiento utilizadas: documentación oficial de
 [Supabase Tables](https://supabase.com/docs/guides/database/tables) y
 [MDN CSS zoom](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/zoom).
+
+
+## 0.6.8 · Importación visible y loader con paleta de llama
+
+**19-12-2026.** El usuario confirma que 0.6.7 funciona. Se registra esa validación
+como suya. Esta corrección está preparada para su compilación y pruebas; el
+asistente no ejecutó la aplicación, JavaScript, tests, SQL ni despliegues.
+
+### Corrección y comportamiento
+
+El progreso solo se construía dentro de la rama de importación de mesas, por lo
+que el personaje no tenía loader al confirmar. Además, el panel se cerraba justo
+al confirmar, sin una pantalla de resultado estable. Ahora el progreso se crea
+para ambas importaciones y acompaña lectura/análisis del JSON y guardado final.
+
+- Al pulsar Siguiente desde el archivo JSON aparece el loader y el texto de lo
+  que se está haciendo. Cuando no existe porcentaje de avance medido, el progreso
+  es indeterminado: no se simula un porcentaje ni una velocidad de red.
+- Validar un archivo muestra «Archivo JSON leído correctamente» y check verde.
+  Esto significa que está listo para revisar; todavía no se ha creado el personaje.
+- Al confirmar aparece «Importando ficha de personaje…» y luego espera de la
+  confirmación del servidor. Solo tras su respuesta exitosa aparece la notificación
+  verde «Importación exitosa» y el check verde persistente, o «Importación exitosa
+  y solicitud enviada» si también se solicitó incorporación a campaña.
+- El resultado queda visible hasta pulsar **Finalizar**, que cierra el panel y
+  actualiza la biblioteca. Ya no se oculta inmediatamente al terminar de guardar.
+  Finalizar no vuelve a importar la ficha. Escape tras el éxito hace lo mismo.
+- Si falla, el loader se reemplaza por X roja y una notificación roja con la etapa
+  y el error. Cuando el resultado de red no está confirmado, se conserva la misma
+  operación para reintentar sin crear duplicados. Los controles siguen en el pie
+  visible del importador.
+- El loader compartido mantiene sus puntos y ondas de la referencia de
+  [Li-Deheng](https://uiverse.io/Li-Deheng/bright-firefox-37), ahora ordenados desde
+  **rojo oscuro #8b1320**, **naranja #f56a19**, hasta **amarillo intenso #ffe11a**.
+  Se aplica a todos los usos del componente: imágenes, recortes, portadas, mapas,
+  campañas e importaciones. Se conserva movimiento reducido.
+- El componente compartido muestra check verde al completar y X roja al fallar.
+  Los éxitos de imágenes se ocultan después de mostrar brevemente la confirmación;
+  el resultado de importación permanece hasta Finalizar.
+- Las notificaciones emergentes conservan su duración de **3 segundos** y barra
+  decreciente. La pantalla con el check sigue visible después de que desaparezcan.
+
+### Aplicar y comprobar
+
+1. Base: proyecto 0.6.7 con SQL 016 ya aplicado. Extrae el ZIP en la raíz respetando
+   rutas. Incluye únicamente archivos nuevos/modificados y esta guía acumulativa.
+2. No hay nuevas dependencias, SQL, variables de entorno, cambios de buckets,
+   cuotas ni Realtime. Se mantienen tus configuraciones.
+3. Ejecuta tú `npm test` y `npm run build`. Se incluye
+   `tests/feedback-progress.test.js` para comprobar progreso indeterminado, check
+   persistente, popup de éxito/error, X roja, reintento y cancelación del temporizador
+   anterior al empezar una nueva operación. El asistente no lo ejecutó.
+4. Prueba un JSON válido: el loader debe aparecer al leer, la confirmación de
+   lectura debe ser visible y el panel debe continuar con la revisión resumida.
+5. Confirma: debe aparecer el loader durante la espera, luego check y notificación
+   verde; la pantalla debe permanecer hasta Finalizar. Pulsa Finalizar varias veces:
+   solo debe cerrar/actualizar una vez y la ficha solo debe existir una vez.
+6. Prueba JSON dañado, fallo de lectura/validación y fallo de red al confirmar:
+   X roja y notificación con el error; reintenta sin duplicados cuando el servidor
+   aún no haya confirmado el resultado. Revisa también importación con solicitud.
+7. Prueba una subida de imagen y un recorte: primer punto rojo oscuro, segundo
+   naranja y tercero amarillo; check o X al completar. Comprueba movimiento reducido.
+8. Si las comprobaciones son correctas, incorpora los archivos al repositorio y
+   actualiza Vercel. La entrega sigue pendiente de validación hasta tus resultados.
