@@ -2,9 +2,10 @@
 
 ## Estado de la entrega
 
-**20 de diciembre de 2026 · Entrega 0.6.12 sobre 0.6.11.
-Fichas resumidas, retratos/PG, cuadrícula, hilos de chat y controles de sala.
-Requiere SQL 019 después de SQL 018. Sin variables de entorno ni dependencias nuevas.
+**20 de diciembre de 2026 · Entrega 0.6.13 sobre 0.6.12.
+Resumen de sala con distribución compartida, enlace a ficha, tarjetas compactas
+ y visibilidad de personajes para el DM. Mantiene SQL 019.
+Sin migración, variables de entorno ni dependencias nuevas.
 Pendiente de compilación y validación del usuario.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
@@ -27,9 +28,9 @@ Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas 
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 5; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
 La versión 0.6.1 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.6.12 · Fichas, cuadrícula y dos hilos de chat», al final.
-Es incremental sobre 0.6.11. Aplica SQL 019 y actualiza cliente/servidor juntos.
-No cambies variables, JWT, buckets ni configuración de Realtime.**
+**Para aplicar esta entrega lee «0.6.13 · Resumen y controles compactos», al final.
+Es incremental sobre 0.6.12 con SQL 019 aplicado. No vuelvas a ejecutar SQL.
+Actualiza cliente y servidor juntos como de costumbre.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -6087,3 +6088,83 @@ Conserva los datos creados. Nunca la apuntes a producción.
 
 Estado: revisión estática de contratos, referencias y empaquetado por el asistente;
 validación funcional, visual, build, SQL y despliegue a cargo del usuario.
+
+
+## 0.6.13 · Resumen y controles compactos
+
+**20/12/2026.** El usuario informó que el retrato del resumen ocupaba todo el panel,
+Ver ficha no abría otra pestaña y las tarjetas/Participantes consumían demasiado
+espacio. Solicitó además visibilidad de fichas de jugadores mediante un control del DM.
+
+### Correcciones
+
+- El resumen de sala ya usaba `requestSummary`, pero la regla CSS de columnas solo
+  estaba activada bajo `.workspace-content` o `.portability-dialog`. El diálogo de
+  sala no pertenece a esos contenedores: el retrato heredaba ancho 100 % sin columna.
+  La distribución se vincula ahora al propio componente compartido en cualquier host.
+- La sala usa la misma densidad del importador (escala 0,7 en escritorio): retrato
+  acotado a su columna, nombre y CA/velocidad/PG debajo; identidad, modificadores,
+  ataques e inventario al lado. Se conserva respuesta a pantallas pequeñas, cierre
+  X/Escape/fondo exterior y desplazamiento del contenido.
+- Ver ficha es un enlace real a la hoja, con `target="_blank"` y `rel="noopener noreferrer"`.
+  Permite apertura normal, menú contextual y navegación con teclado sin depender de
+  `window.open`. Personajes y NPC autorizados conservan sus rutas y permisos. El
+  importador mantiene su comportamiento de revisión en modal, pues una ficha aún
+  no importada no tiene un registro definitivo para enlazar.
+- Participantes: nombre/rol y papelera se alinean en una fila. La papelera conserva
+  tooltip/nombre accesible y la confirmación con username. Solo retira de la campaña:
+  no elimina la cuenta ni sus personajes. El DM no se retira a sí mismo desde ahí.
+- Tarjetas de personajes del panel Fichas: altura automática, márgenes internos
+  compactos y una fila de Casillas, aplicar, ver ficha y, solo para DM, visibilidad.
+  Los controles de NPC conservan sus acciones de preparación/edición existentes.
+- Ojo abierto indica ficha visible y permite ocultarla; ojo cerrado indica oculta y
+  permite mostrarla. Solo aparece para el DM y requiere ficha ya colocada. Se usa
+  el endpoint existente con versión, pertenencia y permiso del servidor; no se crea
+  una autorización nueva en el cliente. Los jugadores no pueden ocultar ni mostrar
+  fichas modificando una petición.
+- Ocultar conserva la ficha de personaje, su retrato, PG, tamaño y vínculo a campaña.
+  Solo retira su token de la vista de jugadores. El DM sigue viéndolo como privado.
+  Mientras esté oculto, el jugador tampoco puede hacerlo visible por su cuenta.
+  Se mantiene la notificación Realtime de actualización y su lectura autorizada.
+
+### Aplicar
+
+1. Extrae este ZIP sobre el proyecto 0.6.12, conservando los archivos ausentes del ZIP.
+2. No ejecutes SQL nuevo: se mantiene SQL 019. No hay variables, cambios de bucket,
+   Realtime o dependencias nuevas.
+3. Ejecuta tus comprobaciones, compila y actualiza el despliegue con el código nuevo.
+   Espera Ready en Vercel y recarga las pestañas anteriores.
+4. Prueba como DM y jugador en paralelo. En Fichas, coloca un personaje y usa el ojo
+   desde la cuenta DM: debe desaparecer en el mapa del jugador y reaparecer al mostrarlo.
+
+### Comprobaciones pendientes del usuario
+
+- Abrir resumen desde sala para personaje y NPC autorizado: retrato en columna,
+  seis características y resto de información visibles como en importación.
+- Cerrar con X, Escape y fuera. Ver ficha debe abrir otra pestaña y mantener la sala
+  original; probar también clic central/menú Abrir enlace en nueva pestaña.
+- Confirmar que importar JSON conserva su resumen y revisión en modal.
+- Participantes con nombres cortos/largos: icono alineado, confirmación y rechazo
+  al cancelar. Retirar un miembro de prueba solo en entorno descartable.
+- Tarjetas a 100 % de zoom y ventana pequeña: sin espacio vertical vacío, controles
+  en una fila, botones de ver ficha/visibilidad identificables y foco visible.
+- Ocultar/mostrar un personaje: DM ve control, jugador no. Recargar conserva estado.
+  Tamaño y PG permanecen intactos y no se crea una ficha duplicada.
+
+Prueba integrada escrita, **no ejecutada**: `tests/revision0613.integration.js`.
+Comprueba que solo el DM oculta/muestra un token de personaje, que el jugador no
+puede revertir su ocultación, que desaparece/reaparece en su proyección y que un
+reintento no duplica cambios. Conserva los datos creados para inspección.
+
+```bash
+npm test
+npm run build
+node --env-file=.env.test --test tests/revision0613.integration.js
+```
+
+La integrada requiere servidor en 127.0.0.1, BD/Storage descartables con SQL 001–019,
+TEST_GM y TEST_PLAYER distintos y `VULKAN_TEST_ISOLATED=YES`. Nunca producción.
+
+Estado: inspección estática de estilos, rutas, permisos existentes y empaquetado;
+no se ejecutaron aplicación, JavaScript, build, pruebas, SQL ni despliegue. La
+comprobación visual y funcional queda pendiente del usuario.

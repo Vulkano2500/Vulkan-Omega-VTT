@@ -138,10 +138,10 @@
 .session-shell .immersive-room .narrative-composer textarea::-webkit-scrollbar { display:none; width:0; height:0; }
 
 /* Revisión de incorporaciones: resumen compacto y las tres hojas en consulta. */
-.workspace-content .request-summary,.portability-dialog .request-summary { display:grid; grid-template-columns:minmax(150px,210px) minmax(0,1fr); gap:24px; padding:20px; margin:16px 0; border:1px solid #b7805666; border-radius:18px; background:#1d1917ed; }
+.request-summary { display:grid; grid-template-columns:minmax(150px,210px) minmax(0,1fr); gap:24px; padding:20px; margin:16px 0; border:1px solid #b7805666; border-radius:18px; background:#1d1917ed; }
 .request-summary-portrait > img,.request-portrait-placeholder { display:block; width:100%; aspect-ratio:1; object-fit:cover; border-radius:12px; outline:1px solid #ffffff1a; }
 .request-portrait-placeholder { display:grid; place-items:center; background:#ffffff08; color:#ffc18b; font:700 3rem Georgia,serif; }
-.workspace-content .request-summary-portrait h3,.portability-dialog .request-summary-portrait h3 { text-align:center; font-size:1.1rem; margin:12px 0 16px; overflow-wrap:anywhere; }
+.request-summary-portrait h3 { text-align:center; font-size:1.1rem; margin:12px 0 16px; overflow-wrap:anywhere; }
 .request-summary-combat { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
 .request-summary-combat > div { display:grid; align-content:center; justify-items:center; gap:4px; padding:8px 4px; aspect-ratio:1; min-height:0; border:1px solid #d49b6350; border-radius:10px; }
 .request-summary-combat small { text-align:center; font-size:.6rem; }
@@ -170,7 +170,7 @@
 .request-sheet-dialog::backdrop { background:#090605bc; backdrop-filter:blur(5px); }
 .request-sheet-body .portrait-name > img { width:min(100%,220px); height:auto; aspect-ratio:1; object-fit:cover; justify-self:center; border-radius:12px; }
 @media(max-width:900px) { .request-summary-abilities { grid-template-columns:repeat(3,minmax(0,1fr)); row-gap:24px; } }
-@media(max-width:620px) { .workspace-content .request-summary,.portability-dialog .request-summary { grid-template-columns:minmax(0,1fr); padding:16px; } .request-summary-portrait { max-width:240px; justify-self:center; width:100%; } .request-summary-bottom { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:620px) { .request-summary { grid-template-columns:minmax(0,1fr); padding:16px; } .request-summary-portrait { max-width:240px; justify-self:center; width:100%; } .request-summary-bottom { grid-template-columns:minmax(0,1fr); } }
 
 /* Chat: dos iconos, audiencia explícita y paneles ligeros. */
 .session-shell .immersive-room .narrative-composer { overflow:visible; }

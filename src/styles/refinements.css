@@ -190,3 +190,21 @@ body button.plain-record-action[aria-label^='Eliminar'],body button.card-delete 
 .record-token-size input { width:76px!important; min-height:34px!important; margin:0!important; }
 .record-token-size button { width:34px; height:34px; min-height:34px!important; padding:0!important; }
 @media(prefers-reduced-motion:reduce){.chat-thread-switch::before{transition:none}.narrative-typing.is-typing{animation:none}}
+
+/* 0.6.13: shared summary layout in room and compact player controls. */
+.room-summary-scaled { zoom:.7; min-width:0; }
+.room-summary-dialog .request-summary { box-sizing:border-box; margin:0; }
+.summary-open-sheet { display:inline-flex; align-items:center; justify-content:center; width:fit-content; min-height:42px; border:1px solid #89644f; border-radius:9px; padding:10px 16px; background:#302725; color:#f7e4d3; text-decoration:none; font-size:.9rem; }
+.summary-open-sheet:is(:hover,:focus-visible) { background:#4d3027; color:#fff0db; }
+.summary-open-sheet:focus-visible { outline:2px solid #ffc18b; outline-offset:3px; }
+.participant-row { display:flex; align-items:center; justify-content:space-between; gap:12px; min-width:0; }
+.participant-row > span { min-width:0; overflow-wrap:anywhere; }
+.participant-row > button { flex:0 0 32px; color:#ff6c7e; }
+.session-shell .room-roster .ember-card > .room-roster-card.record-player { height:auto; min-height:0; padding:14px; gap:12px; }
+.session-shell .room-roster .record-player .record-token-size { display:flex; flex-flow:row nowrap; justify-content:flex-start; align-items:flex-end; flex:0 0 auto; gap:10px; margin:0; padding:0; min-width:0; }
+.session-shell .room-roster .record-player .record-token-size label { flex:0 0 76px; margin:0; }
+.session-shell .room-roster .record-player .record-token-size > button { flex:0 0 34px; align-self:flex-end; margin:0; }
+.session-shell .room-roster .record-player .record-token-size .record-icon-action { border:0; background:transparent; color:#f1c39c; padding:6px!important; box-shadow:none; }
+.record-visibility-toggle svg { width:20px; height:20px; }
+.record-visibility-toggle .record-visibility { display:grid; place-items:center; }
+@media(max-width:620px){.room-summary-scaled{zoom:.8}.room-summary-dialog .request-summary{grid-template-columns:minmax(0,1fr)}}

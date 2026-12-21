@@ -1,3 +1,4 @@
+import {recordAction} from './record-icons.js';
 import {preparedScenes} from './prepared-scenes.js';
 import {personalCompanions} from './personal-companions.js';
 import {buttonBusy,notify} from './feedback.js';
@@ -391,8 +392,8 @@ export function createWorkspace({ api, expired }) {
     if(c.isGm){
     const participants = card(layout.aside, 'Participantes'); const list = node('ul', undefined, 'compact-list'); participants.append(list);
     for (const member of data.members) {
-      const li = node('li', `${member.username} · ${member.is_gm ? 'GM' : 'Jugador'}`);
-      if (c.isGm && !c.archived && !member.is_gm) actions(li).append(button('Retirar de la campaña', confirmation(`¿Retirar a ${member.username}? Conservará sus personajes y perderá el acceso a esta mesa.`, `/campaigns/${c.id}/remove`, { userId: member.id }), 'secondary danger'));
+      const li=node('li',undefined,'participant-row');li.append(node('span',`${member.username} · ${member.is_gm?'GM':'Jugador'}`));
+      if (c.isGm && !c.archived && !member.is_gm) li.append(recordAction(`Retirar a ${member.username} de la campaña`,'delete',confirmation(`¿Retirar a ${member.username}? Conservará sus personajes y perderá el acceso a esta mesa.`, `/campaigns/${c.id}/remove`, {userId:member.id})));
       list.append(li);
     }
     }
