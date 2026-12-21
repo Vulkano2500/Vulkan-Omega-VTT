@@ -1,0 +1,3 @@
+export const CHAT_THREADS=['campaign','offrole'];
+export function chatThread(value='campaign'){if(!CHAT_THREADS.includes(value))throw new Error('Hilo de chat no válido.');return value;}
+export function mentioned(text,username){if(!username||typeof text!=='string')return false;const name=username.normalize('NFKC').toLocaleLowerCase(),body=text.normalize('NFKC').toLocaleLowerCase();let at=-1;while((at=body.indexOf('@'+name,at+1))!==-1){const before=body.slice(0,at).at(-1)||'',after=body.slice(at+name.length+1)[0]||'';if(!/[\p{L}\p{N}_@]/u.test(before)&&!/[\p{L}\p{N}_]/u.test(after))return true;}return false;}

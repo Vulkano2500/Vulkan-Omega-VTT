@@ -1,6 +1,6 @@
 // Protocolo oficial Realtime 1.0: solo Broadcast privado; sin replicar tablas.
 export function tacticalRealtime({api,campaignId,onMove,onSaved,onReset,onStatus}){
- let state=null,socket=null,session=null,generation=0,stopped=false,retry=null,renew=null,heartbeat=null,watchdog=null,loading=false,ref=0,failures=0,lastSent=-Infinity;
+ let invalidatedAt=0;let state=null,socket=null,session=null,generation=0,stopped=false,retry=null,renew=null,heartbeat=null,watchdog=null,loading=false,ref=0,failures=0,lastSent=-Infinity;
  const joined=new Map(),ready=new Set();let heartbeatRef=null;
  function send(topic,event,payload,joinRef){if(socket?.readyState!==1)return null;const id=String(++ref);socket.send(JSON.stringify({topic,event,payload,ref:id,...(event==='phx_join'?{join_ref:id}:joinRef?{join_ref:joinRef}:{})}));return id;}
  function disconnect(){clearTimeout(renew);clearInterval(heartbeat);clearTimeout(watchdog);socket?.close();socket=null;session=null;joined.clear();ready.clear();heartbeatRef=null;lastSent=-Infinity;onReset();}
@@ -25,7 +25,7 @@ export function tacticalRealtime({api,campaignId,onMove,onSaved,onReset,onStatus
      if(m.event==='phx_error'||m.event==='phx_close'){broken(ws);return;}
      if(!joined.has(m.topic)||m.join_ref&&m.join_ref!==joined.get(m.topic))return;
      if(m.event==='phx_reply'&&m.ref===joined.get(m.topic)){if(m.payload?.status!=='ok'){broken(ws);return;}ready.add(m.topic);if(ready.size===joined.size){clearTimeout(watchdog);failures=0;onStatus('');}return;}
-     if(m.event==='broadcast'&&ready.has(m.topic)&&m.payload?.event==='move')onMove(m.topic.slice(m.topic.lastIndexOf(':')+1),m.payload.payload);
+     if(m.event==='broadcast'&&ready.has(m.topic)&&m.payload?.event==='move'){if(m.payload.payload?.kind==='changed'){if(Date.now()-invalidatedAt>500){invalidatedAt=Date.now();onSaved();}}else onMove(m.topic.slice(m.topic.lastIndexOf(':')+1),m.payload.payload);}
     };
     ws.onclose=ws.onerror=()=>broken(ws);
    }

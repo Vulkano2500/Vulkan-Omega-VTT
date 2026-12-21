@@ -2,9 +2,9 @@
 
 ## Estado de la entrega
 
-**20 de diciembre de 2026 · 0.6.10 aplicada por el usuario; incidencia al cargar salas.
-Entrega 0.6.11 · Corrección de carga de sala y recuperación del selector de escenas.
-Mantiene SQL 018. Sin migraciones, variables de entorno ni dependencias nuevas.
+**20 de diciembre de 2026 · Entrega 0.6.12 sobre 0.6.11.
+Fichas resumidas, retratos/PG, cuadrícula, hilos de chat y controles de sala.
+Requiere SQL 019 después de SQL 018. Sin variables de entorno ni dependencias nuevas.
 Pendiente de compilación y validación del usuario.**
 
 El usuario confirmó compilación y pruebas sin errores, configuración de Supabase,
@@ -27,9 +27,9 @@ Las especificaciones de base siguen siendo los seis documentos v2.3 de entregas 
 Esta guía conserva los acuerdos y el historial de las etapas anteriores y documenta ahora la etapa 5; este ZIP incremental no vuelve a incluir los seis documentos v2.3.
 La versión 0.6.1 identifica el código; no reemplaza la versión documental 2.3.
 
-**Para aplicar esta entrega lee «0.6.11 · Carga de sala y escenas eliminadas», al final.
-Es un parche incremental sobre 0.6.10 con SQL 018 ya aplicado. Actualiza los archivos
-y reconstruye/despliega cliente y servidor como de costumbre. No vuelvas a ejecutar SQL.**
+**Para aplicar esta entrega lee «0.6.12 · Fichas, cuadrícula y dos hilos de chat», al final.
+Es incremental sobre 0.6.11. Aplica SQL 019 y actualiza cliente/servidor juntos.
+No cambies variables, JWT, buckets ni configuración de Realtime.**
 
 **Forma de trabajo acordada:** funcionalidad e interfaz se construyen y revisan
 juntas en cada fase. No se pospone el diseño a una etapa estética posterior.
@@ -5924,3 +5924,166 @@ funcionando y que los borradores sin guardar mantienen su protección.
 la referencia inválida, revisión del flujo de borrado/selección, referencias locales
 y contenido del ZIP. No inició la aplicación, ejecutó JavaScript, pruebas, build,
 SQL ni despliegue. Validación funcional/visual pendiente del usuario.
+
+
+## 0.6.12 · Fichas, cuadrícula y dos hilos de chat
+
+**20/12/2026.** Entrega preparada tras las capturas y correcciones solicitadas por el
+usuario. No se declara validada: el asistente no ejecutó la aplicación, build,
+pruebas, JavaScript de comprobación, SQL ni despliegues.
+
+### Fichas y puntos de golpe
+
+La sala reutiliza el resumen horizontal de revisión/importación: retrato/nombre,
+CA, velocidad y PG máximos; raza/clase/nivel, seis modificadores con sus puntuaciones,
+ataques e inventario. Se cierra con X arriba a la derecha, Escape o clic en el fondo
+exterior. Ver ficha abre una pestaña nueva con la hoja del personaje. El mismo acceso
+existe para NPC autorizados, con hoja de consulta en su pestaña. La sala original
+permanece abierta. Los enlaces verifican acceso por el servidor al cargar; conocer
+el identificador no concede propiedad.
+
+Se corrige la proyección táctica que ocultaba nombre/retrato de personajes ajenos
+no marcados como compartidos. Las fichas visibles ahora conservan identidad pública;
+no se añaden los PG exactos ni la hoja privada para observadores. Los permisos de
+DM/propietario/controlador aprobado para PG y ficha completa siguen vigentes.
+
+Se corrigen las coordenadas del tooltip de ficha, que tenían una expresión literal
+en vez de su valor. Al poner el puntero aparece nombre y salud autorizada: cifras
+solo para controlador/DM; estado cualitativo para los demás.
+
+El doble clic se reconoce desde dos pulsaciones breves sobre la ficha, separando
+el gesto de un arrastre real. Evita que la captura del puntero del mapa pierda el
+doble clic. También sigue disponible Enter sobre una ficha controlable. Abre el
+panel de PG existente: daño, curación y temporales. El DM puede abrirlo para todas;
+los jugadores solo para personajes/NPC bajo su control. Una sesión pausada permite
+consultar el panel, pero conserva el bloqueo de cambios del tablero.
+
+Cada tarjeta autorizada del panel Fichas incluye tamaño en casillas y confirmación.
+Requiere que la ficha ya esté colocada. DM/propietario/controlador aprobado pueden
+redimensionar sus fichas dentro del límite existente de 0,25–8 casillas; visibilidad
+sigue reservada al DM. El servidor comprueba permisos, versión y límites.
+
+Los cambios confirmados notifican al canal privado existente que hay que recargar
+la proyección autorizada; no se transmite una hoja privada ni se confía en datos de
+estado enviados por otro cliente. Con Realtime conectado, los demás reciben el
+cambio de tamaño/configuración sin recargar la página. Las consultas periódicas
+siguen siendo el respaldo si se interrumpe esa conexión.
+
+### Cuadrícula y controles
+
+- Inputs de configuración alineados y con altura uniforme. Se conserva tamaño en
+  píxeles, tipo cuadrado/hexagonal, equivalencia, visibilidad y grosor de línea.
+- Nuevo color de línea, guardado por escena. El render identifica explícitamente
+  tamaño/color/grosor/visibilidad, además de la revisión del estado; el guardado
+  invalida su sello anterior para volver a leer la configuración confirmada.
+- Al duplicar una escena se conserva también su color. Los mapas anteriores empiezan
+  con blanco; el grosor y la visibilidad existentes se conservan.
+- La cuadrícula dibujada dentro del archivo de imagen no puede borrarse cambiando
+  la cuadrícula superpuesta. Para evitar dos cuadrículas, usa una imagen sin rejilla
+  incorporada o desactiva Mostrar cuadrícula.
+- Hover de tarjetas reducido de 15 % a 8 %, manteniendo reducción de movimiento.
+- Los selectores simples usan una lista con la paleta de la aplicación y opciones
+  accesibles por teclado. Conservan el select nativo como valor del formulario y sus
+  eventos. Flechas, inicio/fin, letras, Enter, Escape y Tab funcionan en la lista.
+  Se cierran al clicar fuera o al desplazar la página; las opciones largas se consultan
+  dentro de una lista desplazable. No se sustituye la semántica de campos múltiples.
+
+### Campaña y Off Rol
+
+El switch entre ajustes y ayuda cambia entre dos historiales persistentes:
+
+- Campaña: mensajes narrativos, dados, iniciativa y avisos de PG.
+- Off Rol: texto para conversación fuera de personaje. Los dados se rechazan en
+  este hilo también desde el servidor. Usar la barra de dados vuelve a Campaña.
+
+El switch tiene dos etiquetas y un indicador deslizante con la paleta de fuego;
+inspiración visual solicitada: [cbolson / slippery-treefrog-30](https://uiverse.io/cbolson/slippery-treefrog-30).
+Cada hilo conserva su borrador al cambiar. Los privados, Solo yo y Privado al GM
+mantienen sus destinatarios en ambos hilos. Un mensaje privado no se convierte en
+público al cambiar de hilo o mencionar un nombre. Se mantienen los requisitos de
+sesión abierta y los bloqueos existentes para enviar actividad.
+
+Escribe @ seguido del username completo, por ejemplo @Glavenus_1527 o @Mr.N.
+El mensaje se resalta para la persona mencionada. La comprobación respeta nombres
+completos, mayúsculas y Unicode; no interpreta el mensaje como HTML ni modifica su
+audiencia. No envía notificaciones externas.
+
+Cada apertura de chat/hilo muestra los últimos 50 mensajes autorizados, ordenados
+para leer del antiguo al reciente y situados en el más reciente. Ver mensajes
+anteriores está al comienzo del historial desplazable y solo aparece si realmente
+hay más entradas anteriores a esas 50. Cada clic incorpora hasta otras 50 y
+conserva el punto de lectura. Al desplazarte hacia atrás no se fuerza el salto al
+último mensaje con cada consulta. Se corrige el inicio mientras el chat estaba
+oculto para que al abrirlo no quede situado en el primer mensaje.
+
+El estado Escribiendo… se filtra por hilo/destinatario y tiene animación suave de
+opacidad; respeta la preferencia de reducción de movimiento. Los mensajes actuales
+se conservan en Campaña por defecto: no se mueven ni eliminan con la migración.
+
+### Aplicación de SQL 019
+
+1. Conserva una copia de 0.6.11 y una copia de BD/Storage. Con la herramienta anterior,
+   realiza la copia antes de aplicar la migración: requiere el esquema anterior.
+2. Extrae este ZIP sobre 0.6.11, conservando los archivos que no se incluyen.
+3. En Supabase → SQL Editor ejecuta íntegro `sql/019_chat_hilos_cuadricula.sql` una
+   sola vez, después de SQL 018. Usa el proyecto correcto. Es una transacción.
+4. Comprueba:
+
+```sql
+SELECT
+ (SELECT max(version) FROM vulkan_game.schema_versions) AS ultima_migracion,
+ EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='vulkan_game'
+  AND table_name='chat_messages' AND column_name='thread') AS hilos,
+ EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='vulkan_game'
+  AND table_name='chat_typing' AND column_name='thread') AS escritura_por_hilo,
+ EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='vulkan_game'
+  AND table_name='tactical_scenes' AND column_name='grid_color') AS color_cuadricula;
+```
+
+   Debe devolver 19 y tres true. No publiques estas tablas ni cambies RLS/GRANTs:
+   siguen siendo las mismas tablas privadas y el mismo servidor autorizado.
+5. No añadas variables, dependencias ni cambios de bucket/JWT/Realtime. Actualiza
+   cliente y servidor juntos en Vercel con el commit que contiene estos archivos.
+   Recarga las pestañas después de Ready para no mantener el cliente anterior.
+6. La herramienta de copias de esta entrega crea contenedores del esquema 19 y
+   conserva la lectura de versiones admitidas anteriores. No altera el cifrado.
+
+### Pruebas escritas, no ejecutadas
+
+- `tests/chat-threads.test.js`: menciones, límites de nombres y validación de hilos.
+- `tests/token-public-identity.test.js`: identidad pública de personaje no compartido,
+  retrato conservado y PG exactos únicamente para DM/propietario.
+- `tests/revision0612.integration.js`: crear mapa con color, guardar tamaño/grosor,
+  redimensionar ficha propia, permisos, privacidad en Off Rol, dados solo en Campaña
+  y paginación 50/anterior sin mezclar historiales. Crea fixtures directamente en la
+  base descartable para probar 55 mensajes sin saltarse el rate limit en producción.
+
+Desde la raíz del proyecto completo, ejecuta tú:
+
+```bash
+npm test
+npm run build
+node --env-file=.env.test --test tests/revision0612.integration.js
+```
+
+La integrada requiere servidor HTTP localhost, BD/Storage descartables con SQL
+001–019, dos cuentas TEST_GM/TEST_PLAYER distintas y `VULKAN_TEST_ISOLATED=YES`.
+Conserva los datos creados. Nunca la apuntes a producción.
+
+### Revisión manual pendiente
+
+1. Dos jugadores y DM: comprobar retratos/nombres públicos y ausencia de PG exactos
+   ajenos. Doble clic en ficha propia/ajena/NPC asignado; probar arrastre y Enter.
+2. Abrir resumen, X, Escape y fondo exterior. Ver ficha debe abrir la hoja de tres
+   páginas en otra pestaña manteniendo la sala. Probar acceso con identificador ajeno.
+3. Guardar tamaño de rejilla/color/grosor, verificar dos clientes y recargar. Probar
+   tamaños desde tarjetas con fichas colocadas y no colocadas; conservar visibilidad.
+4. Abrir chat oculto, mostrarlo y ver el final. Con 50 exactos sin anteriores no debe
+   haber botón; con 51 o más debe permitir recuperar mensajes manteniendo el scroll.
+5. Alternar hilos mientras una consulta está en vuelo; no deben mezclarse las respuestas.
+   Mantener borradores, mencionar usuario, comprobar privados y dados en Campaña.
+6. Probar selectores con ratón/teclado dentro de modal y panel, incluidos opciones
+   que cambian dinámicamente. Probar móviles, zoom de navegador y movimiento reducido.
+
+Estado: revisión estática de contratos, referencias y empaquetado por el asistente;
+validación funcional, visual, build, SQL y despliegue a cargo del usuario.

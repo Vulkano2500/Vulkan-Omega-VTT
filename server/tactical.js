@@ -34,7 +34,7 @@ async function targets(db,c,actor){
  jsonb_build_object('class_level',s.sheet->>'class_level','hp_current',s.sheet->'hp_current','hp_max',s.sheet->'hp_max','hp_temp',s.sheet->'hp_temp') AS sheet
  FROM vulkan_game.campaign_npcs n LEFT JOIN vulkan_game.campaign_npc_sheets s ON s.npc_id=n.id WHERE n.campaign_id=$1 AND n.approval_state='approved' AND ($2 OR n.visible OR n.controller_id=$3)`,[c.id,gm,actor.id])).rows;
  return [...pcs.map(row=>({...row,kind:'character',classification:'character'})),...npcs.map(row=>({...row,kind:'npc'}))].map(row=>{
-  const control=T.controlsTarget(row,actor,gm),known=gm||control||row.kind==='npc'||row.shared;
+  const control=T.controlsTarget(row,actor,gm),known=true;
   return {id:row.id,kind:row.kind,classification:row.classification,version:row.version,name:row.kind==='character'?(known?row.sheet.char_name:`Personaje de ${row.username}`):row.name,
    portrait:known?(row.kind==='character'?(row.portrait?{scope:'personal',id:row.portrait}:null):row.image_id?{scope:'campaign',id:row.image_id}:row.personal_portrait_id?{scope:'personal',id:row.personal_portrait_id}:null):null,
    controllerId:row.kind==='character'?row.owner_id:row.controller_id,canControl:control,isOwner:row.kind==='character'?row.owner_id===actor.id:row.controller_id===actor.id,visible:row.kind==='character'||row.visible,
@@ -73,14 +73,14 @@ function install({route,campaign}){
   return {...base,stamp,tokens,marks:marks.map(m=>({id:m.id,kind:m.kind,data:m.data,revision:m.revision,canDelete:gm||m.owner_id===actor.id}))};
  });
  route('post','/campaigns/:id/tactical/scenes',async(db,actor,req)=>{
-  const c=await campaign(db,actor,req.params.id,true,true);R.exact(req.body,['id','version','name','imageId','gridSize','gridType','gridVisible','snap','metersPerCell','gridLineWidth']);
-  const body=req.body;body.gridLineWidth??=1;T.number(body.gridLineWidth,.5,6,'Grosor de cuadrícula');R.text(body.name,'Nombre de escena',100,true);T.number(body.gridSize,16,200,'Casilla');T.number(body.metersPerCell,.1,1000,'Metros por casilla');
+  const c=await campaign(db,actor,req.params.id,true,true);R.exact(req.body,['id','version','name','imageId','gridSize','gridType','gridVisible','snap','metersPerCell','gridLineWidth','gridColor']);
+  const body=req.body;body.gridColor??='#ffffff';if(typeof body.gridColor!=='string'||!/^#[0-9a-f]{6}$/i.test(body.gridColor))throw new HttpError(400,'Color de cuadrícula no válido.');body.gridLineWidth??=1;T.number(body.gridLineWidth,.5,6,'Grosor de cuadrícula');R.text(body.name,'Nombre de escena',100,true);T.number(body.gridSize,16,200,'Casilla');T.number(body.metersPerCell,.1,1000,'Metros por casilla');
   if(!Number.isInteger(body.gridSize)||!['square','hex'].includes(body.gridType)||typeof body.gridVisible!=='boolean'||typeof body.snap!=='boolean')throw new HttpError(400,'Cuadrícula no válida.');
   const image=await geometry(db,c.id,R.id(body.imageId));let id;
   if(body.id){const old=await scene(db,c,actor,body.id);R.checkVersion(old,body.version);await editable(db,c,actor,old);if(old.image_id!==body.imageId)throw new HttpError(400,'Crea otra escena para cambiar el mapa y conservar sus elementos.');id=old.id;
-   await db.query('UPDATE vulkan_game.tactical_scenes SET name=$2,grid_size=$3,grid_type=$4,grid_visible=$5,snap=$6,meters_per_cell=$7,grid_line_width=$8,version=version+1 WHERE id=$1',[id,body.name,body.gridSize,body.gridType,body.gridVisible,body.snap,body.metersPerCell,body.gridLineWidth]);
+   await db.query('UPDATE vulkan_game.tactical_scenes SET name=$2,grid_size=$3,grid_type=$4,grid_visible=$5,snap=$6,meters_per_cell=$7,grid_line_width=$8,grid_color=$9,version=version+1 WHERE id=$1',[id,body.name,body.gridSize,body.gridType,body.gridVisible,body.snap,body.metersPerCell,body.gridLineWidth,body.gridColor]);
   }else{if(Number((await db.query('SELECT count(*) FROM vulkan_game.tactical_scenes WHERE campaign_id=$1',[c.id])).rows[0].count)>=50)throw new HttpError(409,'Máximo 50 escenas por campaña.');
-   id=(await db.query('INSERT INTO vulkan_game.tactical_scenes(campaign_id,name,image_id,width,height,grid_size,grid_type,grid_visible,snap,meters_per_cell,grid_line_width) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id',[c.id,body.name,body.imageId,image.width,image.height,body.gridSize,body.gridType,body.gridVisible,body.snap,body.metersPerCell,body.gridLineWidth])).rows[0].id;
+   id=(await db.query('INSERT INTO vulkan_game.tactical_scenes(campaign_id,name,image_id,width,height,grid_size,grid_type,grid_visible,snap,meters_per_cell,grid_line_width,grid_color) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id',[c.id,body.name,body.imageId,image.width,image.height,body.gridSize,body.gridType,body.gridVisible,body.snap,body.metersPerCell,body.gridLineWidth,body.gridColor])).rows[0].id;
   }
   const ns=(await db.query('SELECT * FROM vulkan_game.narrative_state WHERE campaign_id=$1',[c.id])).rows[0];
   if(ns?.active_tactical_scene_id===id)await db.query('UPDATE vulkan_game.narrative_state SET grid_size=$2,grid_visible=$3,version=version+1 WHERE campaign_id=$1',[c.id,body.gridSize,body.gridVisible]);return {ok:true,id};
@@ -94,8 +94,8 @@ function install({route,campaign}){
  route('post','/campaigns/:id/tactical/duplicate',async(db,actor,req)=>{
   const c=await campaign(db,actor,req.params.id,true,true);R.exact(req.body,['sceneId','version']);const old=await scene(db,c,actor,req.body.sceneId);if(!old)throw missing();R.checkVersion(old,req.body.version);
   if(Number((await db.query('SELECT count(*) FROM vulkan_game.tactical_scenes WHERE campaign_id=$1',[c.id])).rows[0].count)>=50)throw new HttpError(409,'Máximo 50 escenas por campaña.');
-  const id=(await db.query(`INSERT INTO vulkan_game.tactical_scenes(campaign_id,name,image_id,width,height,grid_size,grid_type,grid_visible,snap,meters_per_cell,fog_full,grid_line_width)
-   SELECT campaign_id,left(name,90)||' (copia)',image_id,width,height,grid_size,grid_type,grid_visible,snap,meters_per_cell,fog_full,grid_line_width FROM vulkan_game.tactical_scenes WHERE id=$1 RETURNING id`,[old.id])).rows[0].id;
+  const id=(await db.query(`INSERT INTO vulkan_game.tactical_scenes(campaign_id,name,image_id,width,height,grid_size,grid_type,grid_visible,snap,meters_per_cell,fog_full,grid_line_width,grid_color)
+   SELECT campaign_id,left(name,90)||' (copia)',image_id,width,height,grid_size,grid_type,grid_visible,snap,meters_per_cell,fog_full,grid_line_width,grid_color FROM vulkan_game.tactical_scenes WHERE id=$1 RETURNING id`,[old.id])).rows[0].id;
   await db.query(`INSERT INTO vulkan_game.tactical_tokens(scene_id,campaign_id,character_id,npc_id,x,y,size,visible)
    SELECT $2,campaign_id,character_id,npc_id,x,y,size,visible FROM vulkan_game.tactical_tokens WHERE scene_id=$1`,[old.id,id]);
   await db.query(`INSERT INTO vulkan_game.tactical_marks(scene_id,campaign_id,owner_id,kind,data,revision)
@@ -114,7 +114,6 @@ function install({route,campaign}){
   const target=(await targets(db,c,actor)).find(t=>t.kind===b.kind&&t.id===b.targetId);if(!target||!target.canControl)throw missing();
   if(!gm&&(b.visible!==true||old?.visible===false))throw missing();if(b.visible&&!target.visible){if(!gm||b.kind!=='npc')throw missing();await db.query('UPDATE vulkan_game.campaign_npcs SET visible=true,version=version+1 WHERE id=$1 AND campaign_id=$2',[target.id,c.id]);}
   const xy=T.point({x:b.x,y:b.y},s.width,s.height);T.number(b.size,.25,8,'Tamaño');if(typeof b.visible!=='boolean')throw new HttpError(400,'Visibilidad no válida.');
-  if(!gm&&old&&Number(old.size)!==b.size)throw missing();
   const snapped=s.snap?(await import('../shared/tactical-geometry.mjs')).snapPoint(xy,s.grid_size,s.grid_type):xy;snapped.x=Math.max(0,Math.min(s.width,snapped.x));snapped.y=Math.max(0,Math.min(s.height,snapped.y));let id;
   if(old){id=old.id;await db.query('UPDATE vulkan_game.tactical_tokens SET x=$2,y=$3,size=$4,visible=$5,version=version+1 WHERE id=$1',[id,snapped.x,snapped.y,b.size,b.visible]);}
   else{if((await db.query('SELECT 1 FROM vulkan_game.tactical_tokens WHERE scene_id=$1 AND (character_id=$2 OR npc_id=$2)',[s.id,R.id(b.targetId)])).rowCount)throw new HttpError(409,'Esta ficha ya tiene un token en la escena. Actualiza el tablero.');if((await db.query('SELECT 1 FROM vulkan_game.tactical_tokens WHERE scene_id=$1',[s.id])).rowCount>=200)throw new HttpError(409,'Máximo 200 tokens por escena.');id=(await db.query('INSERT INTO vulkan_game.tactical_tokens(scene_id,campaign_id,character_id,npc_id,x,y,size,visible) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',[s.id,c.id,b.kind==='character'?R.id(b.targetId):null,b.kind==='npc'?R.id(b.targetId):null,snapped.x,snapped.y,b.size,b.visible])).rows[0].id;}

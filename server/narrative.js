@@ -2,6 +2,7 @@ const {authorStyle,chooseColor}=require('./chat-colors');
 const {audience,chatTarget}=require('./chat-audience');
 const {HttpError}=require('./security');const R=require('./game-rules');const E=require('./encounters');
 const {roster}=require('./room-tools');const {locked}=require('./media-storage');const {readyImage}=require('./campaign-images');const {rollDice}=require('./dice');
+function thread(value='campaign'){if(!['campaign','offrole'].includes(value))throw new HttpError(400,'Hilo de chat no válido.');return value;}
 const unavailable=()=>new HttpError(404,'Contenido no disponible o sin permiso.');
 const visible="(m.audience='campaign' OR m.author_id=$2 OR (m.audience IN('gm','private') AND m.recipient_id=$2))";
 function cursor(value,zero=false){if(typeof value!=='string'||!/^\d{1,19}$/.test(value)||BigInt(value)>9223372036854775807n||(!zero&&BigInt(value)<1n))throw new HttpError(400,'Cursor de historial no válido.');return value;}
@@ -11,27 +12,28 @@ async function playing(db,campaignId){const session=await E.current(db,campaignI
 async function scene(db,campaignId,id){const row=(await db.query('SELECT * FROM vulkan_game.narrative_scenes WHERE id=$1 AND campaign_id=$2',[R.id(id),campaignId])).rows[0];if(!row)throw unavailable();return row;}
 function install({router,route,campaign}) {
  router.get('/campaigns/:id/narrative',async(req,res)=>res.json(await locked(req,false,async db=>{
-  const c=await campaign(db,req.user,req.params.id),query=R.query(req,['after','before','stateVersion','stateRole']);
+  const c=await campaign(db,req.user,req.params.id),query=R.query(req,['after','before','stateVersion','stateRole','thread']);
   if(query.after!==undefined&&query.before!==undefined)throw new HttpError(400,'Utiliza un único cursor de actividad.');
   if(query.stateVersion!==undefined)R.version(Number(query.stateVersion));
   if(query.stateRole!==undefined&&!['gm','member'].includes(query.stateRole))throw new HttpError(400,'Ámbito de estado no válido.');
   const s=await state(db,c.id),after=query.after===undefined?null:cursor(query.after,true),before=query.before===undefined?null:cursor(query.before);
-  const values=[c.id,req.user.id];let suffix='ORDER BY m.id DESC LIMIT 50';
-  if(after!==null){values.push(after);suffix='AND m.revision>$3::bigint ORDER BY m.revision ASC LIMIT 100';}
-  else if(before!==null){values.push(before);suffix='AND m.id<$3::bigint ORDER BY m.id DESC LIMIT 50';}
+  const channel=thread(query.thread),values=[c.id,req.user.id,channel];let suffix='ORDER BY m.id DESC LIMIT 50';
+  if(after!==null){values.push(after);suffix='AND m.revision>$4::bigint ORDER BY m.revision ASC LIMIT 100';}
+  else if(before!==null){values.push(before);suffix='AND m.id<$4::bigint ORDER BY m.id DESC LIMIT 50';}
   const messages=(await db.query(`SELECT m.*,u.username,u.profile_portrait,e.number AS session_number,recipient.username AS recipient_name FROM vulkan_game.chat_messages m JOIN vulkan_auth.users u ON u.id=m.author_id JOIN vulkan_game.encounters e ON e.id=m.encounter_id LEFT JOIN vulkan_auth.users recipient ON recipient.id=m.recipient_id
-   WHERE m.campaign_id=$1 AND ${visible} ${suffix}`,values)).rows;
+   WHERE m.campaign_id=$1 AND m.thread=$3 AND ${visible} ${suffix}`,values)).rows;
+  const oldest=after===null?messages.at(-1)?.id:null;const hasOlder=oldest?Boolean((await db.query(`SELECT 1 FROM vulkan_game.chat_messages m WHERE m.campaign_id=$1 AND ${visible} AND m.thread=$3 AND m.id<$4::bigint LIMIT 1`,[c.id,req.user.id,channel,oldest])).rowCount):false;
   const next=after!==null&&messages.length===100?messages.at(-1).revision:s.activity_revision;
   const typing=(await db.query(`SELECT DISTINCT t.user_id,u.username FROM vulkan_game.chat_typing t JOIN vulkan_auth.users u ON u.id=t.user_id
    JOIN vulkan_auth.access_sessions a ON a.sid_hash=t.sid_hash AND a.user_id=u.id JOIN vulkan_game.members cm ON cm.user_id=u.id AND cm.campaign_id=t.campaign_id
-   WHERE t.campaign_id=$1 AND t.user_id<>$2 AND t.expires_at>clock_timestamp() AND u.active AND a.auth_version=u.auth_version
-   AND a.last_activity>clock_timestamp()-interval '2 hours' AND (t.audience='campaign' OR (t.audience IN('gm','private') AND t.recipient_id=$2))`,[c.id,req.user.id])).rows;
+   WHERE t.campaign_id=$1 AND t.thread=$3 AND t.user_id<>$2 AND t.expires_at>clock_timestamp() AND u.active AND a.auth_version=u.auth_version
+   AND a.last_activity>clock_timestamp()-interval '2 hours' AND (t.audience='campaign' OR (t.audience IN('gm','private') AND t.recipient_id=$2))`,[c.id,req.user.id,channel])).rows;
   const session=await E.current(db,c.id);const colorMembers=(await db.query('SELECT u.id,u.username,u.active,u.profile_portrait AS portrait,m.chat_color AS "chatColor" FROM vulkan_game.members m JOIN vulkan_auth.users u ON u.id=m.user_id WHERE m.campaign_id=$1 ORDER BY u.username',[c.id])).rows;const members=colorMembers.filter(member=>member.active).map(({id,username,chatColor,portrait})=>({id,username,chatColor,portrait}));
   return {campaign:{id:c.id,name:c.name,archived:c.archived,isGm:c.gm_id===req.user.id,coverImageId:c.cover_image_id,version:c.version,gmId:c.gm_id},
    state:Number(query.stateVersion)===s.version&&query.stateRole===(c.gm_id===req.user.id?'gm':'member')?null:{version:s.version,scene:s.scene,presentation:s.presentation,presentationRevision:s.presentation_revision,mode:s.mode,mapImageId:c.gm_id===req.user.id||s.mode==='tactical'?s.map_image_id:null,gridSize:s.grid_size,gridVisible:s.grid_visible},session:session?{id:session.id,number:session.number,state:session.state,version:session.version}:null,
    takenColors:colorMembers.map(member=>member.chatColor).filter(Boolean),members,messages:messages.map(m=>({id:m.id,system:m.is_system,authorId:m.is_system?null:m.author_id,username:m.is_system?'Sistema':m.username,authorPortrait:m.is_system?null:m.profile_portrait,character:m.character_name,audience:m.audience,recipientId:m.recipient_id,recipientName:m.recipient_name,
-    authorColor:m.author_color,authorIsGm:m.author_is_gm,initiative:m.is_initiative,kind:m.kind,content:m.content,roll:m.roll,deleted:m.deleted,editedAt:m.edited_at,createdAt:m.created_at,version:m.version,revision:m.revision,sessionId:m.encounter_id,sessionNumber:m.session_number})),
-   roster:await roster(db,c,req.user),cursor:next,older:after===null&&messages.length===50?messages.at(-1).id:null,typing};
+    authorColor:m.author_color,authorIsGm:m.author_is_gm,initiative:m.is_initiative,thread:m.thread,kind:m.kind,content:m.content,roll:m.roll,deleted:m.deleted,editedAt:m.edited_at,createdAt:m.created_at,version:m.version,revision:m.revision,sessionId:m.encounter_id,sessionNumber:m.session_number})),
+   roster:await roster(db,c,req.user),cursor:next,older:hasOlder?oldest:null,typing};
  })));
  route('post','/campaigns/:id/narrative/color',async(db,actor,req)=>{
   const c=await campaign(db,actor,req.params.id,false,true);R.exact(req.body,['color']);
@@ -85,16 +87,16 @@ function install({router,route,campaign}) {
   await db.query('DELETE FROM vulkan_game.narrative_scenes WHERE id=$1',[row.id]);return {ok:true,id:row.id};
  });
  for(const kind of ['text','roll'])route('post',`/campaigns/:id/narrative/${kind}`,async(db,actor,req)=>{
-  const c=await campaign(db,actor,req.params.id,false,true);R.exact(req.body,kind==='text'?['content','audience','recipientId','characterId','npcId']:['formula','audience','recipientId','characterId','npcId']);
-  const session=await playing(db,c.id);if(kind==='roll')await E.assertCampaignGameplay(db,c.id);await state(db,c.id);
+  const c=await campaign(db,actor,req.params.id,false,true);R.exact(req.body,kind==='text'?['content','audience','recipientId','characterId','npcId','thread']:['formula','audience','recipientId','characterId','npcId','thread']);
+  const channel=thread(req.body.thread);if(kind==='roll'&&channel!=='campaign')throw new HttpError(400,'Los dados solo se publican en Campaña.');const session=await playing(db,c.id);if(kind==='roll')await E.assertCampaignGameplay(db,c.id);await state(db,c.id);
   const count=(await db.query("SELECT count(*)::int AS n FROM vulkan_game.chat_messages WHERE author_id=$1 AND created_at>clock_timestamp()-interval '10 seconds'",[actor.id])).rows[0].n;
   if(count>=20)throw new HttpError(429,'Espera unos segundos antes de enviar más actividad.');
   const {group,recipient}=await chatTarget(db,c,actor,req.body.audience,req.body.recipientId);let name='';if(req.body.npcId&&req.body.characterId)throw new HttpError(400,'Selecciona una sola identidad para el mensaje.');
   if(req.body.npcId){const npc=(await db.query("SELECT *, 'npc' AS kind FROM vulkan_game.campaign_npcs WHERE id=$1 AND campaign_id=$2 AND approval_state='approved'",[R.id(req.body.npcId),c.id])).rows[0];if(!npc||!require('./tactical-rules').controlsTarget(npc,actor,c.gm_id===actor.id))throw unavailable();name=npc.name;}
   if(req.body.characterId){const ch=(await db.query("SELECT sheet->>'char_name' AS name FROM vulkan_game.characters WHERE id=$1 AND (owner_id=$2 OR $4) AND campaign_id=$3",[R.id(req.body.characterId),actor.id,c.id,c.gm_id===actor.id])).rows[0];if(!ch)throw unavailable();name=ch.name;}
   const content=kind==='text'?R.text(req.body.content,'Mensaje',4000,true):'';const roll=kind==='roll'?rollDice(req.body.formula):null;
-  const style=await authorStyle(db,c,actor);const rev=await revision(db,c.id);const id=(await db.query(`INSERT INTO vulkan_game.chat_messages(campaign_id,encounter_id,author_id,character_name,audience,recipient_id,kind,content,roll,revision,author_color,author_is_gm)
-   VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,[c.id,session.id,actor.id,name,group,recipient,kind,content,roll?JSON.stringify(roll):null,rev,style.color,style.isGm])).rows[0].id;
+  const style=await authorStyle(db,c,actor);const rev=await revision(db,c.id);const id=(await db.query(`INSERT INTO vulkan_game.chat_messages(campaign_id,encounter_id,author_id,character_name,audience,recipient_id,kind,content,roll,revision,author_color,author_is_gm,thread)
+   VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,[c.id,session.id,actor.id,name,group,recipient,kind,content,roll?JSON.stringify(roll):null,rev,style.color,style.isGm,channel])).rows[0].id;
   return {ok:true,id};
  });
  for(const action of ['edit','delete'])route('post',`/campaigns/:id/narrative/messages/:messageId/${action}`,async(db,actor,req)=>{
@@ -107,15 +109,15 @@ function install({router,route,campaign}) {
   return {ok:true,id:row.id};
  });
  route('post','/campaigns/:id/narrative/typing',async(db,actor,req)=>{
-  const c=await campaign(db,actor,req.params.id,false,true);R.exact(req.body,['connectionId','sequence','active','audience','recipientId']);R.id(req.body.connectionId);
+  const c=await campaign(db,actor,req.params.id,false,true);R.exact(req.body,['connectionId','sequence','active','audience','recipientId','thread']);R.id(req.body.connectionId);
   if(!Number.isSafeInteger(req.body.sequence)||req.body.sequence<1||typeof req.body.active!=='boolean')throw new HttpError(400,'Señal de escritura no válida.');
-  const {group,recipient}=await chatTarget(db,c,actor,req.body.audience,req.body.recipientId);await playing(db,c.id);
-  await db.query(`INSERT INTO vulkan_game.chat_typing(campaign_id,connection_id,user_id,sid_hash,audience,recipient_id,sequence,expires_at)
-   VALUES($1,$2,$3,$4,$5,$6,$7,clock_timestamp()+$8*interval '1 second') ON CONFLICT(campaign_id,connection_id) DO UPDATE
-   SET audience=EXCLUDED.audience,recipient_id=EXCLUDED.recipient_id,sequence=EXCLUDED.sequence,expires_at=EXCLUDED.expires_at,updated_at=clock_timestamp()
+  const channel=thread(req.body.thread),{group,recipient}=await chatTarget(db,c,actor,req.body.audience,req.body.recipientId);await playing(db,c.id);
+  await db.query(`INSERT INTO vulkan_game.chat_typing(campaign_id,connection_id,user_id,sid_hash,audience,recipient_id,sequence,thread,expires_at)
+   VALUES($1,$2,$3,$4,$5,$6,$7,$10,clock_timestamp()+$8*interval '1 second') ON CONFLICT(campaign_id,connection_id) DO UPDATE
+   SET thread=EXCLUDED.thread,audience=EXCLUDED.audience,recipient_id=EXCLUDED.recipient_id,sequence=EXCLUDED.sequence,expires_at=EXCLUDED.expires_at,updated_at=clock_timestamp()
    WHERE vulkan_game.chat_typing.user_id=EXCLUDED.user_id AND vulkan_game.chat_typing.sid_hash=EXCLUDED.sid_hash
    AND vulkan_game.chat_typing.sequence<EXCLUDED.sequence AND (NOT $9 OR vulkan_game.chat_typing.expires_at<=clock_timestamp() OR vulkan_game.chat_typing.updated_at<clock_timestamp()-interval '2 seconds')`,
-  [c.id,req.body.connectionId,actor.id,actor.sessionHash,group,recipient,req.body.sequence,req.body.active?8:0,req.body.active]);
+  [c.id,req.body.connectionId,actor.id,actor.sessionHash,group,recipient,req.body.sequence,req.body.active?8:0,req.body.active,channel]);
   if(req.body.sequence%100===1)await db.query("DELETE FROM vulkan_game.chat_typing WHERE expires_at<clock_timestamp()-interval '1 day'");
   return {ok:true};
  },{idempotent:false});

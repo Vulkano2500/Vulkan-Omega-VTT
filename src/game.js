@@ -281,6 +281,7 @@ export function createWorkspace({ api, expired }) {
       home = latest;
       let data;
       if (['campaign','narrative'].includes(view.type)) data = await api(`/game/campaigns/${view.id}`);
+      if(view.type==='npc')data=await api(`/game/campaigns/${view.campaignId}/narrative/npcs/${view.id}`);
       if (view.type === 'character') data = await api(`/game/characters/${view.id}`);
       if (current !== generation) return;
       preparedSceneGallery?.destroy();preparedSceneGallery=null;ownNpcCollection?.destroy();ownNpcCollection=null;encounterView?.destroy();encounterView=null; exportView?.destroy();exportView=null;profileView?.destroy();profileView=null;importView?.destroy();importView=null;creator?.destroy(); portraitEditor?.destroy(); portraitEditor=null; content.replaceChildren(); creator = null; content.className = `workspace-content view-${view.type}`; dirtyForms.clear(); activeCampaign = null; activeCharacter = null;
@@ -296,6 +297,7 @@ export function createWorkspace({ api, expired }) {
             if([403,404].includes(error.status)){room?.destroy();room=null;content.replaceChildren();activeCampaign=null;dirty=false;generation++;loading=false;content.hidden=false;content.inert=false;skeletonArea.hidden=true;content.removeAttribute('aria-busy');if(connection.current()?.campaignId===view.id)connection.stop({notify:false});}await fail(error);
           }});await room.ready;
       }
+      else if(view.type==='npc'){heading(data.name,'Ficha de criatura · solo lectura');creator=createCharacterWizard(content,{user,api,onError:fail,character:{sheet:{...Object.fromEntries(fields.map(([,key,,type])=>[key,type==='boolean'?false:type==='attacks'?[]:''])),...data.sheet,char_name:data.name},description:data.description,portraitSource:data.image_id?imageUrl(view.campaignId,data.image_id):data.personal_portrait_id?`/api/game/portraits/${data.personal_portrait_id}`:null},readOnly:true,onCreate:async()=>{}});}
       else if (view.type === 'character') { activeCharacter = data; await renderCharacter(data, current); }
       else if (view.type === 'creator') {
         heading('Crear personaje','Tres hojas, una revisión final y una nueva historia. Tus datos se conservan al avanzar o retroceder.');
@@ -732,7 +734,7 @@ export function createWorkspace({ api, expired }) {
   window.addEventListener('beforeunload', event => { if (dirty || pending) { event.preventDefault(); event.returnValue = ''; } });
   return { reset, connect(account) {
     if (user?.id === account.id){Object.assign(user,account);return;}
-    reset(); user = account; view = {type:'home'}; document.body.classList.add('is-authenticated');
+    reset(); user = account; view = {type:'home'};const target=new URLSearchParams(location.search);if(/^[0-9a-f-]{36}$/i.test(target.get('character')||''))view={type:'character',id:target.get('character')};if(/^[0-9a-f-]{36}$/i.test(target.get('npc')||'')&&/^[0-9a-f-]{36}$/i.test(target.get('campaign')||''))view={type:'npc',id:target.get('npc'),campaignId:target.get('campaign')}; document.body.classList.add('is-authenticated');
     document.getElementById('primary-navigation').hidden = false;
     document.getElementById('header-controls').hidden = false;
     build();void load();

@@ -12,7 +12,7 @@
 .npc-carousel { padding:36px 24px; scroll-padding-inline:24px; }
 .portrait-cards-grid,.campaign-tiles { padding-block:28px; gap:28px; }
 @media(hover:hover) and (pointer:fine) {
- :is(.ember-card,.campaign-image-item,.media-library-card):hover { transform:scale(1.15); z-index:10; }
+ :is(.ember-card,.campaign-image-item,.media-library-card):hover { transform:scale(1.08); z-index:10; }
 }
 .portability-dialog[open] { display:grid; grid-template-rows:auto auto minmax(0,1fr) auto auto; gap:12px; width:min(1200px,calc(100vw - 32px)); height:calc(100dvh - 32px); max-height:calc(100dvh - 32px); box-sizing:border-box; padding:18px; overflow:hidden; }
 .portability-dialog > h2 { font-size:1.5rem; margin:0; }
@@ -116,7 +116,7 @@
 .session-shell .room-roster .record-card .record-card-head,.session-shell .room-roster .record-card .record-card-actions { flex:0 0 auto; }
 .image-resolution-footer { flex:0 0 auto; display:flex; justify-content:flex-end; padding:16px 24px; border-top:1px solid #b9815933; background:#211a19; }
 .prepared-scene-card,.replacement-image-card { position:relative; transition:transform 200ms ease,border-color 200ms ease; }
-@media(hover:hover) and (pointer:fine){.prepared-scene-card:hover,.replacement-image-card:hover{transform:scale(1.15);z-index:3;border-color:#e09e69}}
+@media(hover:hover) and (pointer:fine){.prepared-scene-card:hover,.replacement-image-card:hover{transform:scale(1.08);z-index:3;border-color:#e09e69}}
 @media(prefers-reduced-motion:reduce){.prepared-scene-card,.replacement-image-card{transition:none}.prepared-scene-card:hover,.replacement-image-card:hover{transform:none}}
 
 /* 0.6.10 · Inicio y acciones homogéneas. */
@@ -156,3 +156,37 @@ body button.plain-record-action[aria-label^='Eliminar'],body button.card-delete 
 .home-character-grid > .portrait-card-frame { align-self:stretch; }
 .combat-request .overlay-panel-body { gap:16px; }
 .combat-request > footer { flex-shrink:0; }
+
+/* 0.6.12: room summaries, controls and thread switch inspired by cbolson's Uiverse reference. */
+.room-summary-dialog { width:min(1250px,calc(100vw - 32px)); }
+.room-summary-dialog .request-summary { width:100%; }
+.room-summary-dialog > header .record-icon-action { margin-left:auto; font-size:24px; }
+.styled-select-native { position:absolute!important; width:1px!important; height:1px!important; min-height:0!important; padding:0!important; margin:0!important; opacity:0!important; pointer-events:none; }
+.styled-select { display:block; width:100%; min-width:0; }
+.styled-select-button { display:block; width:100%; min-width:0; padding:10px 32px 10px 12px!important; border:1px solid #795b47; background:#191514; color:#f3e7de; text-align:left; position:relative; text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
+.styled-select-button::after { content:'⌄'; position:absolute; right:12px; top:50%; translate:0 -50%; color:#f0b87f; }
+.styled-select-list { position:fixed; inset:auto; margin:0; padding:6px; overflow:auto; scrollbar-width:none; border:1px solid #9b6647; border-radius:12px; background:#231b19; box-shadow:0 12px 35px #0009; color:#f3e7de; }
+.styled-select-list::-webkit-scrollbar { display:none; }
+.styled-select-list button { display:block; width:100%; min-height:34px; border:0; padding:8px 10px; margin:0; border-radius:7px; text-align:left; color:inherit; background:transparent; }
+.styled-select-list button:is(:focus,[aria-selected=true]) { background:#7e2d22; outline:none; color:#ffe4c4; }
+.styled-select-list button:hover { background:#513026; }
+.styled-select-list button:disabled { opacity:.4; }
+.chat-thread-switch { position:relative; display:grid; grid-template-columns:1fr 1fr; isolation:isolate; width:158px; height:32px; min-height:32px!important; border:1px solid #925c45; border-radius:9px; padding:3px!important; background:#191312; color:#e8cdb8; font-size:10px; overflow:hidden; }
+.chat-thread-switch::before { content:''; position:absolute; z-index:-1; left:3px; top:3px; width:calc(50% - 3px); height:calc(100% - 6px); background:linear-gradient(140deg,#a53f26,#6a201c); border-radius:6px; box-shadow:0 0 8px #e6613030; transition:translate 240ms cubic-bezier(.47,1.64,.41,.8); }
+.chat-thread-switch[aria-checked=true]::before { translate:100% 0; }
+.chat-thread-switch span { display:grid; place-items:center; pointer-events:none; }
+.session-shell .chat-controls { justify-content:space-between; gap:6px; }
+.session-shell .chat-recipient-hint[hidden] { display:none; }
+.chat-entry.is-mentioned { background:#45351cde; box-shadow:0 0 14px #f6bf4f66; border-color:#ffd375!important; }
+.narrative-typing.is-typing { animation:typing-glow 1200ms ease-in-out infinite; }
+@keyframes typing-glow { 0%,100%{opacity:.5}50%{opacity:1} }
+.session-shell .board-fields { align-items:start; }
+.session-shell .board-fields > label { margin:0; display:flex; flex-direction:column; min-width:0; gap:6px; }
+.session-shell .board-fields :is(input,.styled-select-button) { height:44px; min-height:44px; margin:0; box-sizing:border-box; }
+.session-shell .board-fields small { order:2; }
+.session-shell .board-config > label:has(input[type=checkbox]) { margin-block:12px; }
+.record-token-size { display:flex; align-items:end; gap:12px; margin-block:8px; }
+.record-token-size label { display:grid; gap:4px; font-size:12px; }
+.record-token-size input { width:76px!important; min-height:34px!important; margin:0!important; }
+.record-token-size button { width:34px; height:34px; min-height:34px!important; padding:0!important; }
+@media(prefers-reduced-motion:reduce){.chat-thread-switch::before{transition:none}.narrative-typing.is-typing{animation:none}}
